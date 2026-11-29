@@ -1,10 +1,11 @@
-# Salah for iPhone, iPad, Apple Watch and Apple TV: Privacy Policy
+# Salah: Privacy Policy
 
-Effective date: 28 October 2026
+Effective date: 29 November 2026
 
-Salah calculates prayer times and the Qibla direction on your device. It has no
-account, advertising, analytics or tracking. Salah does not operate a service that
-receives your location, prayer settings or recordings.
+Salah for iPhone, iPad, Mac, Apple Watch and Apple TV calculates prayer times and the
+Qibla direction on your device. It has no account, advertising, analytics or tracking.
+Salah does not operate a service that receives your location, prayer settings or
+recordings.
 
 ## Data on your device
 
@@ -61,6 +62,29 @@ Deleting the app does not remove an existing backup. You can manage or delete
 backups in iCloud settings; [Apple's backup instructions](https://support.apple.com/en-us/108922)
 explain the available controls. Salah has no server copy to access or delete and
 does not provide cloud sync.
+
+## On Mac
+
+Salah for macOS calculates prayer times on your Mac, with no account, advertising,
+analytics or tracking. It stores your selected location, calculation, appearance,
+language, menu bar and notification preferences locally, and mirrors the settings its
+desktop and Notification Center widgets need into a local App Group shared with its
+widget extension.
+
+If you choose a custom audio file for an alert, Salah stores a local read-only
+security-scoped bookmark so it can read that file when a prayer begins. The audio file
+is never uploaded. When an automatic prayer alert plays an adhan while Music or iTunes
+is running, Salah can send an Apple Event to pause playback if you grant Automation
+permission in macOS.
+
+If you allow current location, Salah uses Apple's Location Services and sends your
+coordinates to Apple's geocoding service to name your city and time zone. Typing in the
+location search sends your search text to Apple Maps. Prayer notifications are scheduled
+locally on your Mac.
+
+You can switch to a manual city at any time in **Salah → Settings → Location**, revoke
+Location, Notifications or Automation access in macOS **System Settings**, and remove
+Salah's local data by quitting and deleting the app and its local container.
 
 ## On Apple TV
 

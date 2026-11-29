@@ -183,7 +183,12 @@ struct ServicePolicyTests {
     #expect(
       MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtist] as? String
         == "صلاة")
-    audio.speechSynthesizer(AVSpeechSynthesizer(), didFinish: AVSpeechUtterance(string: "old"))
+    let staleSynthesizer = AVSpeechSynthesizer()
+    let staleUtterance = AVSpeechUtterance(string: "old")
+    audio.speechSynthesizer(staleSynthesizer, didStart: staleUtterance)
+    audio.speechSynthesizer(staleSynthesizer, didFinish: staleUtterance)
+    // Allow the nonisolated delegate's MainActor hop to execute before checking active state.
+    try await Task.sleep(for: .milliseconds(20))
     #expect(audio.isPlaying && audio.isPlayingDua)
     audio.stop()
     #expect(!audio.isPlaying && !audio.isPlayingDua && !audio.hasQueuedDua)
@@ -220,23 +225,29 @@ struct ServicePolicyTests {
     #expect(Date().timeIntervalSince(again) < 0.5)
     #expect(log.events == ["on"])
     release.signal()
-    release.signal()
     queue.sync {}
-    #expect(log.events == ["on", "off", "off"])
+    #expect(log.events == ["on", "off"])
   }
 
   /// Starting another sound keeps the session the first one had: no ending is asked for
-  /// that could land on the new playback.
-  @Test @MainActor func playingAnotherSoundAsksForNoSessionEnding() {
+  /// that could land on the new playback, and an inactive session isn't deactivated again.
+  @Test @MainActor func playingAnotherSoundAsksForNoSessionEnding() throws {
     let log = ServiceSessionLog()
     let gate = IOSAudioSessionGate(
       setActive: { log.record($0 ? "on" : "off") }, later: { work in log.defer(work) })
     let audio = IOSAudioService(files: temporaryFiles(), session: gate)
+    // Nothing was active, so a deferred ending does not call setActive(false).
     audio.play(.none, volume: 0)
-    // Nothing started, so the session it might have held is released.
     #expect(log.pending == 1)
     log.runPending()
-    #expect(log.events == ["off"])
+    #expect(log.events.isEmpty)
+
+    // Once active, switching to .none releases the session it held.
+    try gate.activate()
+    audio.play(.none, volume: 0)
+    #expect(log.pending == 1)
+    log.runPending()
+    #expect(log.events == ["on", "off"])
   }
 
   /// Playback that starts before a deferred ending runs keeps its session.
@@ -446,7 +457,7 @@ struct ServicePolicyTests {
       soundsDirectory: directory.appendingPathComponent("Sounds"),
       resourcesDirectory: packaged.resourcesDirectory)
     try files.prepareSounds()
-    for sound in [IOSSound.adhan, .fajrAdhan] {
+    for sound in [IOSSound.adhan, .adhan2, .fajrAdhan] {
       let source = try #require(files.playbackURL(for: sound))
       let full = try AVAudioFile(forReading: source)
       #expect(Double(full.length) / full.processingFormat.sampleRate > 60)

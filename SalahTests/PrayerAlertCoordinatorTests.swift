@@ -38,6 +38,7 @@ struct PrayerAlertCoordinatorTests {
       statusAfterRequest: UNAuthorizationStatus = .authorized,
       pending: [UNNotificationRequest] = [],
       normalizePriority: Bool = false,
+      timeSensitiveSupported: Bool = true,
       rejectCalendarAdds: Bool = false,
       beforeDueDecision: (@Sendable () async -> Void)? = nil,
       prepare: (Preferences) -> Void = { _ in }
@@ -55,6 +56,7 @@ struct PrayerAlertCoordinatorTests {
       center = FakeNotificationCenter(
         status: status, statusAfterRequest: statusAfterRequest, time: clock.instant,
         pending: pending, normalizePriority: normalizePriority,
+        timeSensitiveSupported: timeSensitiveSupported,
         rejectCalendarAdds: rejectCalendarAdds)
       let instant = clock.instant
       let todayOpened = Counter()
@@ -152,8 +154,8 @@ struct PrayerAlertCoordinatorTests {
 
   static let asr = Fixture.event(.asr)
   static let maghrib = Fixture.event(.maghrib)
-  static let alafasy = BuiltInAdhanSound.alafasy.bundledURL
-  static let makkah = BuiltInAdhanSound.makkah.bundledURL
+  static let adhan = BuiltInAdhanSound.adhan.bundledURL
+  static let adhan2 = BuiltInAdhanSound.adhan2.bundledURL
 
   // MARK: - Planning and requests
 
@@ -270,7 +272,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(atTime.userInfo["prayer"] as? String == "asr")
     #expect(atTime.userInfo["kind"] as? String == "prayerTime")
     #expect(atTime.userInfo["offsetMinutes"] as? Int == 0)
-    // Asr's Alafasy adhan is played by the app, not by the notification.
+    // Asr's built-in adhan is played by the app, not by the notification.
     #expect(atTime.sound == nil)
 
     let before = try #require(center.pendingRequest(Self.identifier(.maghrib, .before))).content
@@ -511,8 +513,8 @@ struct PrayerAlertCoordinatorTests {
   /// plays nothing when an alert comes due; the same settings without it do play.
   @Test func silentModeKeepsTheAlertsAndDropsTheirSounds() async throws {
     let settings: [PrayerKind: PrayerNotificationConfig] = [
-      .asr: .alert(sound: .makkah),
-      .maghrib: .alert(before: 10, beforeSound: .system, after: 5, afterSound: .makkah),
+      .asr: .alert(sound: .adhan2),
+      .maghrib: .alert(before: 10, beforeSound: .system, after: 5, afterSound: .adhan2),
     ]
     let silent = Harness(
       now: Fixture.date(15, 0), settings: settings, prepare: { $0.silentMode = true })
@@ -539,7 +541,7 @@ struct PrayerAlertCoordinatorTests {
     }
     #expect(silent.audio.plays.isEmpty)
     #expect(silent.center.posted.isEmpty)
-    #expect(loud.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(loud.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   // MARK: - Jumu'ah
@@ -703,7 +705,7 @@ struct PrayerAlertCoordinatorTests {
   @Test func postsWhatTheSystemWontDeliverAndPlaysTheAlertsSound() async throws {
     let harness = Harness(
       now: Self.asr.time.adding(minutes: -10, seconds: 0.15),
-      settings: [.asr: .alert(sound: .makkah, before: 10, beforeSound: .alafasy)])
+      settings: [.asr: .alert(sound: .adhan2, before: 10, beforeSound: .adhan)])
     await harness.update()
     let beforeID = Self.identifier(.asr, .before)
     let atTimeID = Self.identifier(.asr, .atTime)
@@ -721,7 +723,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(Self.plain(posted.content.body) == "Asr in 10 minutes, at 3:35 PM.")
 
     let reminder = try #require(harness.audio.plays.first)
-    #expect(reminder.request.resource.url == Self.alafasy)
+    #expect(reminder.request.resource.url == Self.adhan)
     #expect(reminder.request.volume == 0.5)
     #expect(
       reminder.request.context
@@ -736,12 +738,12 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.pendingIdentifiers.contains(atTimeID))
     #expect(harness.audio.plays.count == 2)
     let adhan = try #require(harness.audio.plays.last)
-    #expect(adhan.request.resource.url == Self.makkah)
+    #expect(adhan.request.resource.url == Self.adhan2)
     #expect(
       adhan.request.context
         == AudioPlaybackContext(source: .prayerAlert, slot: .alert, event: Self.asr))
     let dua = try #require(adhan.followUp)
-    #expect(dua.resource.url?.lastPathComponent == "Dua.m4a")
+    #expect(dua.resource == .speech(text: AudioPlaybackController.duaText, language: "ar-SA"))
     #expect(dua.context == AudioPlaybackContext(source: .dua, slot: .alert, event: Self.asr))
   }
 
@@ -753,12 +755,12 @@ struct PrayerAlertCoordinatorTests {
   /// the installation added its request too, so the banner showed twice.
   @Test func anAlertDueAsThePlanLandsIsNotPostedTwice() async throws {
     let harness = Harness(
-      now: Self.asr.time.addingTimeInterval(-1), settings: [.asr: .alert(sound: .makkah)],
+      now: Self.asr.time.addingTimeInterval(-1), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true)
     await harness.update()
     #expect(harness.pendingIdentifiers.contains(Self.identifier(.asr, .atTime)))
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// The system can consume a request before its delivered-notifications query sees it.
@@ -766,7 +768,7 @@ struct PrayerAlertCoordinatorTests {
   /// Priority normalization leaves full verification unconfirmed, but not the handoff.
   @Test func anAcceptedAlertIsNotRepostedDuringSystemDelivery() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     let report = try #require(await harness.update())
     let identifier = Self.identifier(.asr, .atTime)
@@ -787,7 +789,7 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.isEmpty)
     #expect(!harness.center.calls.contains(.add(identifier)))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// Holds one successful add open while the native request starts delivery.
@@ -818,7 +820,7 @@ struct PrayerAlertCoordinatorTests {
   /// The due handler waits for that installation without replacing the native delivery.
   @Test func anInstallationCrossingTheDeadlineKeepsItsAcceptedHandoff() async throws {
     let harness = Harness(
-      now: Self.asr.time.adding(seconds: -2), settings: [.asr: .alert(sound: .makkah)],
+      now: Self.asr.time.adding(seconds: -2), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true, normalizePriority: true)
     let identifier = Self.identifier(.asr, .atTime)
     let instant = harness.clock.instant
@@ -845,20 +847,20 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.center.delivered.isEmpty)
     #expect(harness.center.posted.isEmpty)
     #expect(harness.center.calls.filter { $0 == .add(identifier) }.count == 1)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A failed replacement leaves the prior native request alive, even if its priority
   /// was normalized and full content verification cannot confirm it.
   @Test func aFailedReplacementPreservesTheSurvivingNativeHandoff() async throws {
     let seed = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     await seed.update()
     let identifier = Self.identifier(.asr, .atTime)
     let existing = try #require(seed.center.pendingRequest(identifier))
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       pending: [existing], rejectCalendarAdds: true)
     let report = try #require(await harness.update())
     #expect(report.confirmed.isEmpty)
@@ -870,13 +872,13 @@ struct PrayerAlertCoordinatorTests {
     await harness.fire()
 
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A failed first add has no earlier native request to protect, so it needs fallback.
   @Test func aRejectedFirstCalendarAddStillGetsImmediateDelivery() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       rejectCalendarAdds: true)
     let report = try #require(await harness.update())
     let identifier = Self.identifier(.asr, .atTime)
@@ -887,14 +889,14 @@ struct PrayerAlertCoordinatorTests {
     await harness.fire()
 
     #expect(harness.center.posted.map(\.identifier) == [identifier])
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// An ordinary refresh can report the alert while native delivery is between queries.
   /// The preceding handoff remains valid for the same enabled, on-time occurrence.
   @Test func anOnTimeRefreshKeepsTheNativeDeliveryInFlight() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
@@ -907,14 +909,14 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.isEmpty)
     #expect(!harness.center.calls.contains(.add(identifier)))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// An on-time refresh leaves the accepted request intact, even when the native center
   /// normalized its priority and the future-only plan no longer contains it.
   @Test func anOnTimeRefreshKeepsThePendingNativeRequest() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
@@ -927,7 +929,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(!harness.removedPendingIdentifiers.contains(identifier))
     #expect(harness.pendingIdentifiers.contains(identifier))
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// An early report can complete before a refresh starts. If that refresh's async
@@ -938,7 +940,7 @@ struct PrayerAlertCoordinatorTests {
     normalizePriority: Bool
   ) async throws {
     let harness = Harness(
-      now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .makkah)],
+      now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true, normalizePriority: normalizePriority)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
@@ -946,7 +948,7 @@ struct PrayerAlertCoordinatorTests {
     let occurrence = try #require(
       harness.coordinator.alertSchedule?.alerts.first { $0.event == Self.asr }?.occurrenceID)
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
     harness.center.forgetCalls()
 
     harness.clock.now = Self.asr.time.adding(seconds: -0.5)
@@ -967,7 +969,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(!harness.center.calls.contains(.add(identifier)))
     #expect(harness.center.delivered.isEmpty)
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A refresh can make the first early report itself, after it queues installation.
@@ -978,7 +980,7 @@ struct PrayerAlertCoordinatorTests {
     normalizePriority: Bool
   ) async throws {
     let harness = Harness(
-      now: Self.asr.time.adding(seconds: -60), settings: [.asr: .alert(sound: .makkah)],
+      now: Self.asr.time.adding(seconds: -60), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true, normalizePriority: normalizePriority)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
@@ -989,7 +991,7 @@ struct PrayerAlertCoordinatorTests {
 
     harness.clock.now = Self.asr.time.adding(seconds: -1)
     harness.coordinator.update(schedule: Fixture.schedule())
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
     // The engine has now reported this occurrence for the first time. Its installation
     // has not started: advancing without suspension makes that batch cross the deadline.
     harness.clock.now = Self.asr.time.adding(seconds: 0.3)
@@ -1005,7 +1007,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(!harness.center.calls.contains(.add(identifier)))
     #expect(harness.center.delivered.isEmpty)
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A queued installation evaluates retention at its actual start, so a completed
@@ -1015,7 +1017,7 @@ struct PrayerAlertCoordinatorTests {
     normalizePriority: Bool
   ) async throws {
     let harness = Harness(
-      now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .makkah)],
+      now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true, normalizePriority: normalizePriority)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
@@ -1037,7 +1039,7 @@ struct PrayerAlertCoordinatorTests {
       })
     #expect(!harness.center.calls.contains(.add(identifier)))
     #expect(harness.center.posted.isEmpty)
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// The due task can finish before a refresh starts. The engine then remembers the
@@ -1048,7 +1050,7 @@ struct PrayerAlertCoordinatorTests {
     normalizePriority: Bool, refreshDelay: Double
   ) async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: normalizePriority)
     let installed = try #require(await harness.update())
     let identifier = Self.identifier(.asr, .atTime)
@@ -1076,7 +1078,7 @@ struct PrayerAlertCoordinatorTests {
       #expect(!harness.removedPendingIdentifiers.contains(identifier))
       #expect(harness.center.delivered.isEmpty)
       #expect(harness.center.posted.isEmpty)
-      #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+      #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
     }
   }
 
@@ -1087,7 +1089,7 @@ struct PrayerAlertCoordinatorTests {
     _ refresh: QueuedRefresh
   ) async throws {
     let harness = Harness(
-      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .makkah)], othersOff: true)
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.isha, .atTime)
     harness.clock.now = Fixture.time(.isha).adding(seconds: 0.3)
@@ -1140,7 +1142,7 @@ struct PrayerAlertCoordinatorTests {
     harness.center.forgetCalls()
     switch change {
     case .language: harness.preferences.appLanguage = .arabic
-    case .sound: harness.preferences.setConfig(.alert(sound: .makkah), for: .asr)
+    case .sound: harness.preferences.setConfig(.alert(sound: .adhan2), for: .asr)
     case .silentMode: harness.preferences.silentMode = true
     case .authorization: harness.center.status = .denied
     }
@@ -1171,13 +1173,13 @@ struct PrayerAlertCoordinatorTests {
     let fireDate: Date
     switch testCase.kind {
     case .atTime:
-      config = .alert(sound: .makkah)
+      config = .alert(sound: .adhan2)
       fireDate = Self.asr.time
     case .before:
-      config = .alert(false, before: testCase.offset, beforeSound: .makkah)
+      config = .alert(false, before: testCase.offset, beforeSound: .adhan2)
       fireDate = Self.asr.time.adding(minutes: Double(-testCase.offset))
     case .after:
-      config = .alert(false, after: testCase.offset, afterSound: .makkah)
+      config = .alert(false, after: testCase.offset, afterSound: .adhan2)
       fireDate = Self.asr.time.adding(minutes: Double(testCase.offset))
     }
     let harness = Harness(now: Fixture.date(15, 0), settings: [.asr: config], othersOff: true)
@@ -1214,7 +1216,7 @@ struct PrayerAlertCoordinatorTests {
     let gate = ScheduledAddGate()
     let due = Fixture.time(.isha)
     let harness = Harness(
-      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true,
       beforeDueDecision: { await gate.pause() })
     await harness.update()
     let identifier = Self.identifier(.isha, .atTime)
@@ -1259,7 +1261,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.center.posted.isEmpty)
     #expect(!harness.center.calls.contains(.add(identifier)))
     #expect(harness.clock.now == due.adding(seconds: 0.3))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
     #expect(harness.audio.plays.map(\.request.context.event?.time) == [due])
   }
 
@@ -1294,7 +1296,7 @@ struct PrayerAlertCoordinatorTests {
 
     switch change {
     case .language: harness.preferences.appLanguage = .arabic
-    case .sound: harness.preferences.setConfig(.alert(sound: .makkah), for: .asr)
+    case .sound: harness.preferences.setConfig(.alert(sound: .adhan2), for: .asr)
     case .silentMode: harness.preferences.silentMode = true
     case .languageAndSilentMode:
       harness.preferences.appLanguage = .arabic
@@ -1339,7 +1341,7 @@ struct PrayerAlertCoordinatorTests {
   /// future native requests just because an earlier installation accepted it.
   @Test func anOnTimeRefreshRespectsADisabledAlert() async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     await harness.update()
     harness.clock.now = Self.asr.time.adding(seconds: 0.3)
@@ -1355,7 +1357,7 @@ struct PrayerAlertCoordinatorTests {
   /// A changed fire date is a new occurrence even though the notification ID is stable.
   @Test func aRetimedOccurrenceDoesNotInheritAnEarlierHandoff() async throws {
     let harness = Harness(
-      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .makkah)], othersOff: true,
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true,
       normalizePriority: true)
     await harness.update()
     let identifier = Self.identifier(.isha, .atTime)
@@ -1376,7 +1378,7 @@ struct PrayerAlertCoordinatorTests {
   /// pending, and the alert still comes due and plays in the app.
   @Test func theDetachedCenterKeepsAlertsInTheApp() async throws {
     let scratch = ScratchDefaults()
-    let preferences = Preferences.scratch(scratch, settings: [.asr: .alert(sound: .makkah)])
+    let preferences = Preferences.scratch(scratch, settings: [.asr: .alert(sound: .adhan2)])
     let clock = ManualAlertClock(Fixture.date(15, 0))
     let audio = RecordingAudioPlayer()
     let center = DetachedNotificationCenter()
@@ -1390,7 +1392,7 @@ struct PrayerAlertCoordinatorTests {
 
     clock.fire()
     await coordinator.delivery?.value
-    #expect(audio.plays.first?.request.resource.url == Self.makkah)
+    #expect(audio.plays.first?.request.resource.url == Self.adhan2)
     #expect(await center.deliveredNotificationRecords().isEmpty)
   }
 
@@ -1406,12 +1408,12 @@ struct PrayerAlertCoordinatorTests {
   /// With the du'a off, an adhan plays alone.
   @Test func playsNoDuaWhenItIsOff() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)],
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)],
       prepare: { $0.duaEnabled = false })
     await harness.update()
     await harness.fire()
     let adhan = try #require(harness.audio.plays.first)
-    #expect(adhan.request.resource.url == Self.makkah)
+    #expect(adhan.request.resource.url == Self.adhan2)
     #expect(adhan.followUp == nil)
   }
 
@@ -1431,7 +1433,7 @@ struct PrayerAlertCoordinatorTests {
   @Test func playsTheLatestOfAlertsDueTogether() async throws {
     let harness = Harness(
       now: Fixture.date(18, 0),
-      settings: [.maghrib: .alert(sound: .alafasy, after: 2, afterSound: .makkah)])
+      settings: [.maghrib: .alert(sound: .adhan, after: 2, afterSound: .adhan2)])
     await harness.update()
     harness.clock.now = Self.maghrib.time.adding(minutes: 3)
     harness.coordinator.resync()
@@ -1439,7 +1441,7 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.audio.plays.count == 1)
     let play = try #require(harness.audio.plays.first)
-    #expect(play.request.resource.url == Self.makkah)
+    #expect(play.request.resource.url == Self.adhan2)
     #expect(play.request.context.slot == .postReminder)
     #expect(play.request.context.prayerAlertOffsetMinutes == 2)
     #expect(play.followUp == nil)
@@ -1453,8 +1455,8 @@ struct PrayerAlertCoordinatorTests {
     let harness = Harness(
       now: Fixture.date(18, 0),
       settings: [
-        .maghrib: .alert(sound: .alafasy),
-        .isha: .alert(sound: .alafasy, before: 90, beforeSound: .makkah),
+        .maghrib: .alert(sound: .adhan),
+        .isha: .alert(sound: .adhan, before: 90, beforeSound: .adhan2),
       ])
     await harness.update()
     harness.center.dropPending(Self.identifier(.isha, .before))
@@ -1464,7 +1466,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.center.posted.isEmpty)
     #expect(harness.audio.plays.count == 1)
     let play = try #require(harness.audio.plays.first)
-    #expect(play.request.resource.url == Self.alafasy)
+    #expect(play.request.resource.url == Self.adhan)
     #expect(
       play.request.context
         == AudioPlaybackContext(source: .prayerAlert, slot: .alert, event: Self.maghrib))
@@ -1541,13 +1543,13 @@ struct PrayerAlertCoordinatorTests {
     let fireDate: Date
     switch testCase.kind {
     case .atTime:
-      config = .alert(sound: .makkah)
+      config = .alert(sound: .adhan2)
       fireDate = Self.asr.time
     case .before:
-      config = .alert(false, before: testCase.offset, beforeSound: .makkah)
+      config = .alert(false, before: testCase.offset, beforeSound: .adhan2)
       fireDate = Self.asr.time.adding(minutes: Double(-testCase.offset))
     case .after:
-      config = .alert(false, after: testCase.offset, afterSound: .makkah)
+      config = .alert(false, after: testCase.offset, afterSound: .adhan2)
       fireDate = Self.asr.time.adding(minutes: Double(testCase.offset))
     }
     let harness = Harness(now: Fixture.date(15, 0), settings: [.asr: config], othersOff: true)
@@ -1579,7 +1581,7 @@ struct PrayerAlertCoordinatorTests {
   @Test(arguments: [120.0, 1.5])
   func aWakeUpBeforeTheWakeNotificationStillPostsTheBanner(lateness: Double) async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     #expect(harness.pendingIdentifiers.contains(identifier))
@@ -1593,14 +1595,14 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.map(\.identifier) == [identifier])
     #expect(!harness.pendingIdentifiers.contains(identifier))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A late report with no wake after it, as the minute timer's `resync()` makes after the
   /// alert's timer was held up, replans and posts the banner itself.
   @Test func aLateReportWithoutAWakePostsTheBanner() async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
 
@@ -1610,14 +1612,14 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.map(\.identifier) == [identifier])
     #expect(!harness.pendingIdentifiers.contains(identifier))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A report within `onTimeReportDelay` of the fire date is on time: no replan, and the
   /// request stays pending for the system to deliver, so the app posts nothing.
   @Test func anOnTimeReportLeavesTheRequestToTheSystem() async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
 
@@ -1627,7 +1629,7 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.isEmpty)
     #expect(harness.pendingIdentifiers.contains(identifier))
-    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.makkah])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// A clock set back past an alert that already fired doesn't request it again, so the
@@ -1637,7 +1639,7 @@ struct PrayerAlertCoordinatorTests {
   /// again, was requested anew.
   @Test func aClockSetBackDoesntRequestAFiredAlertAgain() async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .makkah)], othersOff: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let today = Self.identifier(.asr, .atTime)
     await harness.fire()
@@ -1659,7 +1661,7 @@ struct PrayerAlertCoordinatorTests {
   /// and plays its sound.
   @Test func remindersThePlanLeavesOutStillComeDue() async throws {
     let everything = PrayerNotificationConfig.alert(
-      sound: .alafasy, before: 10, beforeSound: .makkah, after: 5, afterSound: .system)
+      sound: .adhan, before: 10, beforeSound: .adhan2, after: 5, afterSound: .system)
     let settings = Dictionary(uniqueKeysWithValues: PrayerKind.allCases.map { ($0, everything) })
     let harness = Harness(now: Fixture.date(13, 0), settings: settings)
     let report = try #require(await harness.update())
@@ -1682,7 +1684,7 @@ struct PrayerAlertCoordinatorTests {
     #expect(posted.trigger == nil)
     let play = try #require(harness.audio.plays.first)
     #expect(harness.audio.plays.count == 1)
-    #expect(play.request.resource.url == Self.makkah)
+    #expect(play.request.resource.url == Self.adhan2)
     #expect(play.request.context.slot == .preReminder)
     #expect(play.request.context.event == Fixture.event(.asr, dayOffset: 3))
   }
@@ -1834,6 +1836,33 @@ struct PrayerAlertCoordinatorTests {
     #expect(center.pending.map(\.identifier) == ["a"])
     #expect(center.posted.map(\.identifier) == ["b"])
     #expect(center.delivered == [DeliveredNotificationRecord(identifier: "b", date: time.value)])
+  }
+
+  /// When macOS reports Time Sensitive unsupported or disabled, the coordinator schedules
+  /// requests at `.active` with relevance 0 so read-back matches and confirms every request
+  /// without replacing unchanged notifications on later refreshes (salah-kit/Salah#43).
+  @Test func unsupportedTimeSensitiveConfirmsWithoutReinstalling() async throws {
+    let harness = Harness(
+      now: Fixture.date(13, 0),
+      settings: [.maghrib: .alert(before: 10, after: 5)],
+      normalizePriority: true,
+      timeSensitiveSupported: false)
+    let first = try #require(await harness.update())
+    #expect(first.confirmed.count == 60)
+    #expect(first.failures.isEmpty)
+    for request in harness.center.pending {
+      #expect(request.content.interruptionLevel == .active)
+      #expect(request.content.relevanceScore == 0)
+    }
+
+    harness.center.forgetCalls()
+    let second = try #require(await harness.update())
+    #expect(second.confirmed.count == 60)
+    let added = harness.center.calls.filter {
+      if case .add = $0 { return true }
+      return false
+    }
+    #expect(added.isEmpty)
   }
 
   /// A delegate that does nothing, for the fake center's weak reference.

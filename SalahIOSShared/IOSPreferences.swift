@@ -141,12 +141,15 @@ nonisolated struct IOSPreferences: Codable, Equatable, Sendable {
   /// No mirror is published until the user grants a fix or chooses a city.
   var mirror: SalahSettings? {
     guard let location = namedLocation else { return nil }
+    let preferredLanguageIdentifier: String? =
+      language == .system ? Locale.preferredLanguages.first : nil
     return SalahSettings(
       location: location, calculation: calculation, language: language, appearance: appearance,
       followsTimeOfDay: followsTimeOfDay, silentMode: muteSounds, hijriOffset: hijriOffset,
       alerts: Dictionary(
         uniqueKeysWithValues: PrayerKind.allCases.map { ($0, alerts(for: $0).mirrored) }),
-      jumuahAlerts: jumuahOverrideEnabled ? jumuahAlerts.mirrored : nil)
+      jumuahAlerts: jumuahOverrideEnabled ? jumuahAlerts.mirrored : nil,
+      preferredLanguageIdentifier: preferredLanguageIdentifier)
   }
 
   func alerts(for kind: PrayerKind, observance: PrayerObservance = .ordinary)
@@ -454,17 +457,19 @@ nonisolated extension IOSPreferences {
 /// Notification and foreground sounds are independent. A custom value names a managed file.
 nonisolated enum IOSSound: Codable, Hashable, Sendable {
   case adhan
+  case adhan2
   case fajrAdhan
   case system
   case none
   case softTone
   case custom(String)
 
-  static let builtIn: [Self] = [.fajrAdhan, .adhan, .softTone, .system, .none]
+  static let builtIn: [Self] = [.fajrAdhan, .adhan, .adhan2, .softTone, .system, .none]
 
   func title(isArabic: Bool = false) -> String {
     switch self {
     case .adhan: isArabic ? "أذان · أحمد خَلَف" : "Adhan · Ahmed Khalaf"
+    case .adhan2: isArabic ? "أذان ٢ · أحمد خَلَف" : "Adhan 2 · Ahmed Khalaf"
     case .fajrAdhan: isArabic ? "أذان الفجر · أحمد خَلَف" : "Fajr adhan · Ahmed Khalaf"
     case .system: isArabic ? "صوت النظام" : "System sound"
     case .none: isArabic ? "بلا صوت" : "None"

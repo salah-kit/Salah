@@ -22,7 +22,7 @@ struct PreferenceStorageTests {
       postReminderEnabled: false, postReminderOffset: 5, postReminderSound: .system)
     var sunrise = fajr
     sunrise.alertEnabled = false
-    let adhan = PrayerNotificationConfig.alert(sound: .alafasy, beforeSound: .alafasy)
+    let adhan = PrayerNotificationConfig.alert(sound: .adhan, beforeSound: .adhan)
     #expect(
       preferences.notificationSettings == [
         "fajr": fajr, "sunrise": sunrise,
@@ -125,5 +125,13 @@ struct PreferenceStorageTests {
     #expect(throws: DecodingError.self) {
       try JSONDecoder().decode(AdhanSound.self, from: Data(#""Adhan-Alafasy""#.utf8))
     }
+    let legacyRegular = try JSONDecoder().decode(
+      AdhanSound.self,
+      from: Data(#"{"kind":"builtIn","builtIn":"Adhan-Alafasy"}"#.utf8))
+    #expect(legacyRegular == .adhan)
+    let legacyFajr = try JSONDecoder().decode(
+      AdhanSound.self,
+      from: Data(#"{"kind":"builtIn","builtIn":"Adhan-Fajr"}"#.utf8))
+    #expect(legacyFajr == .fajr)
   }
 }

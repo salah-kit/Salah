@@ -7,9 +7,7 @@ import UIKit
 
 /// Full playback starts only from an explicit action; previews stop on backgrounding.
 @MainActor @Observable
-final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
-  @preconcurrency AVSpeechSynthesizerDelegate
-{
+final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   private(set) var isPlaying = false
   private(set) var isPlayingDua = false
   private(set) var hasQueuedDua = false
@@ -19,11 +17,18 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
   private(set) var errorMessage: String?
   var onPlaybackChanged: ((Bool) -> Void)?
 
+  private struct RetiringSynthesizer {
+    let synthesizer: AVSpeechSynthesizer
+    let cleanup: Task<Void, Never>
+  }
+
   @ObservationIgnored private let files: IOSAudioFiles
   @ObservationIgnored private let session: IOSAudioSessionGate
   @ObservationIgnored private var player: AVAudioPlayer?
-  @ObservationIgnored private let speech = AVSpeechSynthesizer()
-  @ObservationIgnored private var activeUtterance: AVSpeechUtterance?
+  @ObservationIgnored private var speech: AVSpeechSynthesizer?
+  @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
+  @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
+    [:]
   @ObservationIgnored private var duaTimeoutTask: Task<Void, Never>?
   @ObservationIgnored private var volume = 1.0
   @ObservationIgnored private var playbackLocale = Locale.current
@@ -35,7 +40,6 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
     self.files = files
     self.session = session
     super.init()
-    speech.delegate = self
     do { try files.prepareSounds() } catch {
       errorMessage = "Sound files could not be prepared. Try reopening Salah."
     }
@@ -75,6 +79,11 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
 
   isolated deinit {
     duaTimeoutTask?.cancel()
+    speech?.delegate = nil
+    for entry in retiringSynthesizers.values {
+      entry.cleanup.cancel()
+      entry.synthesizer.delegate = nil
+    }
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
     for (command, target) in commandTargets { command.removeTarget(target) }
   }
@@ -113,7 +122,7 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
     isPreview = false
     let queueDua: Bool
     switch sound {
-    case .adhan, .fajrAdhan, .custom: queueDua = duaAfter
+    case .adhan, .adhan2, .fajrAdhan, .custom: queueDua = duaAfter
     default: queueDua = false
     }
     if sound == .none { return }
@@ -145,8 +154,7 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
     player?.delegate = nil
     player?.stop()
     player = nil
-    activeUtterance = nil
-    speech.stopSpeaking(at: .immediate)
+    retireActiveSpeechSynthesizer()
     currentSound = nil
     isPlayingDua = false
     playbackStartedAt = nil
@@ -185,10 +193,10 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
       }
       updatePlayback(true)
     } catch let error as IOSAudioImportError {
-      stop()
+      halt()
       errorMessage = error.errorDescription
     } catch {
-      stop()
+      halt()
       errorMessage = "This audio could not be played."
     }
   }
@@ -202,6 +210,13 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
       return
     }
     if hasQueuedDua {
+      guard
+        let voice = AVSpeechSynthesisVoice(language: "ar-SA")
+          ?? AVSpeechSynthesisVoice(language: "ar")
+      else {
+        stop()
+        return
+      }
       hasQueuedDua = false
       isPlayingDua = true
       let now = Date()
@@ -229,11 +244,15 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
         string:
           "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ"
       )
-      utterance.voice = AVSpeechSynthesisVoice(language: "ar-SA")
+      utterance.voice = voice
       utterance.volume = Float(volume)
       utterance.rate = 0.42
-      activeUtterance = utterance
-      speech.speak(utterance)
+      retireActiveSpeechSynthesizer()
+      let synthesizer = AVSpeechSynthesizer()
+      synthesizer.delegate = self
+      speech = synthesizer
+      activeUtteranceID = ObjectIdentifier(utterance)
+      synthesizer.speak(utterance)
       onPlaybackChanged?(true)
     } else {
       stop()
@@ -246,10 +265,24 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
     errorMessage = "This audio could not be played."
   }
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance)
-  {
-    guard player == nil, activeUtterance === utterance else { return }
-    stop()
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleStartedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
   }
 
   private func updatePlayback(_ value: Bool) {
@@ -258,9 +291,64 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate,
     onPlaybackChanged?(value)
   }
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance)
-  {
-    guard player == nil, isPlaying, activeUtterance === utterance else { return }
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  private func retireActiveSpeechSynthesizer() {
+    guard let synthesizer = speech else { return }
+    let hadSpeech = activeUtteranceID != nil
+    speech = nil
+    activeUtteranceID = nil
+    guard hadSpeech || synthesizer.isSpeaking else {
+      synthesizer.delegate = nil
+      return
+    }
+    let id = ObjectIdentifier(synthesizer)
+    let cleanup = Task { [weak self, weak synthesizer] in
+      do { try await Task.sleep(for: .seconds(5)) } catch { return }
+      guard !Task.isCancelled, let self, let synthesizer, let entry = self.retiringSynthesizers[id],
+        entry.synthesizer === synthesizer
+      else { return }
+      self.retiringSynthesizers.removeValue(forKey: id)
+      entry.synthesizer.delegate = nil
+    }
+    retiringSynthesizers[id] = RetiringSynthesizer(synthesizer: synthesizer, cleanup: cleanup)
+    synthesizer.stopSpeaking(at: .immediate)
+  }
+
+  private func handleStartedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers[synthesizerID] {
+      retiring.synthesizer.stopSpeaking(at: .immediate)
+      return
+    }
+    guard speech.map(ObjectIdentifier.init) == synthesizerID, activeUtteranceID != utteranceID
+    else { return }
+    speech?.stopSpeaking(at: .immediate)
+  }
+
+  private func handleFinishedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers.removeValue(forKey: synthesizerID) {
+      retiring.cleanup.cancel()
+      retiring.synthesizer.delegate = nil
+      return
+    }
+    guard player == nil, speech.map(ObjectIdentifier.init) == synthesizerID,
+      activeUtteranceID == utteranceID
+    else { return }
+    speech?.delegate = nil
+    speech = nil
+    activeUtteranceID = nil
     stop()
   }
 
@@ -305,6 +393,7 @@ nonisolated final class IOSAudioSessionGate: Sendable {
   /// Held while the session changes.
   private let session = NSLock()
   nonisolated(unsafe) private var activations = 0
+  nonisolated(unsafe) private var isActive = false
 
   init(
     setActive: @escaping @Sendable (Bool) throws -> Void,
@@ -316,14 +405,18 @@ nonisolated final class IOSAudioSessionGate: Sendable {
 
   func activate() throws {
     count.withLock { activations += 1 }
-    try session.withLock { try setActive(true) }
+    try session.withLock {
+      try setActive(true)
+      isActive = true
+    }
   }
 
   func deactivateLater() {
     let seen = count.withLock { activations }
     later { [self] in
       session.withLock {
-        guard count.withLock({ activations }) == seen else { return }
+        guard isActive, count.withLock({ activations }) == seen else { return }
+        isActive = false
         try? setActive(false)
       }
     }

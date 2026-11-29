@@ -273,7 +273,7 @@ final class IOSAppRuntime {
     let sound = store.preferences.alerts(for: event.kind, observance: event.observance).sound
     let dua: Bool
     switch sound {
-    case .adhan, .fajrAdhan, .custom:
+    case .adhan, .adhan2, .fajrAdhan, .custom:
       dua = store.preferences.duaEnabled && event.kind != .sunrise
     case .none, .system, .softTone:
       dua = false

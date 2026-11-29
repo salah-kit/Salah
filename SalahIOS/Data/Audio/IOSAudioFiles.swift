@@ -58,7 +58,7 @@ nonisolated struct IOSAudioFiles: Sendable {
 
   func prepareSounds() throws {
     try prepareSoftTone()
-    for sound in [IOSSound.adhan, .fajrAdhan] {
+    for sound in [IOSSound.adhan, .adhan2, .fajrAdhan] {
       guard let source = playbackURL(for: sound), let name = Self.builtInFilename(for: sound) else {
         continue
       }
@@ -135,7 +135,7 @@ nonisolated struct IOSAudioFiles: Sendable {
   func playbackURL(for sound: IOSSound) -> URL? {
     let url: URL
     switch sound {
-    case .adhan, .fajrAdhan:
+    case .adhan, .adhan2, .fajrAdhan:
       guard let name = Self.builtInFilename(for: sound), let resourcesDirectory else { return nil }
       let direct = resourcesDirectory.appendingPathComponent(name)
       let nested = resourcesDirectory.appendingPathComponent("Audio").appendingPathComponent(name)
@@ -154,7 +154,7 @@ nonisolated struct IOSAudioFiles: Sendable {
     switch sound {
     case .none: return .none
     case .system: return .system
-    case .adhan, .fajrAdhan:
+    case .adhan, .adhan2, .fajrAdhan:
       guard let filename = Self.builtInFilename(for: sound) else { return .system }
       let name = Self.clipName(for: filename)
       return FileManager.default.fileExists(
@@ -185,6 +185,7 @@ nonisolated struct IOSAudioFiles: Sendable {
   static func builtInFilename(for sound: IOSSound) -> String? {
     switch sound {
     case .adhan: "adhan-ahmed-khalaf.mp3"
+    case .adhan2: "adhan-ahmed-khalaf-2.mp3"
     case .fajrAdhan: "fajr-adhan-ahmed-khalaf.mp3"
     default: nil
     }

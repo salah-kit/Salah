@@ -244,28 +244,65 @@ struct CoreStoreTests {
     #expect(repository.value?.appearance == .dark)
   }
 
-  @Test func unreadableStoredPreferencesStayMarkedUntilTheyAreReadOrReplaced() {
+  @Test func unreadableStoredPreferencesStayMarkedUntilTheyAreReadOrReplaced() throws {
     let repository = CoreMemoryPreferences()
     repository.value = IOSPreferences()
     repository.value?.location = Self.makkah
     repository.failReads = true
     let store = IOSAppStore(repository: repository)
+    var changedCallbacks = 0
+    store.onPreferencesChanged = { _ in changedCallbacks += 1 }
     #expect(store.storedPreferencesUnreadable)
+    #expect(!store.persistenceFailed)
     #expect(store.settings == nil)
-    store.refresh()
+    // Retrying while still unreadable does not claim a save error or fire change callbacks.
+    store.retryLoadingPreferences()
     #expect(store.storedPreferencesUnreadable)
+    #expect(!store.persistenceFailed)
+    #expect(changedCallbacks == 0)
+    // Recovering via retryLoadingPreferences() fires onPreferencesChanged so runtime syncs (#72).
     repository.failReads = false
-    store.refresh()
+    store.retryLoadingPreferences()
     #expect(!store.storedPreferencesUnreadable)
     #expect(store.preferences.location == Self.makkah)
     #expect(store.settings != nil)
+    #expect(changedCallbacks == 1)
 
+    // Starting over when writes fail surfaces persistenceFailed and does not fire change callbacks.
     repository.failReads = true
-    let replaced = IOSAppStore(repository: repository)
-    #expect(replaced.storedPreferencesUnreadable)
-    repository.failReads = false
-    replaced.updatePreferences { $0.appearance = .dark }
-    #expect(!replaced.storedPreferencesUnreadable)
+    repository.failWrites = true
+    let failingReset = IOSAppStore(repository: repository)
+    var failingResetCallbacks = 0
+    failingReset.onPreferencesChanged = { _ in failingResetCallbacks += 1 }
+    failingReset.startOverFromUnreadablePreferences()
+    #expect(failingReset.storedPreferencesUnreadable)
+    #expect(failingReset.persistenceFailed)
+    #expect(failingResetCallbacks == 0)
+
+    // Starting over against a real corrupt shared file backs up the corrupt bytes and resets cleanly.
+    let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+    let sharedStore = IOSSharedPreferencesStore(directory: tempDir)
+    let folder = tempDir.appendingPathComponent("Library/Application Support/Salah")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let corruptBytes = Data("{corrupt".utf8)
+    try corruptBytes.write(to: folder.appendingPathComponent("preferences-v1.json"))
+
+    let fileBacked = IOSAppStore(repository: IOSAppGroupPreferencesRepository(shared: sharedStore))
+    var resetCallbacks = 0
+    fileBacked.onPreferencesChanged = { _ in resetCallbacks += 1 }
+    #expect(fileBacked.storedPreferencesUnreadable)
+    #expect(!fileBacked.persistenceFailed)
+    fileBacked.startOverFromUnreadablePreferences()
+    #expect(!fileBacked.storedPreferencesUnreadable)
+    #expect(!fileBacked.persistenceFailed)
+    #expect(resetCallbacks == 1)
+    #expect(try sharedStore.load() == IOSPreferences())
+    let files = try FileManager.default.contentsOfDirectory(
+      at: folder, includingPropertiesForKeys: nil)
+    let backup = try #require(
+      files.first { $0.lastPathComponent.hasPrefix("preferences-unreadable-") })
+    #expect(try Data(contentsOf: backup) == corruptBytes)
   }
 
   @Test func qiblaUsesTheConfiguredPlaceAndHasNoDirectionAtTheKaaba() throws {

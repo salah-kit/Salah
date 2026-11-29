@@ -52,6 +52,23 @@ nonisolated struct IOSSharedPreferencesStore: Sendable {
     return result
   }
 
+  /// Backs up any existing unreadable file (corrupt JSON or newer schema version) and
+  /// writes fresh default preferences when the user explicitly chooses to start over (#72).
+  @discardableResult
+  func resetToDefaults() throws -> IOSPreferences {
+    let fresh = IOSPreferences().normalized()
+    try locked { url in
+      if FileManager.default.fileExists(atPath: url.path) {
+        let backup = url.deletingLastPathComponent()
+          .appendingPathComponent("preferences-unreadable-\(UUID().uuidString).json")
+        try FileManager.default.copyItem(at: url, to: backup)
+      }
+      try write(fresh, to: url)
+    }
+    DarwinSignal(name: Self.changedSignalName).post()
+    return fresh
+  }
+
   private func locked<T>(_ operation: (URL) throws -> T) throws -> T {
     guard let directory else { throw IOSPreferencesStorageError.appGroupUnavailable }
     let folder = directory.appendingPathComponent(

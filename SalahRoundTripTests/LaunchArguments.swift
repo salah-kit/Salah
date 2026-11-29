@@ -112,9 +112,9 @@ enum Launch {
     ] + adjustments
   }
 
-  /// An at-time alert with an adhan the app plays, Alafasy's.
+  /// An at-time alert with an adhan the app plays.
   static var adhan: [String: Any] {
-    ["alertEnabled": true, "alertSound": ["kind": "builtIn", "builtIn": "Adhan-Alafasy"]]
+    ["alertEnabled": true, "alertSound": ["kind": "builtIn", "builtIn": "adhan-ahmed-khalaf"]]
   }
 
   /// The same alert turned off. Its sound stays the adhan, so turning the alert on in

@@ -85,7 +85,7 @@ struct PrayerNotificationConfig: Codable, Equatable {
       )
     default:
       return PrayerNotificationConfig(
-        alertEnabled: true, alertSound: .alafasy,
+        alertEnabled: true, alertSound: .adhan,
         preReminderEnabled: false, preReminderOffset: 10, preReminderSound: .system,
         postReminderEnabled: false, postReminderOffset: 5, postReminderSound: .system
       )
@@ -206,17 +206,33 @@ struct ResolvedCustomAdhanFile {
 }
 
 enum BuiltInAdhanSound: String, Codable, CaseIterable, Hashable {
-  case alafasy = "Adhan-Alafasy"
-  case fajr = "Adhan-Fajr"
-  case makkah = "Adhan-Makkah"
-  case istanbul = "Adhan-Istanbul"
-  case yusuf = "Adhan-Yusuf"
-  case aqsa = "Adhan-Aqsa"
+  case adhan = "adhan-ahmed-khalaf"
+  case adhan2 = "adhan-ahmed-khalaf-2"
+  case fajr = "fajr-adhan-ahmed-khalaf"
   /// A gentle generated tone, for reminders or a quiet alert: not an adhan.
   case softTone = "Tone-Soft"
 
+  /// Decodes current identifiers and migrates legacy sound identifiers from earlier builds.
+  init(from decoder: Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    let raw = try container.decode(String.self)
+    if let direct = Self(rawValue: raw) {
+      self = direct
+      return
+    }
+    switch raw {
+    case "Adhan-Fajr":
+      self = .fajr
+    case "Adhan-Alafasy", "Adhan-Makkah", "Adhan-Istanbul", "Adhan-Yusuf", "Adhan-Aqsa":
+      self = .adhan
+    default:
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "Unknown built-in adhan sound: \(raw)")
+    }
+  }
+
   /// The adhans, in the sound pop-up's first section.
-  static let adhans: [BuiltInAdhanSound] = [.alafasy, .fajr, .makkah, .istanbul, .yusuf, .aqsa]
+  static let adhans: [BuiltInAdhanSound] = [.adhan, .adhan2, .fajr]
 
   /// Whether the sound is an adhan, after which the du'a may play.
   var isAdhan: Bool { self != .softTone }
@@ -227,8 +243,8 @@ enum BuiltInAdhanSound: String, Codable, CaseIterable, Hashable {
 
   var fileExtension: String {
     switch self {
-    case .alafasy, .softTone: "m4a"
-    case .fajr, .makkah, .istanbul, .yusuf, .aqsa: "mp3"
+    case .softTone: "m4a"
+    case .adhan, .adhan2, .fajr: "mp3"
     }
   }
 
@@ -238,12 +254,9 @@ enum BuiltInAdhanSound: String, Codable, CaseIterable, Hashable {
 
   private var localizationKey: String.LocalizationValue {
     switch self {
-    case .alafasy: "sound.alafasy"
+    case .adhan: "sound.adhan"
+    case .adhan2: "sound.adhan2"
     case .fajr: "sound.fajr"
-    case .makkah: "sound.makkah"
-    case .istanbul: "sound.istanbul"
-    case .yusuf: "sound.yusuf"
-    case .aqsa: "sound.aqsa"
     case .softTone: "sound.softTone"
     }
   }
@@ -339,12 +352,9 @@ enum AdhanSound: Codable, Equatable, Hashable {
     return false
   }
 
-  static let alafasy = AdhanSound.builtIn(.alafasy)
+  static let adhan = AdhanSound.builtIn(.adhan)
+  static let adhan2 = AdhanSound.builtIn(.adhan2)
   static let fajr = AdhanSound.builtIn(.fajr)
-  static let makkah = AdhanSound.builtIn(.makkah)
-  static let istanbul = AdhanSound.builtIn(.istanbul)
-  static let yusuf = AdhanSound.builtIn(.yusuf)
-  static let aqsa = AdhanSound.builtIn(.aqsa)
 
   static let softTone = AdhanSound.builtIn(.softTone)
 

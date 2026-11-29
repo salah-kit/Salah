@@ -19,20 +19,29 @@ nonisolated enum AppLanguage: String, Codable, CaseIterable, Sendable {
   var locale: Locale {
     switch self {
     case .system:
-      // Bypass our own app-container `AppleLanguages` override by reading the
-      // global preferences scope directly. `Locale.current` caches the
-      // process's startup locale and `Locale.preferredLanguages` honours our
-      // container override; neither flips back to the real system language
-      // when the user toggles to `.system` mid-session.
-      if let langs = CFPreferencesCopyValue(
-        "AppleLanguages" as CFString,
-        kCFPreferencesAnyApplication,
-        kCFPreferencesCurrentUser,
-        kCFPreferencesAnyHost
-      ) as? [String], let first = langs.first {
-        return Locale(identifier: first)
-      }
-      return Locale.autoupdatingCurrent
+      #if os(macOS)
+        // Bypass our own app-container `AppleLanguages` override by reading the
+        // global preferences scope directly. `Locale.current` caches the
+        // process's startup locale and `Locale.preferredLanguages` honours our
+        // container override; neither flips back to the real system language
+        // when the user toggles to `.system` mid-session.
+        if let langs = CFPreferencesCopyValue(
+          "AppleLanguages" as CFString,
+          kCFPreferencesAnyApplication,
+          kCFPreferencesCurrentUser,
+          kCFPreferencesAnyHost
+        ) as? [String], let first = langs.first {
+          return Locale(identifier: first)
+        }
+        return Locale.autoupdatingCurrent
+      #else
+        // iOS, iPadOS, tvOS and watchOS never write an in-app `AppleLanguages` override,
+        // so `Locale.preferredLanguages` reflects any per-app language chosen for Salah in
+        // System Settings while `Locale.autoupdatingCurrent` preserves system 12h/24h clock
+        // and numbering-system preferences.
+        return Self.resolvedSystemLocale(
+          preferredLanguage: Locale.preferredLanguages.first, base: Locale.autoupdatingCurrent)
+      #endif
     case .english:
       return Locale(identifier: "en")
     case .arabic:
@@ -105,6 +114,35 @@ nonisolated extension AppLanguage {
   /// picker iterates over so adding a new language is a single enum case.
   static var concreteCases: [AppLanguage] {
     AppLanguage.allCases.filter { $0 != .system }
+  }
+
+  /// Combines the app's top preferred language (including any per-app language chosen in
+  /// System Settings) with `base` so system 12h/24h hour-cycle, region and numbering
+  /// overrides are preserved whenever the user keeps Salah set to `.system` (#73).
+  static func resolvedSystemLocale(preferredLanguage: String?, base: Locale) -> Locale {
+    guard let trimmed = preferredLanguage?.trimmingCharacters(in: .whitespacesAndNewlines),
+      !trimmed.isEmpty
+    else { return base }
+    let preferredComponents = Locale.Components(identifier: trimmed)
+    guard let preferredCode = preferredComponents.languageComponents.languageCode,
+      preferredCode.isISOLanguage
+    else { return base }
+    let preferredLocale = Locale(identifier: trimmed)
+    if base.language.languageCode == preferredLocale.language.languageCode,
+      base.language.script == preferredLocale.language.script
+    {
+      return base
+    }
+    var merged = Locale.Components(locale: base)
+    merged.languageComponents.languageCode = preferredCode
+    merged.languageComponents.script =
+      preferredComponents.languageComponents.script ?? preferredLocale.language.script
+    if merged.languageComponents.region == nil,
+      let region = preferredComponents.languageComponents.region
+    {
+      merged.languageComponents.region = region
+    }
+    return Locale(components: merged)
   }
 
   /// ISO language code for concrete languages, `nil` for `.system`.

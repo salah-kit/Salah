@@ -24,7 +24,8 @@ struct TestEnvironmentTests {
     #expect(
       localizedString("prayer.sunrise", locale: Locale(identifier: "fr")) == "Lever du soleil")
     #expect(BuiltInAdhanSound.allCases.allSatisfy { $0.bundledURL != nil })
-    #expect(AppResources.bundle.url(forResource: "Dua", withExtension: "m4a") != nil)
+    #expect(AppResources.bundle.url(forResource: "NOTICE", withExtension: nil) != nil)
+    #expect(!AudioPlaybackController.duaText.isEmpty)
   }
 
   /// Every defaults suite the tests use keeps its file in the test run's own folder

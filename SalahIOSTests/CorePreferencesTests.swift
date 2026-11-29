@@ -302,6 +302,20 @@ struct CorePreferencesTests {
     preferences.muteSounds = true
     #expect(try publisher.publish(try #require(preferences.mirror)))
     #expect(events == ["save reloading [\"\(kind)\"]", "control \(IOSControlKind.muteSounds)"])
+
+    // Changing the resolved per-app language while set to .system reloads all surfaces too (#73).
+    preferences.language = .system
+    var frenchMirror = try #require(preferences.mirror)
+    frenchMirror.preferredLanguageIdentifier = "fr"
+    events = []
+    #expect(try publisher.publish(frenchMirror))
+    #expect(events == ["save reloading []", "all timelines", "all controls"])
+
+    var arabicMirror = frenchMirror
+    arabicMirror.preferredLanguageIdentifier = "ar"
+    events = []
+    #expect(try publisher.publish(arabicMirror))
+    #expect(events == ["save reloading []", "all timelines", "all controls"])
   }
 
   @Test func normalizationCoversCorruptControlValuesAndEveryEvent() {
@@ -412,5 +426,75 @@ struct CorePreferencesTests {
     let older = try JSONSerialization.data(withJSONObject: json)
     let decoded = try JSONDecoder().decode(IOSPreferences.self, from: older)
     #expect(decoded.automaticFallbackMethod == .karachi)
+  }
+
+  /// With System language, the mirrored settings carry the resolved per-app language (including
+  /// regional subtags for clock/digit conventions) so widgets and extensions match the app (#73).
+  @Test func mirroredSettingsPreserveResolvedPerAppLanguageForExtensions() throws {
+    var preferences = IOSPreferences()
+    preferences.language = .system
+    preferences.location = PrayerLocation(
+      latitude: 21.4225, longitude: 39.8262,
+      timeZone: try #require(TimeZone(identifier: "Asia/Riyadh")), countryCode: "SA",
+      name: "Makkah")
+    var mirrored = try #require(preferences.mirror)
+    // With System language, mirror carries the host app's preferred language tag so extensions
+    // pick up per-app Settings overrides while resolving live hour-cycle via autoupdatingCurrent.
+    #expect(mirrored.preferredLanguageIdentifier == Locale.preferredLanguages.first)
+
+    // System 24h/12h hour-cycle, region, script and numbering overrides survive resolution (#73).
+    let sample = Date(timeIntervalSince1970: 1_780_406_400)  // 2026-06-02 13:20:00 UTC
+    func formattedTime(_ locale: Locale) -> String {
+      let formatter = DateFormatter()
+      formatter.locale = locale
+      formatter.timeZone = TimeZone(secondsFromGMT: 0)
+      formatter.timeStyle = .short
+      return formatter.string(from: sample)
+    }
+    let us24 = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "en-US", base: Locale(identifier: "en_US@hours=h23"))
+    #expect(formattedTime(us24) == "13:20")
+    let frOnUs24 = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "fr", base: Locale(identifier: "en_US@hours=h23"))
+    #expect(frOnUs24.language.languageCode?.identifier == "fr")
+    #expect(formattedTime(frOnUs24) == "13:20")
+    let uk12 = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "en-GB", base: Locale(identifier: "en_GB@hours=h12"))
+    #expect(formattedTime(uk12).contains("1:20"))
+    // Same-language/macroregion/script/malformed tags must not clobber the user's base locale.
+    let ukKept = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "en-US", base: Locale(identifier: "en_GB"))
+    #expect(formattedTime(ukKept) == "13:20")
+    let saKept = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "ar-001", base: Locale(identifier: "ar_SA"))
+    let saNumber = NumberFormatter()
+    saNumber.locale = saKept
+    #expect(saNumber.string(from: 10) == "١٠")
+    let zhBase = Locale(identifier: "zh_Hans_CN")
+    #expect(
+      AppLanguage.resolvedSystemLocale(preferredLanguage: "zh-Hans-CN", base: zhBase) == zhBase)
+    let enBase = Locale(identifier: "en_US")
+    #expect(AppLanguage.resolvedSystemLocale(preferredLanguage: "_US", base: enBase) == enBase)
+    #expect(AppLanguage.resolvedSystemLocale(preferredLanguage: "   ", base: enBase) == enBase)
+    let egLatin = AppLanguage.resolvedSystemLocale(
+      preferredLanguage: "ar-EG", base: Locale(identifier: "ar_EG@numbers=latn"))
+    let egNumber = NumberFormatter()
+    egNumber.locale = egLatin
+    #expect(egNumber.string(from: 10) == "10")
+
+    // A mirrored per-app override round-trips through JSON and resolves in SalahSettings.locale.
+    mirrored.preferredLanguageIdentifier = "fr"
+    #expect(mirrored.locale.language.languageCode?.identifier == "fr")
+
+    let data = try JSONEncoder().encode(mirrored)
+    let roundTripped = try JSONDecoder().decode(SalahSettings.self, from: data)
+    #expect(roundTripped.preferredLanguageIdentifier == "fr")
+    #expect(roundTripped.locale.language.languageCode?.identifier == "fr")
+
+    // Explicit app language always omits preferredLanguageIdentifier and takes precedence.
+    preferences.language = .arabic
+    let explicitMirror = try #require(preferences.mirror)
+    #expect(explicitMirror.preferredLanguageIdentifier == nil)
+    #expect(explicitMirror.locale.language.languageCode?.identifier == "ar")
   }
 }

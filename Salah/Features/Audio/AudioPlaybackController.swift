@@ -33,9 +33,10 @@ struct AudioPlaybackContext: Equatable {
   }
 }
 
-enum AudioPlaybackResource {
+enum AudioPlaybackResource: Equatable {
   case url(URL)
   case data(Data)
+  case speech(text: String, language: String)
 }
 
 struct AudioPlaybackRequest {
@@ -56,6 +57,11 @@ struct AudioPlaybackRequest {
   init(data: Data, volume: Float, context: AudioPlaybackContext) {
     self.init(resource: .data(data), volume: volume, context: context)
   }
+
+  init(speechText: String, language: String, volume: Float, context: AudioPlaybackContext) {
+    self.init(
+      resource: .speech(text: speechText, language: language), volume: volume, context: context)
+  }
 }
 
 enum AudioPlaybackState: Equatable {
@@ -64,7 +70,13 @@ enum AudioPlaybackState: Equatable {
 }
 
 @MainActor @Observable
-final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
+final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
+  /// The authentic Arabic du'a spoken after an adhan when du'a playback is enabled.
+  nonisolated static let duaText =
+    "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ"
+
+  private static let speechMaximumDuration: Duration = .seconds(120)
+
   var state: AudioPlaybackState = .idle {
     didSet {
       guard oldValue != state else { return }
@@ -83,9 +95,31 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
     }
   }
 
+  private struct RetiringSynthesizer {
+    let synthesizer: AVSpeechSynthesizer
+    let cleanup: Task<Void, Never>
+  }
+
   private var audioPlayer: AVAudioPlayer?
   private var currentPlayerID: ObjectIdentifier?
+  private var speechSynthesizer: AVSpeechSynthesizer?
+  private var activeUtteranceID: ObjectIdentifier?
+  private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] = [:]
+  private var speechTimeoutTask: Task<Void, Never>?
   private var followUpRequest: AudioPlaybackRequest?
+
+  /// Exposed internally so tests can verify the retired-synthesizer callback path.
+  var activeSpeechSynthesizer: AVSpeechSynthesizer? { speechSynthesizer }
+  var retiringSpeechSynthesizerCount: Int { retiringSynthesizers.count }
+
+  isolated deinit {
+    speechTimeoutTask?.cancel()
+    speechSynthesizer?.delegate = nil
+    for entry in retiringSynthesizers.values {
+      entry.cleanup.cancel()
+      entry.synthesizer.delegate = nil
+    }
+  }
 
   func play(_ request: AudioPlaybackRequest, followUp: AudioPlaybackRequest? = nil) {
     stop()
@@ -96,6 +130,7 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
   }
 
   func stop() {
+    retireActiveSpeechSynthesizer()
     audioPlayer?.delegate = nil
     audioPlayer?.stop()
     clearPlayback()
@@ -106,7 +141,9 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
   }
 
   func setVolume(_ volume: Float) {
-    audioPlayer?.volume = max(0, min(volume, 1))
+    let clamped = max(0, min(volume, 1))
+    audioPlayer?.volume = clamped
+    followUpRequest?.volume = clamped
   }
 
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -124,8 +161,70 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
     }
   }
 
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleStartedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
   @discardableResult
   private func startPlayback(_ request: AudioPlaybackRequest) -> Bool {
+    if case .speech(let text, let language) = request.resource {
+      let baseLanguage = String(language.prefix(while: { $0 != "-" && $0 != "_" }))
+      guard
+        let voice =
+          AVSpeechSynthesisVoice(language: language)
+          ?? (baseLanguage != language ? AVSpeechSynthesisVoice(language: baseLanguage) : nil)
+      else {
+        AppLog.audio.error(
+          "No speech synthesis voice available for \(language, privacy: .public)")
+        clearPlayback()
+        return false
+      }
+      retireActiveSpeechSynthesizer()
+      let synthesizer = AVSpeechSynthesizer()
+      synthesizer.delegate = self
+      speechSynthesizer = synthesizer
+      let utterance = AVSpeechUtterance(string: text)
+      utterance.voice = voice
+      utterance.volume = max(0, min(request.volume, 1))
+      utterance.rate = 0.42
+      let utteranceID = ObjectIdentifier(utterance)
+      activeUtteranceID = utteranceID
+      speechTimeoutTask?.cancel()
+      speechTimeoutTask = Task { [weak self] in
+        do { try await Task.sleep(for: Self.speechMaximumDuration) } catch { return }
+        guard let self, self.activeUtteranceID == utteranceID else { return }
+        self.stop()
+      }
+      state = .playing(request.context)
+      synthesizer.speak(utterance)
+      return true
+    }
     do {
       let player =
         switch request.resource {
@@ -133,6 +232,8 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
           try AVAudioPlayer(contentsOf: url)
         case .data(let data):
           try AVAudioPlayer(data: data)
+        case .speech:
+          fatalError("Handled above")
         }
       player.volume = max(0, min(request.volume, 1))
       player.delegate = self
@@ -180,6 +281,70 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
     startPlayback(nextRequest)
   }
 
+  /// Moves any in-flight synthesizer out of the active slot and cancels it in isolation so a
+  /// delayed `didStart` from `speechsynthesisd` can only silence the retired synthesizer and
+  /// never kill a newer replacement utterance.
+  private func retireActiveSpeechSynthesizer() {
+    guard let synthesizer = speechSynthesizer else { return }
+    let hadSpeech = activeUtteranceID != nil
+    speechSynthesizer = nil
+    activeUtteranceID = nil
+    guard hadSpeech || synthesizer.isSpeaking else {
+      synthesizer.delegate = nil
+      return
+    }
+    let id = ObjectIdentifier(synthesizer)
+    let cleanup = Task { [weak self, weak synthesizer] in
+      do { try await Task.sleep(for: .seconds(5)) } catch { return }
+      guard !Task.isCancelled, let self, let synthesizer, let entry = self.retiringSynthesizers[id],
+        entry.synthesizer === synthesizer
+      else { return }
+      self.retiringSynthesizers.removeValue(forKey: id)
+      entry.synthesizer.delegate = nil
+    }
+    retiringSynthesizers[id] = RetiringSynthesizer(synthesizer: synthesizer, cleanup: cleanup)
+    synthesizer.stopSpeaking(at: .immediate)
+  }
+
+  /// Cancels any utterance on a retired synthesizer that finished starting after `stop()` or
+  /// a newer `play(...)`, without disturbing a newer active synthesizer.
+  private func handleStartedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers[synthesizerID] {
+      retiring.synthesizer.stopSpeaking(at: .immediate)
+      return
+    }
+    guard speechSynthesizer.map(ObjectIdentifier.init) == synthesizerID,
+      activeUtteranceID != utteranceID
+    else { return }
+    speechSynthesizer?.stopSpeaking(at: .immediate)
+  }
+
+  private func handleFinishedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers.removeValue(forKey: synthesizerID) {
+      retiring.cleanup.cancel()
+      retiring.synthesizer.delegate = nil
+      return
+    }
+    guard speechSynthesizer.map(ObjectIdentifier.init) == synthesizerID,
+      activeUtteranceID == utteranceID
+    else { return }
+    speechSynthesizer?.delegate = nil
+    speechSynthesizer = nil
+    activeUtteranceID = nil
+    speechTimeoutTask?.cancel()
+    speechTimeoutTask = nil
+    if let nextRequest = followUpRequest {
+      followUpRequest = nil
+      startPlayback(nextRequest)
+    } else {
+      clearPlayback()
+    }
+  }
+
   private func handleDecodeError(_ message: String, playerID: ObjectIdentifier) {
     guard currentPlayerID == playerID else { return }
 
@@ -188,9 +353,12 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate {
   }
 
   private func clearPlayback() {
+    speechTimeoutTask?.cancel()
+    speechTimeoutTask = nil
     audioPlayer?.delegate = nil
     audioPlayer = nil
     currentPlayerID = nil
+    activeUtteranceID = nil
     followUpRequest = nil
     state = .idle
   }

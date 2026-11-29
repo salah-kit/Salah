@@ -162,7 +162,7 @@ final class TVAppRuntime {
     let sound = preferences.tvSound(for: event.kind, observance: event.observance)
     let dua: Bool
     switch sound {
-    case .adhan, .fajrAdhan: dua = preferences.duaEnabled && event.kind != .sunrise
+    case .adhan, .adhan2, .fajrAdhan: dua = preferences.duaEnabled && event.kind != .sunrise
     default: dua = false
     }
     guard

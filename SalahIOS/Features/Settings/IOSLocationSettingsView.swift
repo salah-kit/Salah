@@ -53,14 +53,14 @@ struct IOSLocationSettingsView: View {
             Button {
               if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             } label: {
-              IOSSettingsRow(title: copy.text("Open iPhone Settings", "فتح إعدادات iPhone"))
+              IOSSettingsRow(title: copy.text("Open Settings", "فتح الإعدادات"))
             }
             .accessibilityIdentifier("location.openSettings")
           } header: {
             Text(
               copy.text(
-                "Location access is off. Choose a city to calculate its times, or allow location in iPhone Settings. Your selected city remains available.",
-                "الوصول إلى الموقع معطّل. اختر مدينة لحساب مواقيتها، أو اسمح بالموقع في إعدادات iPhone. تبقى مدينتك المختارة متاحة."
+                "Location access is off. Choose a city to calculate its times, or allow location in Settings. Your selected city remains available.",
+                "الوصول إلى الموقع معطّل. اختر مدينة لحساب مواقيتها، أو اسمح بالموقع في الإعدادات. تبقى مدينتك المختارة متاحة."
               )
             )
             .font(.footnote)
@@ -120,8 +120,8 @@ struct IOSLocationSettingsView: View {
         } footer: {
           Text(
             copy.text(
-              "Prayer times are calculated on this iPhone. Current location uses Apple’s location services; city searches use Apple Maps.",
-              "تُحسب مواقيت الصلاة على iPhone. يستخدم الموقع الحالي خدمات الموقع من Apple، ويستخدم البحث عن المدن خرائط Apple."
+              "Prayer times are calculated on this device. Current location uses Apple’s location services; city searches use Apple Maps.",
+              "تُحسب مواقيت الصلاة على هذا الجهاز. يستخدم الموقع الحالي خدمات الموقع من Apple، ويستخدم البحث عن المدن خرائط Apple."
             ))
         }
       }

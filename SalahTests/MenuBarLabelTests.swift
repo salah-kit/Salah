@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import SalahCore
 import SwiftUI
 import Testing
@@ -91,5 +92,56 @@ struct MenuBarLabelTests {
     // The Name + time display has no glyph.
     let width = try image("Asr 3:35", icon: .none).size.width
     #expect(width == width.rounded(), "Asr 3:35, without the glyph: \(width) pt")
+  }
+
+  /// Nastaliq text (Urdu) and oversized menu-bar fonts fit vertically inside the 20 pt
+  /// capsule without clipping the tail of deep descenders (salah-kit/Salah#90).
+  @Test func nastaliqAndLargeMenuBarTextFitsInsideTheCapsule() throws {
+    let nastaliq = try #require(
+      NSFont(name: "NotoNastaliqUrdu", size: 13) ?? NSFont(name: "GeezaPro", size: 13))
+    let fontName = nastaliq.fontName
+    let texts = ["جم ١٠د", "جم ٢٢ث", "جم ۱۰ منٹ", "جم ۲۲ سیکنڈ", "مغرب شام ۷:۰۰"]
+    for text in texts {
+      let fit = MenuBarLabel.capsuleTextFit(
+        for: text, baseFontSize: 13, capsuleHeight: 20,
+        fontProvider: { NSFont(name: fontName, size: $0) ?? .systemFont(ofSize: $0) })
+      let font = NSFont(name: fontName, size: fit.fontSize) ?? .systemFont(ofSize: fit.fontSize)
+      let line = CTLineCreateWithAttributedString(
+        NSAttributedString(string: text, attributes: [.font: font]))
+      let bounds = CTLineGetImageBounds(line, nil)
+      let lineMidY = (font.ascender + font.descender) / 2
+      // SwiftUI's positive offsetY moves ink down (negative in CoreText Y-up coordinates).
+      let topFromCenter = (bounds.maxY - lineMidY) - fit.offsetY
+      let bottomFromCenter = (lineMidY - bounds.minY) + fit.offsetY
+      #expect(topFromCenter <= 10, "\(text) top \(topFromCenter) exceeds capsule half-height")
+      #expect(
+        bottomFromCenter <= 10, "\(text) bottom \(bottomFromCenter) exceeds capsule half-height")
+    }
+
+    // Large Accessibility menu-bar text with ascenders and descenders scales down to stay
+    // within the 20 pt capsule, while non-approaching labels inherit the menu-bar font size.
+    let largeFit = MenuBarLabel.capsuleTextFit(
+      for: "Maghrib 22s", baseFontSize: 24, capsuleHeight: 20)
+    #expect(largeFit.fontSize < 24)
+    let largeApproaching = MenuBarLabel(
+      item: MenuBarItem(
+        icon: .glyph(.maghrib), text: "Maghrib 22s", attention: false, approaching: true,
+        accessibilityLabel: ""),
+      layoutDirection: .leftToRight)
+    let largeApproachingImage = try #require(
+      largeApproaching.image(menuBarIsDark: false, scale: CGFloat(Self.scale), baseFontSize: 24))
+    #expect(largeApproachingImage.size.height == 20)
+
+    let normalLabel = MenuBarLabel(
+      item: MenuBarItem(
+        icon: .glyph(.maghrib), text: "Maghrib 22s", attention: false, approaching: false,
+        accessibilityLabel: ""),
+      layoutDirection: .leftToRight)
+    let standardImage = try #require(
+      normalLabel.image(menuBarIsDark: false, scale: CGFloat(Self.scale), baseFontSize: 13))
+    let accessibleImage = try #require(
+      normalLabel.image(menuBarIsDark: false, scale: CGFloat(Self.scale), baseFontSize: 24))
+    #expect(accessibleImage.size.width > standardImage.size.width + 20)
+    #expect(accessibleImage.size.height > standardImage.size.height + 5)
   }
 }

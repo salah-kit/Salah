@@ -69,8 +69,8 @@ struct IOSSoundSettingsView: View {
       } footer: {
         Text(
           copy.text(
-            "iPhone settings control alert volume, Silent mode and Focus.",
-            "تتحكم إعدادات iPhone بمستوى صوت التنبيه والوضع الصامت والتركيز."))
+            "Device settings control alert volume, Silent mode and Focus.",
+            "تتحكم إعدادات الجهاز بمستوى صوت التنبيه والوضع الصامت والتركيز."))
       }
     }
     .iosSettingsForm()
@@ -233,6 +233,7 @@ struct IOSNotificationSoundSettingsView: View {
   private func optionIdentifier(_ sound: IOSSound) -> String {
     switch sound {
     case .adhan: "sound.option.adhan"
+    case .adhan2: "sound.option.adhan2"
     case .fajrAdhan: "sound.option.fajrAdhan"
     case .system: "sound.option.system"
     case .none: "sound.option.none"

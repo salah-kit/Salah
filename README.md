@@ -29,8 +29,9 @@ subscription.
   adjustments; a Hijri offset; and delayed Isha in Ramadan.
 - **Reminders and sound.** Independent at-time, before and after alerts for each
   prayer, optional Sunrise alerts, and different alerts on Friday. Mute keeps the
-  notifications and silences their sounds. Choose the licensed built-in regular or
-  Fajr adhan, a system sound, a synthesized soft tone, or import your own recording.
+  notifications and silences their sounds. Choose from three licensed built-in adhan
+  recordings (regular, alternate and Fajr), a system sound, a synthesized soft tone, or
+  import your own recording.
   Recordings get a notification excerpt under 30 seconds; full playback starts from an
   explicit app action and can continue in the background. iOS notifications do not
   start a full adhan automatically. Imported recordings can be up to 30 minutes long;
@@ -76,8 +77,8 @@ checked on every change, so they show what the app draws today.
   widgets. The sky follows the prayer period you're in, from dawn at Fajr to night at
   Isha, or stays neutral.
 - **Alerts.** Per-prayer adhan alerts with before and after reminders, a Jumu'ah
-  override, six built-in recordings, a soft tone or your own audio, a du'a after the
-  adhan, and a catch-up when the Mac wakes from sleep.
+  override, three licensed built-in adhan recordings, a soft tone or your own audio,
+  a spoken du'a after the adhan, and a catch-up when the Mac wakes from sleep.
 - **Calculation.** Eleven methods plus custom angles, Shafi or Hanafi Asr, high-latitude
   rules, per-prayer adjustments, a Hijri offset and a delayed Isha in Ramadan.
 - **Nine languages:** English, Arabic, French, Urdu, Indonesian, Turkish, Persian,
@@ -114,9 +115,9 @@ choose.
 - **The room display.** Keep on Screen shows the day's times, a clock and the next prayer
   across a room, at home or in a musalla, and holds off the screen saver while it's open.
 - **Week.** Seven days of times, a column a day. Moving past either end turns the week.
-- **The adhan while Salah is open.** At each prayer, the regular or Fajr adhan or a soft
-  tone, with the optional spoken du'a, over whatever is on screen. Stop, Play/Pause or
-  Back ends it. Apple TV can't play it while Salah is closed.
+- **The adhan while Salah is open.** At each prayer, one of three licensed adhan
+  recordings or a soft tone, with the optional spoken du'a, over whatever is on screen.
+  Stop, Play/Pause or Back ends it. Apple TV can't play it while Salah is closed.
 - **Top Shelf.** With Salah in the top row of the Home Screen, banners for the next
   prayer, today's prayers and the room display; pressing one opens it.
 - **Settings.** Location, the calculation method and its options, each prayer's sound,
@@ -318,31 +319,22 @@ Salah's [website](https://salah-kit.github.io/Salah/) has its
 
 ## Status and versioning
 
-Salah 1.1.2 is a source release on SalahKit 0.4.0. Releases use a
-marketing version (1.1.2) and a build number; [CHANGELOG.md](CHANGELOG.md) records every
-change.
+Salah targets marketing version `1.0.0` (build `1`) for its App Store release on iOS,
+iPadOS, watchOS and macOS, built on SalahKit 0.4.1; [CHANGELOG.md](CHANGELOG.md) records
+every change.
 
-The iOS app is part of the Unreleased source, on SalahKit 0.4.1. Its source
-availability does not mean an iOS App Store release, a signed download, or completed
-physical-device validation. The simulator build and test commands are in
+The simulator build and test commands are in
 [CONTRIBUTING.md](CONTRIBUTING.md#ios-and-ipados). The
-[iOS validation notes](docs/ios-validation.md) link the remaining hardware, VoiceOver
-and native-language reviews and explain the notification and background-refresh limits.
-The Apple TV app is Unreleased source in the same way; the
-[tvOS validation notes](docs/tvos-validation.md) link its remaining hardware, VoiceOver
-and native-language reviews and explain why the adhan plays only while Salah is open.
-The Apple Watch app is Unreleased source too, inside the iPhone app; the
-[watchOS validation notes](docs/watchos-validation.md) link its remaining checks on a watch.
-[Remaining work](docs/remaining-work.md) lists what's left on each platform.
+[iOS validation notes](docs/ios-validation.md),
+[tvOS validation notes](docs/tvos-validation.md) and
+[watchOS validation notes](docs/watchos-validation.md) link the remaining hardware,
+VoiceOver and native-language reviews. [Remaining work](docs/remaining-work.md) lists
+what's left on each platform.
 
-Not done yet: a signed and notarized download, a Mac App Store listing, and confirmation
-of the rights to redistribute the bundled adhan recordings (see [NOTICE](NOTICE)). Native-language
-review includes the new volume accessibility label.
-
-The iOS and tvOS targets include two recordings under CC BY 4.0, with full attribution in
-[NOTICE](NOTICE) and each app's audio credits. System sounds, a synthesized tone and
-imported recordings are also available. It does not bundle the macOS recordings whose
-redistribution rights are still unconfirmed.
+All platforms (macOS, iOS, iPadOS, watchOS and tvOS) bundle the same three recordings
+licensed under CC BY 4.0 by Ahmed Khalaf, with full attribution in [NOTICE](NOTICE) and
+each app's audio credits. System sounds, a synthesized tone, imported recordings and a
+spoken Arabic du'a are also available.
 
 Salah's colors are the design system's tokens. A test holds their text to 4.5:1 and their
 glyphs, marks and passed prayers to 3:1 on the skies and surfaces they're drawn on, in light

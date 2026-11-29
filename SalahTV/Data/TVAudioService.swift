@@ -6,19 +6,24 @@ import Observation
 /// Plays a prayer's sound while Salah is open: the bundled adhan, the soft tone, and the
 /// optional du'a after an adhan. Nothing plays once Salah leaves the screen.
 @MainActor @Observable
-final class TVAudioService: NSObject, AVAudioPlayerDelegate,
-  @preconcurrency AVSpeechSynthesizerDelegate
-{
+final class TVAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   private(set) var isPlaying = false
   private(set) var isPlayingDua = false
   private(set) var hasQueuedDua = false
   private(set) var errorMessage: String?
   @ObservationIgnored var onPlaybackChanged: ((Bool) -> Void)?
 
+  private struct RetiringSynthesizer {
+    let synthesizer: AVSpeechSynthesizer
+    let cleanup: Task<Void, Never>
+  }
+
   @ObservationIgnored private let files: IOSAudioFiles
   @ObservationIgnored private var player: AVAudioPlayer?
-  @ObservationIgnored private let speech = AVSpeechSynthesizer()
-  @ObservationIgnored private var activeUtterance: AVSpeechUtterance?
+  @ObservationIgnored private var speech: AVSpeechSynthesizer?
+  @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
+  @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
+    [:]
   @ObservationIgnored private var duaTimeoutTask: Task<Void, Never>?
   @ObservationIgnored private var volume = 0.75
   @ObservationIgnored private var playbackLocale = Locale.current
@@ -30,7 +35,6 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
   init(files: IOSAudioFiles = TVAudioService.cachedFiles) {
     self.files = files
     super.init()
-    speech.delegate = self
     interruptionObserver = NotificationCenter.default.addObserver(
       forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
     ) { [weak self] _ in
@@ -49,6 +53,11 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
 
   isolated deinit {
     duaTimeoutTask?.cancel()
+    speech?.delegate = nil
+    for entry in retiringSynthesizers.values {
+      entry.cleanup.cancel()
+      entry.synthesizer.delegate = nil
+    }
     if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
     for (command, target) in commandTargets { command.removeTarget(target) }
   }
@@ -62,7 +71,7 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
   }
 
   /// The sounds an Apple TV can play: no system sound, and no imported recordings.
-  nonisolated static let sounds: [IOSSound] = [.fajrAdhan, .adhan, .softTone, .none]
+  nonisolated static let sounds: [IOSSound] = [.fajrAdhan, .adhan, .adhan2, .softTone, .none]
 
   /// Plays `sound` at `volume` (0–1). A du'a follows an adhan when asked. Returns whether
   /// anything started.
@@ -74,7 +83,7 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
     playbackLocale = locale
     let url: URL?
     switch sound {
-    case .adhan, .fajrAdhan:
+    case .adhan, .adhan2, .fajrAdhan:
       url = files.playbackURL(for: sound)
     case .softTone, .system, .custom:
       // An Apple TV has no system sounds or imported recordings; the tone stands in.
@@ -98,8 +107,8 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
       guard player.play() else { throw IOSAudioImportError.unreadable }
       self.player = player
       switch sound {
-      case .adhan, .fajrAdhan:
-        hasQueuedDua = duaAfter && AVSpeechSynthesisVoice(language: "ar-SA") != nil
+      case .adhan, .adhan2, .fajrAdhan:
+        hasQueuedDua = duaAfter && Self.duaVoice() != nil
       default:
         hasQueuedDua = false
       }
@@ -126,8 +135,7 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
     player?.delegate = nil
     player?.stop()
     player = nil
-    activeUtterance = nil
-    if speech.isSpeaking { speech.stopSpeaking(at: .immediate) }
+    retireActiveSpeechSynthesizer()
     isPlayingDua = false
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     updatePlaying(false)
@@ -138,7 +146,7 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
     guard self.player === player else { return }
     self.player?.delegate = nil
     self.player = nil
-    guard flag, hasQueuedDua, let voice = AVSpeechSynthesisVoice(language: "ar-SA") else {
+    guard flag, hasQueuedDua, let voice = Self.duaVoice() else {
       stop()
       return
     }
@@ -156,8 +164,12 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
     utterance.voice = voice
     utterance.volume = Float(volume)
     utterance.rate = 0.42
-    activeUtterance = utterance
-    speech.speak(utterance)
+    retireActiveSpeechSynthesizer()
+    let synthesizer = AVSpeechSynthesizer()
+    synthesizer.delegate = self
+    speech = synthesizer
+    activeUtteranceID = ObjectIdentifier(utterance)
+    synthesizer.speak(utterance)
     onPlaybackChanged?(true)
   }
 
@@ -167,15 +179,88 @@ final class TVAudioService: NSObject, AVAudioPlayerDelegate,
     errorMessage = "This sound couldn’t be played."
   }
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance)
-  {
-    guard player == nil, activeUtterance === utterance else { return }
-    stop()
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleStartedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
   }
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance)
-  {
-    guard player == nil, isPlaying, activeUtterance === utterance else { return }
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  nonisolated func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
+  ) {
+    let synthesizerID = ObjectIdentifier(synthesizer)
+    let utteranceID = ObjectIdentifier(utterance)
+    Task { @MainActor in
+      self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
+    }
+  }
+
+  private static func duaVoice() -> AVSpeechSynthesisVoice? {
+    AVSpeechSynthesisVoice(language: "ar-SA") ?? AVSpeechSynthesisVoice(language: "ar")
+  }
+
+  private func retireActiveSpeechSynthesizer() {
+    guard let synthesizer = speech else { return }
+    let hadSpeech = activeUtteranceID != nil
+    speech = nil
+    activeUtteranceID = nil
+    guard hadSpeech || synthesizer.isSpeaking else {
+      synthesizer.delegate = nil
+      return
+    }
+    let id = ObjectIdentifier(synthesizer)
+    let cleanup = Task { [weak self, weak synthesizer] in
+      do { try await Task.sleep(for: .seconds(5)) } catch { return }
+      guard !Task.isCancelled, let self, let synthesizer, let entry = self.retiringSynthesizers[id],
+        entry.synthesizer === synthesizer
+      else { return }
+      self.retiringSynthesizers.removeValue(forKey: id)
+      entry.synthesizer.delegate = nil
+    }
+    retiringSynthesizers[id] = RetiringSynthesizer(synthesizer: synthesizer, cleanup: cleanup)
+    synthesizer.stopSpeaking(at: .immediate)
+  }
+
+  private func handleStartedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers[synthesizerID] {
+      retiring.synthesizer.stopSpeaking(at: .immediate)
+      return
+    }
+    guard speech.map(ObjectIdentifier.init) == synthesizerID, activeUtteranceID != utteranceID
+    else { return }
+    speech?.stopSpeaking(at: .immediate)
+  }
+
+  private func handleFinishedSpeech(
+    synthesizerID: ObjectIdentifier, utteranceID: ObjectIdentifier
+  ) {
+    if let retiring = retiringSynthesizers.removeValue(forKey: synthesizerID) {
+      retiring.cleanup.cancel()
+      retiring.synthesizer.delegate = nil
+      return
+    }
+    guard player == nil, speech.map(ObjectIdentifier.init) == synthesizerID,
+      activeUtteranceID == utteranceID
+    else { return }
+    speech?.delegate = nil
+    speech = nil
+    activeUtteranceID = nil
     stop()
   }
 

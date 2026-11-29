@@ -97,7 +97,7 @@ extension Date {
 extension PrayerNotificationConfig {
   static func alert(
     _ alertEnabled: Bool = true,
-    sound: AdhanSound = .alafasy,
+    sound: AdhanSound = .adhan,
     before: Int? = nil,
     beforeSound: AdhanSound = .system,
     after: Int? = nil,

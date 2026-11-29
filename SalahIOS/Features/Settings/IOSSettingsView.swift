@@ -76,8 +76,8 @@ struct IOSSettingsView: View {
       } footer: {
         Text(
           copy.text(
-            "Choose Salah’s language, or follow the language set in iPhone Settings.",
-            "اختر لغة التطبيق، أو اتبع اللغة المحددة في إعدادات iPhone."))
+            "Choose Salah’s language, or follow the language set in Settings.",
+            "اختر لغة التطبيق، أو اتبع اللغة المحددة في الإعدادات."))
       }
 
       Section {
@@ -381,8 +381,8 @@ struct IOSAppearanceSettingsView: View {
       Section {
         Text(
           copy.text(
-            "Applies to the app and Home Screen widgets. iOS controls tinted and Lock Screen widget colors.",
-            "ينطبق على التطبيق وأدوات الشاشة الرئيسية. يتحكم iOS بألوان الأدوات الملونة وأدوات شاشة القفل."
+            "Applies to the app and Home Screen widgets. System settings control tinted and Lock Screen widget colors.",
+            "ينطبق على التطبيق وأدوات الشاشة الرئيسية. تتحكم إعدادات النظام بألوان الأدوات الملونة وأدوات شاشة القفل."
           )
         )
         .font(.footnote)
@@ -416,7 +416,7 @@ struct IOSLanguageSettingsView: View {
           IOSSettingsOption(
             title: language == .system ? copy.text("System", "النظام") : language.nativeName,
             detail: language == .system
-              ? copy.text("Follow iPhone language", "اتباع لغة iPhone")
+              ? copy.text("Follow device language", "اتباع لغة الجهاز")
               : translatedName(language),
             selected: store.preferences.language == language,
             identifier: "language.\(language.rawValue)"
@@ -430,7 +430,7 @@ struct IOSLanguageSettingsView: View {
           if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         } label: {
           IOSSettingsRow(
-            title: copy.text("Open iPhone Settings", "فتح إعدادات iPhone"),
+            title: copy.text("Open Settings", "فتح الإعدادات"),
             symbol: "arrow.up.forward.app")
         }
         .accessibilityIdentifier("language.openSettings")
@@ -458,8 +458,8 @@ private struct IOSAboutSettingsView: View {
         LabeledContent(copy.text("Version", "الإصدار"), value: version)
         Text(
           copy.text(
-            "Prayer times, Qibla and reminders, calculated on your iPhone. Built on the open Salah Kit prayer-time engine.",
-            "مواقيت الصلاة والقبلة والتذكيرات، تُحسب على iPhone. يعتمد على محرك حساب الصلاة المفتوح Salah Kit."
+            "Prayer times, Qibla and reminders, calculated on this device. Built on the open Salah Kit prayer-time engine.",
+            "مواقيت الصلاة والقبلة والتذكيرات، تُحسب على هذا الجهاز. يعتمد على محرك حساب الصلاة المفتوح Salah Kit."
           )
         )
         .foregroundStyle(IOSTheme.labelSecondary)
