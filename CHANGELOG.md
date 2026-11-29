@@ -39,6 +39,8 @@ All notable changes to this project are documented here. The format follows
 - An extra-large desktop widget: the next prayer and its countdown, the day's sun arc,
   and the day's six times.
 - A soft tone, a generated sound, for alerts and reminders. No du’a follows it.
+- A website at <https://salah-kit.github.io/Salah/>, with a support page and the privacy
+  policy.
 - An Apple TV app for tvOS 26 or later, available as source: Today, with the next prayer
   beside the day's prayers; a week of times; and Settings, all made for the Siri Remote. A
   room display keeps the day's times on screen and the screen saver off. The adhan plays

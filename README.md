@@ -302,6 +302,9 @@ services and the app's system surfaces. The [tvOS architecture](docs/tvos-archit
 describes the Apple TV app, its sound and its Top Shelf. The
 [watchOS architecture](docs/watchos-architecture.md) describes the Apple Watch app, how it
 gets its preferences from the iPhone, and its complications.
+Salah's [website](https://salah-kit.github.io/Salah/) has its
+[support page](https://salah-kit.github.io/Salah/support/) and
+[privacy policy](https://salah-kit.github.io/Salah/privacy/).
 
 ## Supported platforms
 

@@ -563,6 +563,36 @@ The Apple TV app's layered icon and Top Shelf images are brand assets in
 `SalahTV/Assets.xcassets`, rendered from the layers in `Design/AppIcon/tvOS`
 ([Design/README.md](Design/README.md#apple-tv-icon-and-top-shelf) has the steps).
 
+## The website
+
+The Site workflow publishes Salah's website to <https://salah-kit.github.io/Salah/> from
+`main`. It has three pages, which App Store Connect's Marketing, Support and Privacy Policy
+URLs name:
+
+| Page | Address | Source |
+|---|---|---|
+| Home | <https://salah-kit.github.io/Salah/> | `site/index.md` |
+| Support | <https://salah-kit.github.io/Salah/support/> | `site/support.md` |
+| Privacy Policy | <https://salah-kit.github.io/Salah/privacy/> | [docs/privacy.md](docs/privacy.md) |
+
+The privacy page is made from `docs/privacy.md`, so a change to what Salah stores or sends
+updates the policy in the same pull request. `site/template.html` and `site/site.css` frame
+every page. Build and check the site with pandoc (`brew install pandoc`):
+
+```sh
+scripts/build-site.sh .build/site
+python3 -B scripts/check-site.py .build/site
+```
+
+The check fails when a page is missing, a link inside the site doesn't resolve, or a Swift
+source, string catalog or Markdown file names an address on the site that isn't one of its
+pages. Link the apps to these addresses rather than to files on GitHub, so a link in a build
+someone already has keeps working when a file moves.
+
+The home page is the only place for a funding link. The support and privacy pages and
+the apps carry none: App Review reads those pages, and App Store apps can't point to other
+ways of paying (App Review Guidelines 3.1.1).
+
 ## Pull requests
 
 Work on a short-lived branch named for its topic, keep `main` green, and describe what
