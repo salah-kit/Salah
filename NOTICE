@@ -3,54 +3,18 @@ Copyright (c) 2026 The Salah Kit Authors
 
 Salah's source code is released under the MIT License (see LICENSE). This file lists
 the third-party media and code that Salah contains or links, where each came from, and
-its license as far as it is known.
+its license.
 
 
-BUNDLED RECORDINGS (Salah/Resources/Audio/)
+BUNDLED RECORDINGS (SalahIOS/Resources/Audio/, shared by macOS, iOS, watchOS and tvOS)
 
-The app plays these recordings for adhan alerts and the optional du'a after the adhan.
-All seven come from Guidance for Mac by Batoul Apps. Salah's code starts from a June 2026
-rebuild of that app, which was proposed to Batoul Apps in pull request #8
-(https://github.com/batoulapps/GuidanceMac/pull/8) and not merged. The recordings are
-byte-identical to the files Batoul Apps' GuidanceMac repository
-(https://github.com/batoulapps/GuidanceMac) added on 24 October 2019 (commit 4de9e46).
-That repository's first commit, the same day (a21eb77), added an MIT license,
-"Copyright (c) 2019 Batoul Apps". In November 2019 the license and the recordings moved
-together into an oldVersion/ folder (e9633ea). The rebuild kept the recordings and
-removed the license file (2e7a290). Nothing in Batoul Apps' repository names the
-recordings' original sources or the terms under which Batoul Apps obtained them, and a
-license from Batoul Apps covers only what Batoul Apps owned.
-
-  File                 Shown in the app as   Source                          License
-  Adhan-Alafasy.m4a    Mishary Alafasy       Guidance for Mac (Batoul Apps)  Unconfirmed
-  Adhan-Aqsa.mp3       Al-Aqsa               Guidance for Mac (Batoul Apps)  Unconfirmed
-  Adhan-Fajr.mp3       Fajr Adhan            Guidance for Mac (Batoul Apps)  Unconfirmed
-  Adhan-Istanbul.mp3   Istanbul              Guidance for Mac (Batoul Apps)  Unconfirmed
-  Adhan-Makkah.mp3     Makkah                Guidance for Mac (Batoul Apps)  Unconfirmed
-  Adhan-Yusuf.mp3      Yusuf Islam           Guidance for Mac (Batoul Apps)  Unconfirmed
-  Dua.m4a              (du'a after adhan)    Guidance for Mac (Batoul Apps)  Unconfirmed
-
-Tone-Soft.m4a, the soft tone, is no recording: it is synthesized for Salah from two sine
-chimes, and this repository's license covers it.
-
-Adhan-Alafasy.m4a is a third-party recording, presented in the app as the adhan of
-Mishary Rashid Alafasy; Adhan-Yusuf.mp3 is presented as Yusuf Islam's adhan.
-
-Open question: the right to redistribute these recordings, Adhan-Alafasy.m4a in
-particular, has not been confirmed. Confirm it with the rights holders, or replace the
-recordings with ones whose terms are clear, before any App Store or other binary
-release. The MIT License of this repository does not cover them.
-
-
-IOS, WATCHOS AND TVOS BUNDLED RECORDINGS (SalahIOS/Resources/Audio/)
-
-Salah for iOS, Salah for Apple Watch and Salah for Apple TV bundle two original recordings
+Salah for macOS, iOS/iPadOS, Apple Watch and Apple TV bundle three original recordings
 by Ahmed Khalaf, copyright 2026, under Creative Commons Attribution 4.0 International
-(CC BY 4.0). They are separate from the macOS recordings listed above and from Salah's
-MIT-licensed source code.
+(CC BY 4.0). They are separate from Salah's MIT-licensed source code.
 
   Bundled file                    Original title
   adhan-ahmed-khalaf.mp3          Developer_Athan-1.mp3
+  adhan-ahmed-khalaf-2.mp3        Developer_Athan-2.mp3
   fajr-adhan-ahmed-khalaf.mp3     Developer_Athan-3_Fajr.mp3
 
 Source: Athan, https://github.com/nandxorandor/Athan
@@ -60,28 +24,36 @@ https://github.com/nandxorandor/Athan/blob/821da16cfef191c2d4749c4a5b2f31a37c49a
 
 Original files:
 https://github.com/nandxorandor/Athan/blob/821da16cfef191c2d4749c4a5b2f31a37c49ae81/app/src/main/assets/athan/developer/Developer_Athan-1.mp3
+https://github.com/nandxorandor/Athan/blob/821da16cfef191c2d4749c4a5b2f31a37c49ae81/app/src/main/assets/athan/developer/Developer_Athan-2.mp3
 https://github.com/nandxorandor/Athan/blob/821da16cfef191c2d4749c4a5b2f31a37c49ae81/app/src/main/assets/athan/fajr/Developer_Athan-3_Fajr.mp3
 
 License: https://creativecommons.org/licenses/by/4.0/
 Legal terms: https://creativecommons.org/licenses/by/4.0/legalcode.en
 
 The bundled full recordings are byte-identical to the originals; only their
-filenames changed. Salah creates shorter excerpts for notification sounds on
+filenames changed. Salah for iOS creates shorter excerpts for notification sounds on
 the device. Those excerpts are adaptations of the same recordings and remain
 available under CC BY 4.0. The recordings may be copied, adapted and redistributed,
 including commercially, under that license. Salah's software license and any
 distribution terms do not restrict the rights the audio license grants.
 
 No endorsement by the recorder is implied. The source's other recordings and
-artwork are not included in Salah for iOS, Apple Watch or Apple TV. Each app bundles its own
-audio notice, SalahIOS/Resources/Audio/NOTICE and SalahTV/Resources/Audio/NOTICE, for offline
-attribution; Salah for Apple Watch ships inside Salah for iOS, whose notice and About credit
-them. Salah for Apple Watch and Salah for Apple TV play the full recordings only; they make
-no excerpts.
+artwork are not included in Salah on any platform. Each app bundles its own audio
+notice (`Salah/Resources/Audio/NOTICE`, `SalahIOS/Resources/Audio/NOTICE`, and
+`SalahTV/Resources/Audio/NOTICE`) for offline attribution; Salah for Apple Watch ships
+inside Salah for iOS, whose notice and About credit them. Salah for macOS, Apple Watch
+and Apple TV play the full recordings only; they make no excerpts.
+
+Tone-Soft.m4a (macOS) and the synthesized soft tone (iOS, watchOS, tvOS) are generated
+tones created for Salah and covered by this repository's MIT License. The optional
+spoken du'a after the adhan uses the system speech synthesizer (`AVSpeechSynthesizer`)
+and bundles no recording.
 
 SHA-256 of the bundled full recordings:
 adhan-ahmed-khalaf.mp3
 48ce7a63922bc666be0d4919056a31445ace775b3b7ffc4ab07325d8edf9ddb6
+adhan-ahmed-khalaf-2.mp3
+0fb1127d6fea0d8552999c10798fd19624c0815128d49e420f650ef5bdd79acb
 fajr-adhan-ahmed-khalaf.mp3
 18b43fca35558ed05de0cbf8fcf468fd606e17cacb688bfed065e45787f56378
 

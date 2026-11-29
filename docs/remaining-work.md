@@ -50,8 +50,9 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 ### Open bugs
 
-- [#43]: macOS lowers the priority of scheduled notifications, so Salah's read-back never
-  confirms them and replaces unchanged requests on every replan.
+- [#43]: capability-aware priority matching is implemented so macOS requests confirm when
+  Time Sensitive is off; verify read-back confirmation on a real signed Mac with Time
+  Sensitive enabled in System Settings.
 - [#28]: the extra-large desktop widget measured 704 × 344 pt, but its faces still draw at
   715 × 342; moving them needs new visual baselines. The banner's Before and After variants
   still need measuring on a Mac.
@@ -62,8 +63,9 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 ### Before a release
 
-The owner's tasks: a signed and notarized download, a Mac App Store listing, and confirmed rights to redistribute
-the bundled macOS adhan recordings ([NOTICE](../NOTICE)).
+The owner's tasks: complete App Store Connect privacy answers, publish Mac App Store build,
+and sign and notarize a Developer ID download. Bundled recordings on all platforms now use
+the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
 
 ## iPhone and iPad
 
@@ -81,19 +83,12 @@ the bundled macOS adhan recordings ([NOTICE](../NOTICE)).
   the Live Activity's bar direction and its return after a swipe, Stop on the first tap, and
   the bar above the tab bar on iOS 26.0.
 
-### Follow-ups
-
-- [#72]: when the stored settings can't be read, Salah keeps the scheduled alerts and the
-  widgets' settings, but shows the welcome as on a first launch. It should say the settings
-  couldn't be read.
-- [#73]: with its language at System, Salah follows the device's languages, not one chosen
-  for Salah alone in Settings. The Apple TV app does the same.
-
 ### Before a release
 
-The app's App Store Connect record exists. Before distribution, complete distribution signing,
-the privacy answers from [privacy.md](privacy.md), screenshots, and TestFlight. Widget extensions
-ship inside the app build and use their own signing identifiers; they need no separate store records.
+The app's App Store Connect record exists. Before distribution, complete App Privacy
+answers from [privacy.md](privacy.md), screenshots, distribution builds, and TestFlight.
+Widget and watch extensions ship inside the app build and use their own signing
+identifiers; they need no separate store records.
 
 ## iPhone Duo
 
@@ -184,8 +179,6 @@ Store record, and distribution signing covers its bundle identifiers,
 [#65]: https://github.com/salah-kit/Salah/issues/65
 [#67]: https://github.com/salah-kit/Salah/issues/67
 [#69]: https://github.com/salah-kit/Salah/issues/69
-[#72]: https://github.com/salah-kit/Salah/issues/72
-[#73]: https://github.com/salah-kit/Salah/issues/73
 [#74]: https://github.com/salah-kit/Salah/issues/74
 [#77]: https://github.com/salah-kit/Salah/issues/77
 [#82]: https://github.com/salah-kit/Salah/issues/82

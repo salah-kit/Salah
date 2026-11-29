@@ -13,6 +13,7 @@ struct IOSRootView: View {
         appTabs
           .sheet(isPresented: onboardingFormSheet) {
             IOSOnboardingView(presentation: .formSheet)
+              .safeAreaInset(edge: .top) { persistenceBanner }
               .environment(\.locale, store.locale)
               .environment(
                 \.layoutDirection,
@@ -39,19 +40,61 @@ struct IOSRootView: View {
     .preferredColorScheme(preferredColorScheme)
     .tint(IOSTheme.accentText)
     .safeAreaInset(edge: .top) {
-      if store.persistenceFailed {
+      if !onboardingFormSheet.wrappedValue {
+        persistenceBanner
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var persistenceBanner: some View {
+    if store.storedPreferencesUnreadable {
+      VStack(spacing: 8) {
         Label(
           IOSL10n.text(
-            "Changes could not be saved. Please try again.",
-            arabic: "تعذر حفظ التغييرات. حاول مرة أخرى.", locale: store.locale),
+            "Your saved settings could not be read.",
+            arabic: "تعذّرت قراءة إعداداتك المحفوظة.", locale: store.locale),
           systemImage: "exclamationmark.triangle"
         )
         .font(.footnote)
-        .padding(8)
-        .frame(maxWidth: .infinity)
-        .background(.regularMaterial)
-        .accessibilityIdentifier("persistence.error")
+        if store.persistenceFailed {
+          Text(
+            IOSL10n.text(
+              "Changes could not be saved. Please try again.",
+              arabic: "تعذر حفظ التغييرات. حاول مرة أخرى.", locale: store.locale)
+          )
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .accessibilityIdentifier("persistence.error")
+        }
+        HStack(spacing: 16) {
+          Button(IOSL10n.text("Try again", arabic: "حاول مجددًا", locale: store.locale)) {
+            store.retryLoadingPreferences()
+          }
+          .accessibilityIdentifier("persistence.retryRead")
+          Button(IOSL10n.text("Start over", arabic: "البدء من جديد", locale: store.locale)) {
+            store.startOverFromUnreadablePreferences()
+          }
+          .accessibilityIdentifier("persistence.startOver")
+        }
+        .font(.footnote.weight(.semibold))
       }
+      .padding(10)
+      .frame(maxWidth: .infinity)
+      .background(.regularMaterial)
+      .accessibilityIdentifier("persistence.unreadable")
+    } else if store.persistenceFailed {
+      Label(
+        IOSL10n.text(
+          "Changes could not be saved. Please try again.",
+          arabic: "تعذر حفظ التغييرات. حاول مرة أخرى.", locale: store.locale),
+        systemImage: "exclamationmark.triangle"
+      )
+      .font(.footnote)
+      .padding(8)
+      .frame(maxWidth: .infinity)
+      .background(.regularMaterial)
+      .accessibilityIdentifier("persistence.error")
     }
   }
 

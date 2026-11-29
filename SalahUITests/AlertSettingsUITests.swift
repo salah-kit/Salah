@@ -21,7 +21,7 @@ final class AlertSettingsUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// The alert, off at launch with the Alafasy adhan as its sound, is turned on in
+  /// The alert, off at launch with the built-in adhan as its sound, is turned on in
   /// Settings; the app plays it at the prayer's minute.
   ///
   /// This is also the positive control for the App Group reader that
@@ -56,7 +56,7 @@ final class AlertSettingsUITests: XCTestCase {
     XCTAssertGreaterThanOrEqual(Date(), placed.time.addingTimeInterval(-1))
   }
 
-  /// The alert, on at launch with the Alafasy adhan, is turned off in Settings; nothing
+  /// The alert, on at launch with the built-in adhan, is turned off in Settings; nothing
   /// plays through the prayer's minute.
   ///
   /// So that it can't pass by seeing nothing at all, the test first sees the app publish

@@ -39,7 +39,8 @@ struct IOSMuteSoundsControl: ControlWidget {
     var previewValue: Value { .init(muted: false, locale: .current) }
     func currentValue() async throws -> Value {
       let preferences = try IOSSharedPreferencesStore.live.load() ?? IOSPreferences()
-      return .init(muted: preferences.muteSounds, locale: preferences.language.locale)
+      return .init(
+        muted: preferences.muteSounds, locale: IOSControlLocale.resolve(for: preferences))
     }
   }
 }
@@ -75,7 +76,22 @@ struct IOSStopAudioControl: ControlWidget {
     func currentValue() async throws -> Value {
       let preferences = try IOSSharedPreferencesStore.live.load() ?? IOSPreferences()
       let isPlaying = SharedValue<IOSPlaybackSession>.iosPlayback.load()?.playing(at: .now) != nil
-      return .init(isPlaying: isPlaying, locale: preferences.language.locale)
+      return .init(isPlaying: isPlaying, locale: IOSControlLocale.resolve(for: preferences))
     }
+  }
+}
+
+/// Resolves the Control Center extension's locale, overlaying any mirrored per-app language
+/// onto `Locale.autoupdatingCurrent` when Salah is set to System so controls match the app
+/// and widgets while preserving live system 12h/24h and numbering preferences (#73).
+private nonisolated enum IOSControlLocale {
+  static func resolve(for preferences: IOSPreferences) -> Locale {
+    if preferences.language == .system,
+      let preferred = SharedValue<SalahSettings>.settings.load()?.preferredLanguageIdentifier
+    {
+      return AppLanguage.resolvedSystemLocale(
+        preferredLanguage: preferred, base: Locale.autoupdatingCurrent)
+    }
+    return preferences.language.locale
   }
 }

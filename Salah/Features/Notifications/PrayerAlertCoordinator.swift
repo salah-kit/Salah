@@ -250,7 +250,7 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
 
   private func install(_ plan: NotificationPlan, retaining retainable: [PlannedAlert]) {
     installationGeneration &+= 1
-    let content = PrayerAlertContent(preferences: preferences)
+    let baseContent = PrayerAlertContent(preferences: preferences)
     let wantsAlerts = !plan.alerts.isEmpty
     let previous = installationHandoff
     let handoffCenter = handoffCenter
@@ -260,6 +260,8 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
       if wantsAlerts {
         await self.requestAuthorizationIfUndetermined()
       }
+      var content = baseContent
+      content.allowTimeSensitive = await self.center.supportsTimeSensitive()
       // update() queues this task before the engine can make its first early report.
       // Observe reports after that update and any wait, without retaining unreported
       // future requests that the budget dropped or reports whose grace has expired.
@@ -389,7 +391,9 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
       if !unplanned.isEmpty {
         // Both wording and sound can change while this decision waits. Resolve the
         // latest exact occurrence and content together, immediately before submission.
-        let content = PrayerAlertContent(preferences: self.preferences)
+        let allowTimeSensitive = await self.center.supportsTimeSensitive()
+        let content = PrayerAlertContent(
+          preferences: self.preferences, allowTimeSensitive: allowTimeSensitive)
         _ = try? await scheduler.deliver(unplanned, content: content.make)
       }
     }
@@ -439,15 +443,13 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   }
 
   /// The du'a after an adhan, when it's on (Salah's policy: never after a reminder, nor
-  /// after a tone).
+  /// after a tone). Spoken via the system speech synthesizer in Arabic.
   private func duaRequest(after alert: PlannedAlert, offset: Int?) -> AudioPlaybackRequest? {
     let sound = config(for: alert).sound(for: .alert)
     if case .builtIn(let builtIn) = sound, !builtIn.isAdhan { return nil }
-    guard alert.kind == .atTime, !preferences.silentMode, preferences.duaEnabled,
-      let url = AppResources.bundle.url(forResource: "Dua", withExtension: "m4a")
-    else { return nil }
+    guard alert.kind == .atTime, !preferences.silentMode, preferences.duaEnabled else { return nil }
     return AudioPlaybackRequest(
-      url: url, volume: alertVolume,
+      speechText: AudioPlaybackController.duaText, language: "ar-SA", volume: alertVolume,
       context: AudioPlaybackContext(
         source: .dua, slot: .alert, event: alert.event, prayerAlertOffsetMinutes: offset))
   }
@@ -754,9 +756,13 @@ nonisolated struct PrayerAlertContent: Sendable {
   /// The locale the bodies are looked up in: the app's, or English when the app's language
   /// is one Salah doesn't ship, so the fallback text also takes English plural forms.
   let bodyLocale: Locale
+  /// Whether the notification center supports Time Sensitive alerts. When false, macOS
+  /// normalizes `.timeSensitive` requests to `.active` with relevance 0, so matching the
+  /// supported level lets read-back confirmation succeed without repeated replacement.
+  var allowTimeSensitive: Bool
 
   @MainActor
-  init(preferences: Preferences) {
+  init(preferences: Preferences, allowTimeSensitive: Bool = true) {
     let locale = preferences.appLanguage.locale
     names = PrayerNames(locale: locale)
     text = SalahText(
@@ -764,6 +770,7 @@ nonisolated struct PrayerAlertContent: Sendable {
     place = preferences.prayerLocation.name ?? ""
     bundle = AppResources.localizationBundle
     bodyLocale = Self.bodyLocale(for: locale)
+    self.allowTimeSensitive = allowTimeSensitive
   }
 
   /// `locale` when Salah ships its language; English otherwise.
@@ -794,18 +801,19 @@ nonisolated struct PrayerAlertContent: Sendable {
       "kind": alert.kind.legacyName,
       "offsetMinutes": alert.kind == .atTime ? 0 : offset,
     ]
-    // Only the prayer time is time-sensitive, so it can break through Focus. The
-    // reminders before and after it are standard notifications.
+    // Only the prayer time is time-sensitive when supported by macOS, so it can break
+    // through Focus. Reminders before and after are standard notifications. When Time
+    // Sensitive is unsupported or disabled, macOS normalizes priority to `.active` and 0.
     switch alert.kind {
     case .atTime:
-      content.interruptionLevel = .timeSensitive
-      content.relevanceScore = 1.0
+      content.interruptionLevel = allowTimeSensitive ? .timeSensitive : .active
+      content.relevanceScore = allowTimeSensitive ? 1.0 : 0.0
     case .before:
       content.interruptionLevel = .active
-      content.relevanceScore = 0.7
+      content.relevanceScore = allowTimeSensitive ? 0.7 : 0.0
     case .after:
       content.interruptionLevel = .active
-      content.relevanceScore = 0.5
+      content.relevanceScore = allowTimeSensitive ? 0.5 : 0.0
     }
     if alert.sound == .system {
       content.sound = .default
@@ -848,9 +856,18 @@ nonisolated protocol PrayerNotificationCenter: AlertNotificationCenter {
   var delegate: (any UNUserNotificationCenterDelegate)? { get set }
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+  func supportsTimeSensitive() async -> Bool
 }
 
-extension UNUserNotificationCenter: PrayerNotificationCenter {}
+extension PrayerNotificationCenter {
+  nonisolated func supportsTimeSensitive() async -> Bool { true }
+}
+
+extension UNUserNotificationCenter: PrayerNotificationCenter {
+  nonisolated func supportsTimeSensitive() async -> Bool {
+    await notificationSettings().timeSensitiveSetting == .enabled
+  }
+}
 
 /// The part of `AudioPlaybackController` the coordinator uses. Test seam: tests record
 /// the requests instead of playing them.

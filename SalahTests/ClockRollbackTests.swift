@@ -11,7 +11,7 @@ struct ClockRollbackTests {
   @Test func deliveredEarlyOccurrenceStaysExcludedAfterASubsecondRollback() async throws {
     let fire = Fixture.event(.asr).time
     let rig = PrayerAlertCoordinatorTests.Harness(
-      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .makkah)],
+      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true)
     await rig.update()
     let identifier = PrayerAlertCoordinatorTests.identifier(.asr, .atTime)
@@ -55,7 +55,7 @@ struct ClockRollbackTests {
   @Test func newlyReportedEarlyOccurrenceKeepsItsPendingRequestOnWake() async {
     let fire = Fixture.event(.asr).time
     let rig = PrayerAlertCoordinatorTests.Harness(
-      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .makkah)],
+      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true)
     await rig.update()
     await rig.wake(at: fire.addingTimeInterval(-1))
@@ -67,7 +67,7 @@ struct ClockRollbackTests {
   @Test func newlyReportedEarlyOccurrenceKeepsItsPendingRequestOnClockChange() async {
     let fire = Fixture.event(.asr).time
     let rig = PrayerAlertCoordinatorTests.Harness(
-      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .makkah)],
+      now: fire.addingTimeInterval(-60), settings: [.asr: .alert(sound: .adhan2)],
       othersOff: true)
     await rig.update()
     rig.clock.now = fire.addingTimeInterval(-1)

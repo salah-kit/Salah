@@ -19589,6 +19589,714 @@
           }
         }
       }
+    },
+    "Adhan 2 · Ahmed Khalaf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adhan 2 · Ahmed Khalaf"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أذان ٢ · أحمد خَلَف"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Adhan 2 · Ahmed Khalaf"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اذان ۲ · احمد خلف"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan 2 · Ahmed Khalaf"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ezan 2 · Ahmed Khalaf"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اذان ۲ · احمد خلف"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আজান ২ · আহমেদ খালাফ"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan 2 · Ahmed Khalaf"
+          }
+        }
+      }
+    },
+    "Your saved settings could not be read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your saved settings could not be read."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة إعداداتك المحفوظة."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Impossible de lire vos réglages enregistrés."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی محفوظ کردہ ترتیبات پڑھی نہیں جا سکیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengaturan tersimpan Anda tidak dapat dibaca."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kayıtlı ayarlarınız okunamadı."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خواندن تنظیمات ذخیره‌شدهٔ شما ممکن نبود."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার সংরক্ষিত সেটিংস পড়া যায়নি।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tetapan yang disimpan tidak dapat dibaca."
+          }
+        }
+      }
+    },
+    "Start over": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start over"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البدء من جديد"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Recommencer"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ شروع کریں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mulai ulang"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Baştan başla"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "شروع دوباره"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নতুন করে শুরু করুন"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mula semula"
+          }
+        }
+      }
+    },
+    "Alerts are scheduled on this device. If notifications are off, Salah still shows the times.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts are scheduled on this device. If notifications are off, Salah still shows the times."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُجدول التنبيهات على هذا الجهاز. إذا كانت الإشعارات معطلة، يظل تطبيق صلاة يعرض المواقيت."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les alertes sont programmées sur cet appareil. Si les notifications sont désactivées, Salah affiche toujours les horaires."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنبیہات اس آلے پر مقرر ہیں۔ اطلاعات بند ہونے پر بھی Salah اوقات دکھاتا ہے۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan dijadwalkan di perangkat ini. Jika notifikasi nonaktif, Salah tetap menampilkan waktunya."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uyarılar bu aygıtta zamanlanır. Bildirimler kapalı olsa da Salah vakitleri gösterir."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشدارها روی این دستگاه زمان‌بندی می‌شوند. اگر اعلان‌ها خاموش باشند، Salah همچنان اوقات را نمایش می‌دهد."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "এই ডিভাইসে সতর্কতা নির্ধারিত হয়। বিজ্ঞপ্তি বন্ধ থাকলেও Salah সময় দেখায়।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan dijadualkan pada peranti ini. Jika pemberitahuan dimatikan, Salah masih menunjukkan waktu."
+          }
+        }
+      }
+    },
+    "Your alert choices are saved. Allow notifications in Settings to receive them. Focus and Scheduled Summary can affect when banners appear.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your alert choices are saved. Allow notifications in Settings to receive them. Focus and Scheduled Summary can affect when banners appear."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حُفظت اختياراتك للتنبيهات. اسمح بالإشعارات في الإعدادات لتصلك. قد يؤثّر «التركيز» و«الملخص المجدول» في وقت ظهورها."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos choix d’alertes sont enregistrés. Autorisez les notifications dans Réglages pour les recevoir. Concentration et Résumé programmé peuvent affecter leur affichage."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کے تنبیہ کے انتخابات محفوظ ہیں۔ انہیں حاصل کرنے کے لیے ترتیبات میں اطلاعات کی اجازت دیں۔ Focus اور طے شدہ خلاصہ بینرز کے ظاہر ہونے کے وقت کو متاثر کر سکتے ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pilihan peringatan Anda disimpan. Izinkan notifikasi di Pengaturan untuk menerimanya. Fokus dan Ringkasan Terjadwal dapat memengaruhi waktu kemunculan spanduk."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uyarı seçimleriniz kaydedildi. Almak için Ayarlar’da bildirimlere izin verin. Odak ve Zamanlanmış Özet başlıkların görünme zamanını etkileyebilir."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "انتخاب‌های هشدار شما ذخیره شده‌اند. برای دریافت آن‌ها در تنظیمات اجازهٔ اعلان بدهید. تمرکز و خلاصهٔ زمان‌بندی‌شده ممکن است بر زمان نمایش اعلان‌ها اثر بگذارد."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার সতর্কতার পছন্দ সংরক্ষিত হয়েছে। সেগুলো পেতে সেটিংসে বিজ্ঞপ্তির অনুমতি দিন। ফোকাস ও নির্ধারিত সারাংশ ব্যানার দেখানোর সময়কে প্রভাবিত করতে পারে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pilihan peringatan anda disimpan. Benarkan pemberitahuan dalam Tetapan untuk menerimanya. Fokus dan Ringkasan Berjadual boleh mempengaruhi masa sepanduk dipaparkan."
+          }
+        }
+      }
+    },
+    "Location access is off. Choose a city to calculate its times, or allow location in Settings. Your selected city remains available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location access is off. Choose a city to calculate its times, or allow location in Settings. Your selected city remains available."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصول إلى الموقع معطّل. اختر مدينة لحساب مواقيتها، أو اسمح بالموقع في الإعدادات. تبقى مدينتك المختارة متاحة."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’accès à la position est désactivé. Choisissez une ville pour calculer ses horaires, ou autorisez la localisation dans Réglages. Votre ville sélectionnée reste disponible."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مقام تک رسائی بند ہے۔ اوقات کے حساب کے لیے کوئی شہر منتخب کریں، یا ترتیبات میں مقام کی اجازت دیں۔ آپ کا منتخب کردہ شہر دستیاب رہے گا۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Akses lokasi nonaktif. Pilih kota untuk menghitung waktunya, atau izinkan lokasi di Pengaturan. Kota pilihan Anda tetap tersedia."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Konum erişimi kapalı. Vakitlerini hesaplamak için bir şehir seçin veya Ayarlar’da konuma izin verin. Seçtiğiniz şehir kullanılabilir kalır."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دسترسی به موقعیت خاموش است. برای محاسبهٔ اوقات، شهری را انتخاب کنید یا در تنظیمات به موقعیت اجازه دهید. شهر انتخابی شما همچنان در دسترس می‌ماند."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "অবস্থানের অনুমতি বন্ধ আছে। সময় হিসাব করতে একটি শহর বেছে নিন, বা সেটিংসে অবস্থানের অনুমতি দিন। আপনার নির্বাচিত শহর উপলব্ধ থাকবে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Akses lokasi dimatikan. Pilih bandar untuk mengira waktunya, atau benarkan lokasi dalam Tetapan. Bandar pilihan anda kekal tersedia."
+          }
+        }
+      }
+    },
+    "Prayer times are calculated on this device. Current location uses Apple’s location services; city searches use Apple Maps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prayer times are calculated on this device. Current location uses Apple’s location services; city searches use Apple Maps."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُحسب مواقيت الصلاة على هذا الجهاز. يستخدم الموقع الحالي خدمات الموقع من Apple، ويستخدم البحث عن المدن خرائط Apple."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les heures de prière sont calculées sur cet appareil. La position actuelle utilise les services de localisation d’Apple ; la recherche de villes utilise Plans d’Apple."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے اوقات اس آلے پر حساب کیے جاتے ہیں۔ موجودہ مقام Apple کی لوکیشن سروسز اور شہروں کی تلاش Apple Maps استعمال کرتی ہے۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Waktu salat dihitung di perangkat ini. Lokasi saat ini menggunakan layanan lokasi Apple; pencarian kota menggunakan Apple Maps."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz vakitleri bu aygıtta hesaplanır. Mevcut konum Apple konum servislerini, şehir aramaları Apple Harita’yı kullanır."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اوقات نماز روی این دستگاه محاسبه می‌شوند. موقعیت فعلی از سرویس‌های موقعیت Apple و جستجوی شهرها از نقشه‌های Apple استفاده می‌کند."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সময় এই ডিভাইসে হিসাব করা হয়। বর্তমান অবস্থান Apple-এর লোকেশন সার্ভিস এবং শহর অনুসন্ধান Apple Maps ব্যবহার করে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Waktu solat dikira pada peranti ini. Lokasi semasa menggunakan perkhidmatan lokasi Apple; carian bandar menggunakan Apple Maps."
+          }
+        }
+      }
+    },
+    "Device settings control alert volume, Silent mode and Focus.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device settings control alert volume, Silent mode and Focus."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتحكم إعدادات الجهاز بمستوى صوت التنبيه والوضع الصامت والتركيز."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les réglages de l’appareil contrôlent le volume des alertes, le mode Silence et Concentration."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آلے کی ترتیبات تنبیہ کی آواز، خاموش موڈ اور Focus کو کنٹرول کرتی ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengaturan perangkat mengontrol volume peringatan, mode Hening, dan Fokus."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aygıt ayarları uyarı sesini, Sessiz modu ve Odak’ı kontrol eder."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنظیمات دستگاه میزان صدای هشدار، حالت بی‌صدا و تمرکز را کنترل می‌کنند."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ডিভাইস সেটিংস সতর্কতার ভলিউম, সাইলেন্ট মোড ও ফোকাস নিয়ন্ত্রণ করে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tetapan peranti mengawal kelantangan peringatan, mod Senyap dan Fokus."
+          }
+        }
+      }
+    },
+    "Follow device language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow device language"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتباع لغة الجهاز"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Suivre la langue de l’appareil"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آلے کی زبان اپنائیں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ikuti bahasa perangkat"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aygıt dilini izle"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پیروی از زبان دستگاه"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ডিভাইসের ভাষা অনুসরণ করুন"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ikut bahasa peranti"
+          }
+        }
+      }
+    },
+    "Prayer times, Qibla and reminders, calculated on this device. Built on the open Salah Kit prayer-time engine.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prayer times, Qibla and reminders, calculated on this device. Built on the open Salah Kit prayer-time engine."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مواقيت الصلاة والقبلة والتذكيرات، تُحسب على هذا الجهاز. يعتمد على محرك حساب الصلاة المفتوح Salah Kit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Heures de prière, qibla et rappels, calculés sur cet appareil. Basé sur le moteur ouvert Salah Kit."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے اوقات، قبلہ اور یاد دہانیاں، اسی آلے پر حساب کی جاتی ہیں۔ اوپن Salah Kit انجن پر مبنی۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Waktu salat, kiblat, dan pengingat, dihitung di perangkat ini. Dibangun dengan mesin waktu salat terbuka Salah Kit."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz vakitleri, kıble ve hatırlatıcılar bu aygıtta hesaplanır. Açık kaynaklı Salah Kit motoruyla geliştirilmiştir."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اوقات نماز، قبله و یادآورها روی این دستگاه محاسبه می‌شوند. ساخته شده با موتور باز Salah Kit."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সময়, কিবলা ও অনুস্মারক এই ডিভাইসে হিসাব করা হয়। উন্মুক্ত Salah Kit ইঞ্জিনে নির্মিত।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Waktu solat, kiblat dan peringatan, dikira pada peranti ini. Dibina berasaskan enjin waktu solat terbuka Salah Kit."
+          }
+        }
+      }
+    },
+    "Choose Salah’s language, or follow the language set in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Salah’s language, or follow the language set in Settings."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر لغة التطبيق، أو اتبع اللغة المحددة في الإعدادات."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez la langue de Salah ou suivez celle définie dans les Réglages."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salah کی زبان منتخب کریں، یا ترتیبات میں مقرر کردہ زبان اپنائیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih bahasa Salah atau ikuti bahasa yang diatur di Pengaturan."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salah’ın dilini seçin veya Ayarlar’daki dili kullanın."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زبان Salah را انتخاب کنید یا از زبان تنظیم‌شده در تنظیمات پیروی کنید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salah-এর ভাষা বেছে নিন, অথবা সেটিংসের ভাষা অনুসরণ করুন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih bahasa Salah, atau ikut bahasa yang ditetapkan dalam Seting."
+          }
+        }
+      }
+    },
+    "Applies to the app and Home Screen widgets. System settings control tinted and Lock Screen widget colors.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the app and Home Screen widgets. System settings control tinted and Lock Screen widget colors."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينطبق على التطبيق وأدوات الشاشة الرئيسية. تتحكم إعدادات النظام بألوان الأدوات الملونة وأدوات شاشة القفل."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "S’applique à l’app et aux widgets de l’écran d’accueil. Les réglages système contrôlent les couleurs des widgets teintés et de l’écran verrouillé."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ اور ہوم اسکرین ویجٹس پر لاگو ہوتا ہے۔ سسٹم کی ترتیبات رنگین اور لاک اسکرین ویجٹ کے رنگ کنٹرول کرتی ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Berlaku untuk aplikasi dan widget Layar Utama. Pengaturan sistem mengontrol warna widget berwarna dan Layar Terkunci."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uygulama ve Ana Ekran araç takımları için geçerlidir. Renkli ve Kilit Ekranı araç takımı renklerini sistem ayarları yönetir."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "برای برنامه و ویجت‌های صفحه اصلی اعمال می‌شود. تنظیمات سیستم رنگ ویجت‌های رنگی و صفحه قفل را کنترل می‌کند."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "অ্যাপ ও হোম স্ক্রিন উইজেটে প্রযোজ্য। টিন্টেড ও লক স্ক্রিন উইজেটের রঙ সিস্টেম সেটিংস নিয়ন্ত্রণ করে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Terpakai pada app dan widget Skrin Utama. Seting sistem mengawal warna widget berwarna dan Skrin Kunci."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

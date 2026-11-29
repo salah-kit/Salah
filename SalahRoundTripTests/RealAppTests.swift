@@ -146,7 +146,7 @@ struct RealAppTests {
     let (app, placed) = try await Self.launch(log: log, lead: 75 + 5 * 60) { _ in
       [
         "alertEnabled": false, "preReminderEnabled": true, "preReminderOffset": 5,
-        "preReminderSound": ["kind": "builtIn", "builtIn": "Adhan-Alafasy"],
+        "preReminderSound": ["kind": "builtIn", "builtIn": "adhan-ahmed-khalaf"],
       ]
     }
     defer { app.quit() }

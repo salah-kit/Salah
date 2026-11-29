@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Alternate built-in adhan recording (`Adhan 2 · Ahmed Khalaf`, CC BY 4.0) alongside the
+  regular and Fajr adhan recordings across macOS, iOS, iPadOS, watchOS and tvOS.
+- Time Sensitive notification entitlement on macOS (`com.apple.developer.usernotifications.time-sensitive`)
+  and capability-aware notification priority so read-back confirmation succeeds even when
+  Time Sensitive is off (#43).
+- Distinct unreadable-settings recovery banner on iOS and iPadOS with **Try again** and
+  **Start over** actions instead of a save-error banner (#72).
+- Per-app iOS, iPadOS, watchOS and tvOS Settings language support when Salah's language is
+  set to System, mirrored into widgets, controls and Top Shelf (#73).
 - An iPhone and iPad app for iOS and iPadOS 26 or later, available as source: Today,
   day and week prayer times, Qibla, setup and settings; automatic or manual location;
   fourteen calculation methods and custom angles; per-prayer reminders and a Friday
@@ -62,6 +71,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Replaced macOS's seven unconfirmed audio files with the three CC BY 4.0 recordings by
+  Ahmed Khalaf and spoken Arabic du'a synthesis across all platforms, migrating saved
+  legacy built-in sound selections automatically and crediting audio licenses in macOS's
+  About panel.
+- Reset app marketing version to `1.0.0` (build `1`) across all targets for the initial
+  App Store release, and added macOS export-compliance declaration (`ITSAppUsesNonExemptEncryption = false`)
+  and macOS coverage in [docs/privacy.md](docs/privacy.md).
+- Replaced device-specific "iPhone" copy in universal iOS/iPadOS Settings screens with
+  device-neutral wording.
+- Prevented Urdu Nastaliq descenders and oversized Accessibility fonts from clipping inside
+  the 20 pt macOS menu-bar approaching capsule (#90).
+- Kept iPad onboarding's calculation method button clear of the bottom bar and avoided
+  deactivating an inactive iOS audio session (#88, #89).
 - The macOS, iOS/iPadOS and tvOS apps share `com.omarkhaled.salah` for one App Store
   record. Watch and extension IDs use that prefix. These are new app identities: source
   installs using the previous IDs keep their old containers and start with fresh settings

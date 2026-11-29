@@ -5,6 +5,7 @@ protocol IOSPreferencesRepository {
   func load() throws -> IOSPreferences?
   func save(_ preferences: IOSPreferences) throws
   func update(_ change: (inout IOSPreferences) -> Void) throws -> IOSPreferences
+  func resetToDefaults() throws -> IOSPreferences
 }
 
 extension IOSPreferencesRepository {
@@ -14,6 +15,12 @@ extension IOSPreferencesRepository {
     preferences = preferences.normalized()
     try save(preferences)
     return preferences
+  }
+
+  func resetToDefaults() throws -> IOSPreferences {
+    let fresh = IOSPreferences().normalized()
+    try save(fresh)
+    return fresh
   }
 }
 
@@ -27,6 +34,7 @@ final class IOSAppGroupPreferencesRepository: IOSPreferencesRepository {
   func update(_ change: (inout IOSPreferences) -> Void) throws -> IOSPreferences {
     try shared.update(change)
   }
+  func resetToDefaults() throws -> IOSPreferences { try shared.resetToDefaults() }
 }
 
 typealias IOSSharedPreferencesRepository = IOSAppGroupPreferencesRepository
@@ -60,6 +68,13 @@ final class IOSUserDefaultsPreferencesRepository: IOSPreferencesRepository {
     }
     let data = try JSONEncoder().encode(Envelope(schemaVersion: 1, preferences: preferences))
     defaults.set(data, forKey: Self.key)
+  }
+
+  func resetToDefaults() throws -> IOSPreferences {
+    let fresh = IOSPreferences().normalized()
+    let data = try JSONEncoder().encode(Envelope(schemaVersion: 1, preferences: fresh))
+    defaults.set(data, forKey: Self.key)
+    return fresh
   }
 
   nonisolated private struct Version: Decodable { var schemaVersion: Int }

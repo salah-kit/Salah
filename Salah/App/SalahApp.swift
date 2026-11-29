@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import SalahCore
 import SalahUI
 import SwiftUI
@@ -195,7 +196,9 @@ struct MenuBarLabel: View {
     .accessibilityLabel(Text(verbatim: item.accessibilityLabel))
   }
 
-  private func content(ink: Color, dot: Color?) -> some View {
+  private func content(
+    ink: Color, dot: Color?, textFontSize: CGFloat? = nil, textOffsetY: CGFloat = 0
+  ) -> some View {
     HStack(spacing: Metrics.spacing) {
       switch item.icon {
       case .none:
@@ -218,11 +221,25 @@ struct MenuBarLabel: View {
         .overlay(alignment: .topTrailing) { attentionDot(dot) }
       }
       if !item.text.isEmpty {
-        Text(verbatim: item.text).monospacedDigit()
+        labelText(fontSize: textFontSize, offsetY: textOffsetY)
       }
     }
     .foregroundStyle(ink)
     .environment(\.layoutDirection, layoutDirection)
+  }
+
+  @ViewBuilder
+  private func labelText(fontSize: CGFloat?, offsetY: CGFloat) -> some View {
+    if let fontSize {
+      Text(verbatim: item.text)
+        .monospacedDigit()
+        .font(.system(size: fontSize))
+        .offset(y: offsetY)
+    } else {
+      Text(verbatim: item.text)
+        .monospacedDigit()
+        .offset(y: offsetY)
+    }
   }
 
   @ViewBuilder
@@ -250,19 +267,70 @@ struct MenuBarLabel: View {
 
   /// The image `coloredImage` shows, at a display's `scale`, inked for a dark or a light
   /// menu bar.
-  func image(menuBarIsDark: Bool, scale: CGFloat) -> NSImage? {
+  func image(
+    menuBarIsDark: Bool, scale: CGFloat,
+    baseFontSize: CGFloat = NSFont.menuBarFont(ofSize: 0).pointSize
+  ) -> NSImage? {
     let isDark = menuBarIsDark && !item.approaching
     let palette = SalahPalette(isDark: isDark)
     let ink = item.approaching ? palette.labelOnAccent.color : (isDark ? Color.white : .black)
+    let fit =
+      item.approaching && !item.text.isEmpty
+      ? Self.capsuleTextFit(for: item.text, baseFontSize: baseFontSize, capsuleHeight: 20)
+      : (fontSize: baseFontSize, offsetY: CGFloat(0))
     let renderer = ImageRenderer(
-      content: content(ink: ink, dot: item.attention ? palette.warning.color : nil)
-        .font(.system(size: NSFont.menuBarFont(ofSize: 0).pointSize))
-        .modifier(ApproachingCapsule(isOn: item.approaching, fill: palette.accentFill.color))
+      content: content(
+        ink: ink, dot: item.attention ? palette.warning.color : nil,
+        textFontSize: item.approaching ? fit.fontSize : nil,
+        textOffsetY: item.approaching ? fit.offsetY : 0
+      )
+      .font(.system(size: baseFontSize))
+      .modifier(ApproachingCapsule(isOn: item.approaching, fill: palette.accentFill.color))
     )
     renderer.scale = scale
     let image = renderer.nsImage
     image?.isTemplate = false
     return image
+  }
+
+  /// Centers glyph ink vertically inside the 20 pt capsule and scales down when a script's
+  /// ink (such as Urdu Nastaliq descenders or Accessibility menu-bar sizes) exceeds 18 pt.
+  static func capsuleTextFit(
+    for text: String, baseFontSize: CGFloat, capsuleHeight: CGFloat,
+    fontProvider: (CGFloat) -> NSFont = {
+      NSFont.monospacedDigitSystemFont(ofSize: $0, weight: .regular)
+    }
+  ) -> (fontSize: CGFloat, offsetY: CGFloat) {
+    let maxInkHeight = max(8, capsuleHeight - 2)
+    func measure(size: CGFloat) -> (font: NSFont, bounds: CGRect) {
+      let font = fontProvider(size)
+      let attributed = NSAttributedString(string: text, attributes: [.font: font])
+      let line = CTLineCreateWithAttributedString(attributed)
+      let bounds = CTLineGetImageBounds(line, nil)
+      return (font, bounds)
+    }
+    var (font, bounds) = measure(size: baseFontSize)
+    guard !bounds.isEmpty, bounds.height.isFinite else { return (baseFontSize, 0) }
+    var size = baseFontSize
+    if bounds.height > maxInkHeight {
+      size = max(8, (baseFontSize * (maxInkHeight / bounds.height)).rounded(.down))
+      (font, bounds) = measure(size: size)
+      while bounds.height > maxInkHeight, size > 8 {
+        size -= 1
+        (font, bounds) = measure(size: size)
+      }
+    }
+    let lineMidY = (font.ascender + font.descender) / 2
+    let inkMidY = bounds.midY
+    // Only adjust when ink would sit within 1 pt of either capsule edge (e.g. Nastaliq
+    // deep descenders). Keeps Latin and Naskh baselines unchanged while preventing clipping.
+    let halfCapsule = capsuleHeight / 2
+    let topEdge = (bounds.maxY - lineMidY)
+    let bottomEdge = (lineMidY - bounds.minY)
+    if topEdge > halfCapsule - 1 || bottomEdge > halfCapsule - 1 {
+      return (size, inkMidY - lineMidY)
+    }
+    return (size, 0)
   }
 }
 

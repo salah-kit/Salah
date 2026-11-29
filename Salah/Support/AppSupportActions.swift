@@ -59,7 +59,36 @@ enum AppSupportActions {
       attributes: regular
     )
     credits.append(
-      linked("github.com/salah-kit/SalahTimes", url: "https://github.com/salah-kit/SalahTimes"))
+      linked("github.com/salah-kit/SalahTimes\n\n", url: "https://github.com/salah-kit/SalahTimes"))
+    credits.append(
+      linked(
+        "\(localizedString("about.credits.privacyPolicy", locale: .app))\n\n",
+        url: "https://github.com/salah-kit/Salah/blob/main/docs/privacy.md"))
+    append(
+      "\(localizedString("about.credits.audioLicenses", locale: .app)):\n",
+      attributes: bold
+    )
+    if let noticeURL = AppResources.bundle.url(forResource: "NOTICE", withExtension: nil),
+      let noticeText = try? String(contentsOf: noticeURL, encoding: .utf8)
+    {
+      let noticeStyle = NSMutableParagraphStyle()
+      noticeStyle.alignment = .left
+      noticeStyle.baseWritingDirection = .leftToRight
+      let noticeAttributes: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 10),
+        .foregroundColor: NSColor.secondaryLabelColor,
+        .paragraphStyle: noticeStyle,
+      ]
+      append(
+        "\n\(noticeText.trimmingCharacters(in: .whitespacesAndNewlines))\n",
+        attributes: noticeAttributes)
+    } else {
+      append("Adhan recordings by Ahmed Khalaf, copyright 2026 (", attributes: regular)
+      credits.append(linked("CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/"))
+      append(" · ", attributes: regular)
+      credits.append(linked("Athan", url: "https://github.com/nandxorandor/Athan"))
+      append(")\n", attributes: regular)
+    }
     return credits
   }
 }

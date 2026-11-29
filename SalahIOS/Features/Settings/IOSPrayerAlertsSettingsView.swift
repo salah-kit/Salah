@@ -50,8 +50,9 @@ struct IOSPrayerAlertsSettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
           Text(
             copy.text(
-              "Alerts are scheduled on this iPhone. If notifications are off, Salah still shows the times.",
-              "تُجدول التنبيهات على iPhone. إذا كانت الإشعارات معطلة، يظل تطبيق صلاة يعرض المواقيت.")
+              "Alerts are scheduled on this device. If notifications are off, Salah still shows the times.",
+              "تُجدول التنبيهات على هذا الجهاز. إذا كانت الإشعارات معطلة، يظل تطبيق صلاة يعرض المواقيت."
+            )
           )
           if notifications.status == .authorized, !notifications.isRefreshing,
             let report = notifications.report
@@ -153,8 +154,8 @@ private struct IOSNotificationPermissionSection: View {
     } footer: {
       Text(
         copy.text(
-          "Your alert choices are saved. Allow notifications in iPhone Settings to receive them. Focus and Scheduled Summary can affect when banners appear.",
-          "حُفظت اختياراتك للتنبيهات. اسمح بالإشعارات في إعدادات iPhone لتصلك. قد يؤثّر «التركيز» و«الملخص المجدول» في وقت ظهورها."
+          "Your alert choices are saved. Allow notifications in Settings to receive them. Focus and Scheduled Summary can affect when banners appear.",
+          "حُفظت اختياراتك للتنبيهات. اسمح بالإشعارات في الإعدادات لتصلك. قد يؤثّر «التركيز» و«الملخص المجدول» في وقت ظهورها."
         ))
     }
   }

@@ -194,9 +194,10 @@ device, OS version and observed results. The [iOS validation notes](docs/ios-val
 also link VoiceOver and native-language review; leave checks that require hardware,
 elapsed time or another person open until their evidence is recorded.
 
-iOS includes licensed regular and Fajr adhan recordings, a synthesized tone and system
-sounds, and accepts imported audio. [NOTICE](NOTICE) records the licenses; Audio credits
-in the app reads the bundled notice. Notification excerpts are shorter than thirty
+iOS, watchOS, tvOS and macOS include three licensed adhan recordings (regular, alternate
+and Fajr under CC BY 4.0), a synthesized tone and system sounds, and iOS/macOS accept
+imported audio. [NOTICE](NOTICE) records the licenses; Audio credits in each app reads
+the bundled notice. Notification excerpts on iOS are shorter than thirty
 seconds. Imported recordings can be up to thirty minutes long; longer files are
 rejected before copying and checked again at playback. A scheduled notification does
 not launch full adhan playback. Full playback
@@ -357,7 +358,7 @@ open (hidden or minimized included), ⌘Q closing it to the menu bar, the one-ti
 Quit Salah, and a login launch staying quiet.
 Two of them change an alert in Settings → Notifications and wait for its minute: they
 move a prayer about two minutes ahead with Salah's own adjustments, turn its alert on
-(the Alafasy adhan then plays at that minute) or off (nothing plays). They read what the
+(the built-in adhan then plays at that minute) or off (nothing plays). They read what the
 app publishes in its App Group, as the widget does, so the test runner is signed with
 your team into the same App Group (`SalahUITests/SalahUITests.entitlements`). When your
 team has a wildcard provisioning profile, Xcode signs the runner with it, and that profile
@@ -605,5 +606,6 @@ the last release's; tags are the marketing version, with no `v`.
 
    A check that didn't run is never listed as proven.
 
-Releases are source only. A signed download or a Mac App Store build also needs a paid
-developer team and confirmed rights to the bundled recordings (see [NOTICE](NOTICE)).
+App Store and Developer ID distribution builds require a paid Apple Developer Program
+membership and distribution signing profiles (see [NOTICE](NOTICE) for bundled audio
+attributions).

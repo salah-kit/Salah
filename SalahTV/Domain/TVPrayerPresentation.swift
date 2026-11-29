@@ -75,7 +75,7 @@ nonisolated struct TVPrayerPresentation: Sendable {
       return (copy.format("No sound for %@", "%@ بلا صوت", display.name(of: event)), false)
     }
     switch sound {
-    case .adhan, .fajrAdhan:
+    case .adhan, .adhan2, .fajrAdhan:
       return (
         copy.format(
           "Adhan at %@ while Salah is open", "الأذان الساعة %@ ما دام تطبيق صلاة مفتوحًا",

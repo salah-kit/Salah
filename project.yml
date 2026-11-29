@@ -210,6 +210,16 @@ targets:
       - path: Salah
         excludes:
           - Info.plist
+          - Resources/Audio/NOTICE
+      - path: Salah/Resources/Audio/NOTICE
+        type: file
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
+        buildPhase: resources
       - path: Shared
       # The app icon, an Icon Composer document that Xcode compiles.
       - path: Design/AppIcon/Salah.icon
@@ -234,7 +244,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: Salah/Salah.entitlements
         COMBINE_HIDPI_IMAGES: YES
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_APP_SANDBOX: YES
         ENABLE_PREVIEWS: YES
         ENABLE_USER_SELECTED_FILES: readonly
@@ -242,7 +252,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Salah/Info.plist
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -280,16 +290,16 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
         CODE_SIGN_ENTITLEMENTS: SalahWidgetsExtension/SalahWidgetsExtension.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_APP_SANDBOX: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWidgetsExtension/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: SalahWidgetsExtension
-        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        INFOPLIST_KEY_CFBundleDisplayName: Salah
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 The Salah Kit Authors"
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks"]
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).Widgets
         PRODUCT_NAME: $(TARGET_NAME)
         # macOS keeps a process out of a `group.` App Group's container unless its
@@ -318,6 +328,16 @@ targets:
           - Salah.entitlements
           - PrivacyInfo.xcprivacy
           - Resources/InfoPlist.xcstrings
+          - Resources/Audio/NOTICE
+      - path: Salah/Resources/Audio/NOTICE
+        type: file
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
+      - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
+        buildPhase: resources
       - path: Shared
       - path: SalahTests
         excludes:
@@ -336,14 +356,14 @@ targets:
     settings:
       base:
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # The @objc name of the class in SalahTests/Support/TestEnvironment.swift.
         INFOPLIST_KEY_NSPrincipalClass: SalahTestEnvironment
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks"]
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)Tests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: macosx
@@ -378,14 +398,14 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: SalahUITests/SalahUITests.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the tests drive and the App Group they read.
         INFOPLIST_FILE: SalahUITests/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks"]
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)UITests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: macosx
@@ -415,7 +435,7 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: SalahStopHarness/SalahStopHarness.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_APP_SANDBOX: YES
         GENERATE_INFOPLIST_FILE: YES
         # Names the App Group, where the shared code reads it.
@@ -423,7 +443,7 @@ targets:
         INFOPLIST_KEY_LSBackgroundOnly: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks"]
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).StopHarness
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -458,14 +478,14 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the tests run.
         INFOPLIST_FILE: SalahRoundTripTests/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks"]
         MACOSX_DEPLOYMENT_TARGET: "14.0"
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)RoundTripTests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: macosx
@@ -509,13 +529,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: Salah
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: SalahIOS/SalahIOS.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahIOS/Info.plist
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -545,12 +565,12 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
         CODE_SIGN_ENTITLEMENTS: SalahIOSWidgets/SalahIOSWidgets.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahIOSWidgets/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).iOS.Widgets
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -585,11 +605,11 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).iOS.Tests
         PRODUCT_NAME: $(TARGET_NAME)
         STRING_CATALOG_GENERATE_SYMBOLS: NO
@@ -608,14 +628,14 @@ targets:
       - target: SalahIOS
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the journeys find in the Settings app.
         INFOPLIST_FILE: SalahIOSUITests/Info.plist
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).iOS.UITests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: iphoneos
@@ -654,6 +674,8 @@ targets:
       - path: Shared/SalahWidgetTimeline.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
         buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
     dependencies:
@@ -671,14 +693,14 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
         CODE_SIGN_ENTITLEMENTS: SalahTV/SalahTV.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahTV/Info.plist
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER)
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -708,12 +730,12 @@ targets:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_ENTITLEMENTS: SalahTVTopShelf/SalahTVTopShelf.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahTVTopShelf/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).TopShelf
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -746,6 +768,8 @@ targets:
       - path: Shared/SalahWidgetTimeline.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
         buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       - path: SalahTVTests
@@ -757,11 +781,11 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).tvOS.Tests
         PRODUCT_NAME: $(TARGET_NAME)
         STRING_CATALOG_GENERATE_SYMBOLS: NO
@@ -778,11 +802,11 @@ targets:
       - target: SalahTV
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).tvOS.UITests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: appletvos
@@ -816,6 +840,8 @@ targets:
       - path: SalahIOSShared/WatchPreferencesMessage.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
         buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       # The round watch icon of the app icon, an Icon Composer document that Xcode compiles.
@@ -838,7 +864,7 @@ targets:
         # The app's tint, which the navigation titles take: the dark accent text color.
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: SalahWatch/SalahWatch.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWatch/Info.plist
@@ -847,7 +873,7 @@ targets:
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(APP_BUNDLE_IDENTIFIER)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).watchkitapp
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -882,12 +908,12 @@ targets:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_ENTITLEMENTS: SalahWatchWidgets/SalahWatchWidgets.entitlements
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWatchWidgets/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).watchkitapp.Widgets
         PRODUCT_NAME: $(TARGET_NAME)
         REGISTER_APP_GROUPS: YES
@@ -917,6 +943,8 @@ targets:
       - path: SalahIOSShared/WatchPreferencesMessage.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
         buildPhase: resources
+      - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf-2.mp3
+        buildPhase: resources
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       - path: SalahWatchWidgets/WatchComplication.swift
@@ -932,11 +960,11 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).watchkitapp.Tests
         PRODUCT_NAME: $(TARGET_NAME)
         STRING_CATALOG_GENERATE_SYMBOLS: NO
@@ -953,11 +981,11 @@ targets:
       - target: SalahWatch
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "4"
+        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
-        MARKETING_VERSION: 1.1.2
+        MARKETING_VERSION: 1.0.0
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_IDENTIFIER).watchkitapp.UITests
         PRODUCT_NAME: $(TARGET_NAME)
         SDKROOT: watchos

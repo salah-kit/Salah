@@ -436,6 +436,7 @@ struct TVPrayerAdhanPage: View {
   static func identifier(_ sound: IOSSound) -> String {
     switch sound {
     case .adhan: "adhan"
+    case .adhan2: "adhan2"
     case .fajrAdhan: "fajrAdhan"
     case .softTone: "softTone"
     case .system: "system"

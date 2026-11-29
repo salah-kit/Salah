@@ -128,7 +128,8 @@ final class WatchAppRuntime {
     guard isActive, !preferences.muteSounds else { return }
     let sound = preferences.watchSound(for: event.kind, observance: event.observance)
     let dua =
-      [.adhan, .fajrAdhan].contains(sound) && preferences.duaEnabled && event.kind != .sunrise
+      [.adhan, .adhan2, .fajrAdhan].contains(sound) && preferences.duaEnabled
+      && event.kind != .sunrise
     guard audio.play(sound, volume: preferences.playbackVolume, duaAfter: dua) else { return }
     store.setPlayback(SalahPlayback(event: event, slot: .alert), hasQueuedDua: audio.hasQueuedDua)
     navigation.tab = .now

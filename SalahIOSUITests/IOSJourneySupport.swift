@@ -167,17 +167,37 @@ extension XCTestCase {
     }
   }
 
-  /// Whether a tap at the row's middle would reach a search field floating over the end of its
-  /// list. The field's glass reaches past the frame it reports, so the middle keeps a margin.
+  /// Whether a tap at the row's middle would reach a search field or onboarding action bar
+  /// floating over the end of its list. The bar's glass reaches past the frame it reports, so
+  /// the middle keeps a margin.
   @MainActor
   private func isUnderBottomBar(_ target: XCUIElement, in app: XCUIApplication) -> Bool {
     guard target.exists, target.elementType != .searchField else { return false }
     let frame = target.frame
     let middle = CGPoint(x: frame.midX, y: frame.midY)
     let lowerHalf = app.windows.firstMatch.frame.midY
-    return app.searchFields.allElementsBoundByIndex.map { $0.frame }.contains {
+    let searchOverlap = app.searchFields.allElementsBoundByIndex.map { $0.frame }.contains {
       $0.minY > lowerHalf && $0.insetBy(dx: 0, dy: -12).contains(middle) && !$0.contains(frame)
     }
+    if searchOverlap { return true }
+    let onboardingProgress = app.descendants(matching: .any)
+      .matching(identifier: "onboarding.progress").firstMatch
+    if onboardingProgress.exists {
+      let progressFrame = onboardingProgress.frame
+      if !progressFrame.isEmpty, progressFrame.minY > lowerHalf,
+        target.identifier != "onboarding.progress",
+        !target.identifier.hasSuffix(".continue"),
+        !target.identifier.hasSuffix(".start"),
+        !target.identifier.hasSuffix(".allow"),
+        !target.identifier.hasSuffix(".chooseCity"),
+        !target.identifier.hasSuffix(".continueWithout"),
+        !target.identifier.hasSuffix(".openSettings"),
+        frame.midY >= progressFrame.minY - 12
+      {
+        return true
+      }
+    }
+    return false
   }
 
   @MainActor

@@ -144,7 +144,10 @@ struct IOSOnboardingView: View {
       .frame(maxWidth: contentWidth)
       .padding(.horizontal, horizontalPadding)
       .padding(.top, 8)
-      .padding(.bottom, presentation == .formSheet ? 54 : (step.hasOptions ? 19 : 32))
+      .padding(
+        .bottom,
+        presentation == .formSheet ? (step.hasOptions ? 24 : 54) : (step.hasOptions ? 19 : 32)
+      )
       .frame(maxWidth: .infinity)
       // The page scrolls under the bar: it fades out above the dots, rather than run into them.
       .background {
@@ -175,7 +178,10 @@ struct IOSOnboardingView: View {
 
   /// The space the hidden bar left is the bar's own on the later steps.
   private func topPadding(_ step: IOSOnboardingStep, height: CGFloat) -> CGFloat {
-    if presentation == .formSheet { return step == .welcome ? 70 : 26 }
+    if presentation == .formSheet {
+      if step == .welcome { return 70 }
+      return step.hasOptions ? 12 : 26
+    }
     let padding = min(110, max(24, height * 0.142))
     return step == .welcome ? padding : max(8, padding - 44)
   }

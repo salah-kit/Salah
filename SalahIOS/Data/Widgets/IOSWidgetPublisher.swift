@@ -36,7 +36,11 @@ import WidgetKit
   /// and the mute control, the surfaces that show a setting.
   @discardableResult
   func publish(_ settings: SalahSettings) throws -> Bool {
-    let languageChanged = system.load().map { $0.language != settings.language } ?? false
+    let languageChanged =
+      system.load().map {
+        $0.language != settings.language
+          || $0.preferredLanguageIdentifier != settings.preferredLanguageIdentifier
+      } ?? false
     let changed = try system.save(
       settings, languageChanged ? [] : [SalahWidgetConstants.prayerTimesWidgetKind])
     guard changed else { return false }

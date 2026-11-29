@@ -112,7 +112,7 @@ struct TVServicesTests {
   }
 
   @Test func theTVOffersOnlySoundsItCanPlay() {
-    #expect(TVAudioService.sounds == [.fajrAdhan, .adhan, .softTone, .none])
+    #expect(TVAudioService.sounds == [.fajrAdhan, .adhan, .adhan2, .softTone, .none])
   }
 
   @Test func playsAndStopsASound() {
@@ -131,6 +131,7 @@ struct TVServicesTests {
   @Test func theBundledAdhansAreFound() {
     let files = TVAudioService.cachedFiles
     #expect(files.playbackURL(for: .adhan) != nil)
+    #expect(files.playbackURL(for: .adhan2) != nil)
     #expect(files.playbackURL(for: .fajrAdhan) != nil)
   }
 }

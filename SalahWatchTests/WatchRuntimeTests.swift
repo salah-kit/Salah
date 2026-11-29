@@ -47,8 +47,10 @@ struct WatchAdhanTests {
     var preferences = WatchFixtures.preferences()
     preferences.notifications[.asr]?.sound = .custom("recording.m4a")
     preferences.notifications[.isha]?.sound = .system
+    preferences.notifications[.dhuhr]?.sound = .adhan2
     #expect(preferences.watchSound(for: .asr) == .softTone)
     #expect(preferences.watchSound(for: .isha) == .softTone)
+    #expect(preferences.watchSound(for: .dhuhr) == .adhan2)
     #expect(preferences.watchSound(for: .fajr) == .fajrAdhan)
     #expect(preferences.watchSound(for: .sunrise) == .none)
   }

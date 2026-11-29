@@ -34,6 +34,9 @@ nonisolated struct SalahSettings: Codable, Equatable, Sendable {
   /// Friday Dhuhr's alert and reminders while the Jumu'ah override is on; `nil` when it's
   /// off, so Friday's Dhuhr uses Dhuhr's own.
   var jumuahAlerts: PrayerAlerts?
+  /// The app's effective language identifier when `language` is `.system` on iOS/tvOS/watchOS,
+  /// so extensions also follow a per-app language chosen in System Settings.
+  var preferredLanguageIdentifier: String? = nil
 }
 
 /// One prayer's alert settings, as the widget shows them: whether it alerts at its time,
@@ -60,7 +63,16 @@ nonisolated extension SalahSettings {
   }
 
   /// The locale every surface draws in: the chosen language, with its native digits.
-  var locale: Locale { language.locale }
+  /// When set to `.system`, overlays any mirrored per-app language onto
+  /// `Locale.autoupdatingCurrent` so live system 12h/24h clock and numbering overrides
+  /// stay consistent between the app and its extensions (#73).
+  var locale: Locale {
+    if language == .system, let preferredLanguageIdentifier {
+      return AppLanguage.resolvedSystemLocale(
+        preferredLanguage: preferredLanguageIdentifier, base: Locale.autoupdatingCurrent)
+    }
+    return language.locale
+  }
 
   /// The interface labels in the chosen language.
   var labels: SalahWidgetLabels {

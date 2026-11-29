@@ -90,7 +90,6 @@ final class IOSAppStore {
       loaded = try repository.load()?.normalized() ?? IOSPreferences()
     } catch {
       loaded = IOSPreferences()
-      persistenceFailed = true
       storedPreferencesUnreadable = true
     }
     preferences = loaded
@@ -193,6 +192,35 @@ final class IOSAppStore {
     selectedDay = today
   }
 
+  /// Retries reading stored preferences after a launch read failure, synchronizing runtime
+  /// side effects (notifications, widgets, Watch, Live Activity, volume) on recovery.
+  func retryLoadingPreferences() {
+    let wasUnreadable = storedPreferencesUnreadable
+    let before = preferences
+    refresh()
+    if !storedPreferencesUnreadable, wasUnreadable || preferences != before {
+      onPreferencesChanged?(preferences)
+    }
+  }
+
+  /// Replaces unreadable stored preferences with fresh defaults, preserving the original
+  /// unreadable bytes through the repository's backup mechanism.
+  func startOverFromUnreadablePreferences() {
+    let wasToday = selectedDay == today
+    do {
+      preferences = try repository.resetToDefaults()
+      unsavedBase = nil
+      storedPreferencesUnreadable = false
+      persistenceFailed = false
+      settings = preferences.mirror
+      schedule = settings?.schedule
+      if wasToday { selectedDay = today }
+      onPreferencesChanged?(preferences)
+    } catch {
+      persistenceFailed = true
+    }
+  }
+
   func tick(at date: Date? = nil) {
     let previous = today
     let wasToday = selectedDay == previous
@@ -204,20 +232,30 @@ final class IOSAppStore {
   func refresh() {
     tick()
     let wasToday = selectedDay == today
-    do {
-      if let base = unsavedBase {
+    if !storedPreferencesUnreadable, let base = unsavedBase {
+      do {
         let pending = preferences
         preferences = try repository.update { $0.mergeChanges(from: base, to: pending) }
         unsavedBase = nil
+        persistenceFailed = false
+      } catch {
+        persistenceFailed = true
+        settings = preferences.mirror
+        schedule = settings?.schedule
+        if wasToday { selectedDay = today }
+        return
       }
+    }
+    do {
       let latest = try repository.load()
       storedPreferencesUnreadable = false
       if let latest {
         preferences = latest.normalized()
+        unsavedBase = nil
         persistenceFailed = false
       }
     } catch {
-      persistenceFailed = true
+      storedPreferencesUnreadable = true
     }
     settings = preferences.mirror
     schedule = settings?.schedule

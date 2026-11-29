@@ -101,6 +101,7 @@ nonisolated final class FakeNotificationCenter: PrayerNotificationCenter, @unche
   private var registeredCategories: Set<UNNotificationCategory> = []
   private var log: [Call] = []
   private let normalizePriority: Bool
+  private let timeSensitiveSupported: Bool
   private let rejectCalendarAdds: Bool
   private var storedAfterCalendarAdd: (@Sendable (String) async -> Void)?
 
@@ -110,13 +111,15 @@ nonisolated final class FakeNotificationCenter: PrayerNotificationCenter, @unche
     status: UNAuthorizationStatus = .authorized,
     statusAfterRequest: UNAuthorizationStatus = .authorized,
     time: TestInstant? = nil, pending: [UNNotificationRequest] = [],
-    normalizePriority: Bool = false, rejectCalendarAdds: Bool = false
+    normalizePriority: Bool = false, timeSensitiveSupported: Bool = true,
+    rejectCalendarAdds: Bool = false
   ) {
     storedStatus = status
     storedStatusAfterRequest = statusAfterRequest
     self.time = time
     pendingRequests = pending
     self.normalizePriority = normalizePriority
+    self.timeSensitiveSupported = timeSensitiveSupported
     self.rejectCalendarAdds = rejectCalendarAdds
   }
 
@@ -172,6 +175,8 @@ nonisolated final class FakeNotificationCenter: PrayerNotificationCenter, @unche
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
     lock.withLock { registeredCategories = categories }
   }
+
+  func supportsTimeSensitive() async -> Bool { timeSensitiveSupported }
 
   func authorizationStatus() async -> UNAuthorizationStatus {
     lock.withLock {

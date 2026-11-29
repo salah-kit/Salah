@@ -9440,6 +9440,65 @@
           }
         }
       }
+    },
+    "Adhan 2 · Ahmed Khalaf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adhan 2 · Ahmed Khalaf"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أذان ٢ · أحمد خَلَف"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Adhan 2 · Ahmed Khalaf"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اذان ۲ · احمد خلف"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan 2 · Ahmed Khalaf"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ezan 2 · Ahmed Khalaf"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اذان ۲ · احمد خلف"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আজান ২ · আহমেদ খালাফ"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan 2 · Ahmed Khalaf"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
