@@ -26,6 +26,10 @@ if [[ $# -ge 1 ]]; then
 else
   site_dir="${repo_root}/.build/site"
 fi
+# Without its final slashes, so a link to a folder is seen as a link rather than its target.
+while [[ "${site_dir}" == */ && "${site_dir}" != / ]]; do
+  site_dir="${site_dir%/}"
+done
 readonly site_dir
 # Every build leaves this empty file in its output. Only a folder that has it, or an empty
 # one, is replaced, so a mistyped output folder, such as site or docs, is never deleted. The

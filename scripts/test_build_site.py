@@ -96,14 +96,17 @@ class BuildSiteTests(unittest.TestCase):
         self.assertIn("isn't a folder", output)
         self.assertEqual(file.read_text(), "not a folder")
 
-    def test_refuses_a_link_to_a_folder(self):
+    def test_refuses_a_link_to_a_folder_with_or_without_a_final_slash(self):
+        # An empty target would pass the other checks, so only the link rule refuses it.
         target = self.root / "target"
         target.mkdir()
-        (target / "keep.md").write_text("keep")
         (self.root / "site").symlink_to(target)
-        status, output = self.build(str(self.root / "site"))
-        self.assertEqual(status, 1, output)
-        self.assertEqual((target / "keep.md").read_text(), "keep")
+        for argument in (str(self.root / "site"), str(self.root / "site") + "/"):
+            status, output = self.build(argument)
+            self.assertEqual(status, 1, output)
+            self.assertIn("isn't a folder", output)
+            self.assertTrue(target.is_dir())
+            self.assertTrue((self.root / "site").is_symlink())
 
 
 if __name__ == "__main__":
