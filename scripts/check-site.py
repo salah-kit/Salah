@@ -7,12 +7,14 @@ request and push to main.
 It checks that:
 - the home, support and privacy pages, the stylesheet and the icon are there;
 - every relative link and image in the pages reaches a file in the site;
-- every address on the site (https://salah-kit.github.io/Salah/...) that the repository's
-  Swift sources, string catalogs and Markdown name is a page the site has, so an app or a
-  document can't link to a page that doesn't exist.
+- every address on the site that the repository's Swift sources, string catalogs and
+  Markdown name is spelled https://salah-kit.github.io/Salah/... and is a page the site has,
+  so an app or a document can't link to a page that doesn't exist.
 
-The site directory defaults to .build/site, and --sources to the repository. It needs only
-the standard library.
+Names must match in case, as GitHub Pages matches them, even on a file system that ignores
+case. The site directory defaults to .build/site in the repository, and --sources to the
+repository; a relative path is relative to the current directory. It needs only the standard
+library.
 """
 
 from __future__ import annotations
@@ -31,11 +33,28 @@ SITE_URL = "https://salah-kit.github.io/Salah/"
 # The site's base path when GitHub Pages serves it, which a root-relative link starts with.
 BASE_PATH = "/Salah/"
 REQUIRED = ("index.html", "support/index.html", "privacy/index.html", "site.css", "app-icon.png")
-# An address ends at whitespace, a quote, a bracket or a backslash (an escaped quote in Swift).
-SITE_ADDRESS = re.compile(re.escape(SITE_URL) + r"[^\s\"'<>()\[\]\\]*")
+# Any spelling of an address on the site, so http:// or another case is caught too. An address
+# ends at whitespace, a quote, a bracket, a backslash (an escaped quote in Swift), or one of
+# Markdown's `, * and |.
+SITE_ADDRESS = re.compile(
+    r"https?://salah-kit\.github\.io/salah/[^\s\"'<>()\[\]\\`*|]*", re.IGNORECASE
+)
+# Punctuation that can end a sentence right after an address.
+TRAILING_PUNCTUATION = ".,;:!?"
 SOURCE_SUFFIXES = {".swift", ".xcstrings", ".md"}
-# Build products, dependencies and version control, which hold none of the repository's sources.
-SKIPPED_DIRECTORIES = {".git", ".build", ".derived", "DerivedData", ".swiftpm", "node_modules"}
+# Build products, test output, dependencies and version control, which hold none of the
+# repository's sources (.gitignore lists them).
+SKIPPED_DIRECTORIES = {
+    ".git",
+    ".build",
+    "build",
+    ".derived",
+    "DerivedData",
+    ".baseline-failures",
+    ".swiftpm",
+    "node_modules",
+}
+SKIPPED_PREFIXES = (".derivedData",)
 
 
 class LinkCollector(HTMLParser):
@@ -51,6 +70,16 @@ class LinkCollector(HTMLParser):
                 self.links.append(value)
 
 
+def spelled_as_on_disk(site: Path, target: Path) -> bool:
+    """Whether every name from the site's folder down to target exists, spelled as on disk."""
+    folder = site
+    for name in target.relative_to(site).parts:
+        if not folder.is_dir() or name not in os.listdir(folder):
+            return False
+        folder = folder / name
+    return True
+
+
 def page_for(site: Path, path: str) -> Path | None:
     """The file GitHub Pages serves for a path inside the site, or None when there's none.
 
@@ -59,6 +88,8 @@ def page_for(site: Path, path: str) -> Path | None:
     """
     target = (site / path).resolve()
     if target != site and site not in target.parents:
+        return None
+    if not spelled_as_on_disk(site, target):
         return None
     if target.is_dir():
         index = target / "index.html"
@@ -71,7 +102,7 @@ def page_for(site: Path, path: str) -> Path | None:
 def check_pages(site: Path, problems: list[str]) -> int:
     """Checks the required files and each page's relative links; returns the links checked."""
     for required in REQUIRED:
-        if not (site / required).is_file():
+        if page_for(site, required) is None:
             problems.append(f"{required}: missing from the site")
 
     checked = 0
@@ -89,10 +120,13 @@ def check_pages(site: Path, problems: list[str]) -> int:
             if not path:
                 continue  # A fragment or a query on the page itself.
             if path.startswith("/"):
-                if not path.startswith(BASE_PATH):
+                if path == BASE_PATH.rstrip("/"):
+                    relative = ""  # GitHub Pages redirects the base path to the home page.
+                elif path.startswith(BASE_PATH):
+                    relative = path[len(BASE_PATH) :]
+                else:
                     problems.append(f"{name}: {link} is outside {BASE_PATH}")
                     continue
-                relative = path[len(BASE_PATH) :]
             else:
                 # posixpath.join keeps a final slash, which page_for needs.
                 relative = posixpath.join(folder, path)
@@ -105,7 +139,11 @@ def source_files(sources: Path):
     """The repository's files that can name an address on the site, in a stable order."""
     for folder, directories, files in os.walk(sources):
         # Pruned in place, so the walk never enters a build product's folder.
-        directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRECTORIES)
+        directories[:] = sorted(
+            directory
+            for directory in directories
+            if directory not in SKIPPED_DIRECTORIES and not directory.startswith(SKIPPED_PREFIXES)
+        )
         for file in sorted(files):
             path = Path(folder) / file
             if path.suffix in SOURCE_SUFFIXES:
@@ -117,13 +155,15 @@ def check_addresses(site: Path, sources: Path, problems: list[str]) -> int:
     checked = 0
     for path in source_files(sources):
         text = path.read_text(encoding="utf-8", errors="replace")
+        name = path.relative_to(sources).as_posix()
         for match in SITE_ADDRESS.finditer(text):
-            # A sentence can end right after an address in Markdown.
-            address = match.group(0).rstrip(".,;:")
+            address = match.group(0).rstrip(TRAILING_PUNCTUATION)
             checked += 1
+            if not address.startswith(SITE_URL):
+                problems.append(f"{name}: {address} should start with {SITE_URL}")
+                continue
             relative = unquote(urlsplit(address).path)[len(BASE_PATH) :]
             if page_for(site, relative) is None:
-                name = path.relative_to(sources).as_posix()
                 problems.append(f"{name}: {address} isn't a page on the site")
     return checked
 

@@ -141,9 +141,46 @@ class CheckSiteTests(unittest.TestCase):
             f"App/Localizable.xcstrings: {SITE_URL}help isn't a page on the site",
         )
 
+    def test_markdown_and_sentence_endings_end_an_address(self):
+        self.write(
+            self.sources / "README.md",
+            f"Use `{SITE_URL}support/` or **{SITE_URL}privacy/**.\n"
+            f"| Support | {SITE_URL}support/|\n"
+            f"See {SITE_URL}privacy/! Or {SITE_URL}support/? Then {SITE_URL}support/;\n",
+        )
+        output = self.assertPasses()
+        self.assertIn("the 6 addresses", output)
+
+    def test_an_address_spelled_another_way_fails(self):
+        self.write(
+            self.sources / "App" / "Links.swift",
+            'let a = "http://salah-kit.github.io/Salah/support/"\n'
+            'let b = "https://salah-kit.github.io/salah/support/"\n',
+        )
+        self.assertFails(
+            f"App/Links.swift: http://salah-kit.github.io/Salah/support/ should start with {SITE_URL}",
+            f"App/Links.swift: https://salah-kit.github.io/salah/support/ should start with {SITE_URL}",
+        )
+
+    def test_names_must_match_in_case(self):
+        # macOS's file system finds Support/ for support/; GitHub Pages doesn't.
+        self.write(self.site / "index.html", '<a href="Support/">Support</a>')
+        self.write(self.sources / "Links.swift", f'let a = "{SITE_URL}PRIVACY/"\n')
+        self.assertFails(
+            "index.html: Support/ doesn't reach a file in the site",
+            f"Links.swift: {SITE_URL}PRIVACY/ isn't a page on the site",
+        )
+
+    def test_the_base_path_without_its_final_slash_is_the_home_page(self):
+        self.write(self.site / "support" / "index.html", '<a href="/Salah">Home</a>')
+        self.assertPasses()
+
     def test_build_products_are_not_sources(self):
         self.write(self.sources / ".build" / "Old.swift", f'"{SITE_URL}gone/"')
         self.write(self.sources / ".derived" / "Notes.md", f"{SITE_URL}gone/")
+        self.write(self.sources / "build" / "Notes.md", f"{SITE_URL}gone/")
+        self.write(self.sources / ".derivedData-ios" / "Notes.md", f"{SITE_URL}gone/")
+        self.write(self.sources / ".baseline-failures" / "Notes.md", f"{SITE_URL}gone/")
         self.write(self.sources / "App" / "Notes.txt", f"{SITE_URL}gone/")
         self.assertPasses()
 
