@@ -11,7 +11,8 @@ what it sends to Apple's services.
 Open an issue on [GitHub](https://github.com/salah-kit/Salah/issues/new/choose). Its forms
 ask for what's needed to act on a report: for example, a prayer time that differs from your
 mosque's timetable, or a translation that's wrong. You need a GitHub account, and issues are
-public, so leave out your exact location and anything else private.
+public: name a city or a mosque rather than where you live, and leave out anything else
+private.
 
 ## Email
 

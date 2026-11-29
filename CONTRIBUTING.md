@@ -566,8 +566,8 @@ The Apple TV app's layered icon and Top Shelf images are brand assets in
 ## The website
 
 The Site workflow publishes Salah's website to <https://salah-kit.github.io/Salah/> from
-`main`. It has three pages, which App Store Connect's Marketing, Support and Privacy Policy
-URLs name:
+`main`. Its three pages are the ones to give as App Store Connect's Marketing, Support and
+Privacy Policy URLs:
 
 | Page | Address | Source |
 |---|---|---|
@@ -589,9 +589,11 @@ source, string catalog or Markdown file names an address on the site that isn't 
 pages. Link the apps to these addresses rather than to files on GitHub, so a link in a build
 someone already has keeps working when a file moves.
 
-The home page is the only place for a funding link. The support and privacy pages and
-the apps carry none: App Review reads those pages, and App Store apps can't point to other
-ways of paying (App Review Guidelines 3.1.1).
+Funding links go only on the home page. The apps carry none: an App Store app can't direct
+people to pay outside in-app purchase, except on storefronts where Apple allows it
+([App Review Guidelines 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)).
+The support and privacy pages carry none either, because the apps and App Store Connect link
+to them.
 
 ## Pull requests
 

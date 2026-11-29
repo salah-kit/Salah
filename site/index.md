@@ -2,15 +2,15 @@
 
 Prayer times for iPhone, iPad, Mac, Apple Watch and Apple TV.
 
-Salah calculates prayer times and the Qibla direction on your device, from your current
-location or a city you choose. It has reminders and widgets, in English and Arabic, with no
-account, advertising, analytics or tracking.
+Salah calculates prayer times on your device, from your current location or a city you
+choose. It has no account, advertising, analytics or tracking.
 
 ## Get Salah
 
 Salah isn't on the App Store yet. Its source code is on
 [GitHub](https://github.com/salah-kit/Salah), and its
-[README](https://github.com/salah-kit/Salah#readme) explains how to build each app.
+[README](https://github.com/salah-kit/Salah#readme) describes each app and explains how to
+build it.
 
 ## Help
 
