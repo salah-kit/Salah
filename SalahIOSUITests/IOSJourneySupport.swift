@@ -65,6 +65,12 @@ extension XCTestCase {
       // its sidebar instead of a tab bar.
       return app.buttons.matching(predicate).firstMatch
     }
+    if identifier.hasPrefix("prayer.row.") {
+      // Each prayer row also carries a trailing alert bell Button that inherits the row's
+      // identifier; UIKit enumerates them in non-deterministic order, so target the row's
+      // summary StaticText rather than the bell Button.
+      return app.staticTexts.matching(identifier: identifier).firstMatch
+    }
     return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 

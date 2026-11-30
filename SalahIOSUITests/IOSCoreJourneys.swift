@@ -277,18 +277,8 @@ nonisolated final class IOSCoreJourneys: XCTestCase {
       ).firstMatch.exists)
     capture("iPhone-English-Today-Explicit-Playback", in: app)
 
-    // What's playing follows the person to every tab, above the tab bar, with Stop.
-    let tabBar = app.tabBars.firstMatch
-    for tab in ["tab.times", "tab.qibla", "tab.settings"] {
-      tap(tab, in: app)
-      let bar = require("nowPlaying.bar", in: app)
-      XCTAssertTrue(require("nowPlaying.stop", in: app).isHittable, "Stop is reachable on \(tab)")
-      XCTAssertLessThan(bar.frame.midY, tabBar.frame.minY, "The bar sits above the tab bar")
-      XCTAssertGreaterThan(bar.frame.width, 200, "The bar is not an empty capsule on \(tab)")
-    }
-    capture("iPhone-English-Settings-Now-Playing", in: app)
-
-    // The row that is playing offers Stop in place of Play.
+    // The row that is playing offers Stop in place of Play, checked before the 99-second
+    // Fajr recording can finish on a slow CI runner.
     tap("tab.times", in: app)
     let playing = require("prayer.row.fajr", in: app)
     reveal(playing, in: app)
@@ -299,11 +289,24 @@ nonisolated final class IOSCoreJourneys: XCTestCase {
     stopSound.tap()
     XCTAssertTrue(waitUntil { !self.element("nowPlaying.bar", in: app).exists })
 
-    // Stop on the bar ends it with one tap.
+    // Restart playback so the cross-tab checks and bar Stop action have a fresh recording.
     reveal(playing, in: app)
     playing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
     XCTAssertTrue(play.waitForExistence(timeout: 5))
     play.tap()
+
+    // What's playing follows the person to every tab, above the tab bar, with Stop.
+    let tabBar = app.tabBars.firstMatch
+    for tab in ["tab.times", "tab.qibla", "tab.settings"] {
+      if tab != "tab.times" { tap(tab, in: app) }
+      let bar = require("nowPlaying.bar", in: app)
+      XCTAssertTrue(require("nowPlaying.stop", in: app).isHittable, "Stop is reachable on \(tab)")
+      XCTAssertLessThan(bar.frame.midY, tabBar.frame.minY, "The bar sits above the tab bar")
+      XCTAssertGreaterThan(bar.frame.width, 200, "The bar is not an empty capsule on \(tab)")
+    }
+    capture("iPhone-English-Settings-Now-Playing", in: app)
+
+    // Stop on the bar ends it with one tap.
     tap("nowPlaying.stop", in: app)
     XCTAssertTrue(waitUntil { !self.element("nowPlaying.bar", in: app).exists })
     tap("tab.today", in: app)
