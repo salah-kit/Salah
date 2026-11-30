@@ -1,6 +1,6 @@
 # Salah: Privacy Policy
 
-Effective date: 29 November 2026
+Effective date: 30 November 2026
 
 Salah for iPhone, iPad, Mac, Apple Watch and Apple TV calculates prayer times and the
 Qibla direction on your device. It has no account, advertising, analytics or tracking.
@@ -127,6 +127,8 @@ Deleting Salah from the watch removes its copy of the settings.
 
 ## Questions and changes
 
-Privacy questions can be raised through the [Salah support project](https://github.com/salah-kit/Salah/issues).
-Do not include private coordinates or recordings in a public report. Changes to
-this policy will be published here with a new effective date.
+Privacy questions can be sent by email to
+[omar.k.hanafy@icloud.com](mailto:omar.k.hanafy@icloud.com) or raised through the
+[Salah support project](https://github.com/salah-kit/Salah/issues). Do not include
+private coordinates or recordings in a public report. Changes to this policy will be
+published here with a new effective date.
