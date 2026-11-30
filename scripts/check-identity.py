@@ -4,8 +4,8 @@
 usage: check-identity.py <App Group> (<bundle>=<bundle identifier> | <entitlements>)...
 
 A bundle's Info.plist must hold that bundle identifier, and name the App Group in the key
-the shared code reads. An entitlements file must grant the App Group. Pass tvOS extensions
-at their embedded paths so their identifier can be checked against the containing app.
+the shared code reads. An entitlements file must grant the App Group. Pass embedded app
+extensions at their PlugIns paths so their identifier can be checked against the containing app.
 """
 
 import plistlib
@@ -52,13 +52,13 @@ def problems(group, arguments):
             yield f"{bundle} names the App Group {named}, not {group}." if named else (
                 f"{bundle} names no App Group, not {group}."
             )
-        # tvOS accepts exactly one identifier component after the containing app's
-        # prefix. A build can succeed with a longer suffix, but installation fails.
-        platforms = info.get("CFBundleSupportedPlatforms", [])
-        if bundle_path.suffix == ".appex" and any(
-            platform in platforms for platform in ("AppleTVOS", "AppleTVSimulator")
-        ):
-            parent = load(info_plist(bundle_path.parent.parent)).get("CFBundleIdentifier")
+        # App Store Connect (ITMS-90347) and tvOS require exactly one identifier component
+        # after the containing app's prefix for embedded PlugIns extensions.
+        if bundle_path.suffix == ".appex" and bundle_path.parent.name == "PlugIns":
+            container = bundle_path.parent.parent
+            if container.name == "Contents":
+                container = container.parent
+            parent = load(info_plist(container)).get("CFBundleIdentifier")
             prefix = f"{parent}."
             suffix = built[len(prefix):] if isinstance(built, str) and built.startswith(prefix) else ""
             if not suffix or "." in suffix:

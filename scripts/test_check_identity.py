@@ -49,10 +49,10 @@ class CheckIdentityTests(unittest.TestCase):
 
     def test_bundles_and_entitlements_that_agree_pass(self):
         app = self.bundle("Salah.app", APP, mac=True)
-        widgets = self.bundle("Widgets.appex", f"{APP}.iOS.Widgets")
+        widgets = self.bundle("Widgets.appex", f"{APP}.Widgets")
         granted = self.entitlements("App.xcent", [GROUP])
         self.assertEqual(
-            self.check(f"{app}={APP}", f"{widgets}={APP}.iOS.Widgets", granted), (0, "", "")
+            self.check(f"{app}={APP}", f"{widgets}={APP}.Widgets", granted), (0, "", "")
         )
 
     def test_another_bundle_identifier_fails(self):
@@ -85,13 +85,37 @@ class CheckIdentityTests(unittest.TestCase):
                      f"containing app identifier {APP}."),
                 )
 
-    def test_ios_keeps_its_supported_multi_component_extension_suffix(self):
-        self.bundle("SalahIOS.app", APP, platforms=["iPhoneSimulator"])
-        extension = self.bundle(
-            "SalahIOS.app/PlugIns/Widgets.appex", f"{APP}.iOS.Widgets",
-            platforms=["iPhoneSimulator"],
+    def test_ios_requires_single_component_extension_suffix(self):
+        for platform in ("iPhoneOS", "iPhoneSimulator"):
+            with self.subTest(platform=platform):
+                self.bundle("SalahIOS.app", APP, platforms=[platform])
+                valid = self.bundle(
+                    "SalahIOS.app/PlugIns/Widgets.appex", f"{APP}.Widgets",
+                    platforms=[platform],
+                )
+                self.assertEqual(self.check(f"{valid}={APP}.Widgets"), (0, "", ""))
+                nested = self.bundle(
+                    "SalahIOS.app/PlugIns/NestedWidgets.appex", f"{APP}.iOS.Widgets",
+                    platforms=[platform],
+                )
+                self.assertEqual(
+                    self.check(f"{nested}={APP}.iOS.Widgets"),
+                    (1, "", f"{nested} must use a single-component suffix after its "
+                     f"containing app identifier {APP}."),
+                )
+
+    def test_macos_requires_single_component_extension_suffix(self):
+        self.bundle("Salah.app", APP, mac=True)
+        valid = self.bundle("Salah.app/Contents/PlugIns/Widgets.appex", f"{APP}.Widgets", mac=True)
+        self.assertEqual(self.check(f"{valid}={APP}.Widgets"), (0, "", ""))
+        nested = self.bundle(
+            "Salah.app/Contents/PlugIns/Nested.appex", f"{APP}.macOS.Widgets", mac=True
         )
-        self.assertEqual(self.check(f"{extension}={APP}.iOS.Widgets"), (0, "", ""))
+        self.assertEqual(
+            self.check(f"{nested}={APP}.macOS.Widgets"),
+            (1, "", f"{nested} must use a single-component suffix after its "
+             f"containing app identifier {APP}."),
+        )
 
     def test_a_bundle_that_names_another_group_or_none_fails(self):
         other = self.bundle("Other.app", APP, group="group.com.omarkhaled.salah")

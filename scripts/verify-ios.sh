@@ -24,7 +24,7 @@ if [[ "$family" == iPhone ]]; then
   release="$derived_path/Build/Products/Release-iphoneos/SalahIOS.app"
   python3 scripts/check-identity.py "$app_group" \
     "$release=$bundle_identifier" \
-    "$release/PlugIns/SalahIOSWidgets.appex=$bundle_identifier.iOS.Widgets" \
+    "$release/PlugIns/SalahIOSWidgets.appex=$bundle_identifier.Widgets" \
     "$release/Watch/SalahWatch.app=$bundle_identifier.watchkitapp" \
     "$release/Watch/SalahWatch.app/PlugIns/SalahWatchWidgets.appex=$bundle_identifier.watchkitapp.Widgets"
   app_info="$derived_path/Build/Products/Release-iphoneos/SalahIOS.app/Info.plist"
@@ -85,7 +85,7 @@ simulator_app="$derived_path/Build/Products/Debug-iphonesimulator/SalahIOS.app"
 python3 scripts/check-identity.py "$app_group" \
   "$results/AppEntitlements.plist" "$results/WidgetsEntitlements.plist" \
   "$simulator_app=$bundle_identifier" \
-  "$simulator_app/PlugIns/SalahIOSWidgets.appex=$bundle_identifier.iOS.Widgets"
+  "$simulator_app/PlugIns/SalahIOSWidgets.appex=$bundle_identifier.Widgets"
 
 # The Settings fallback must search for the installed app, not a retired platform suffix.
 ui_test_info="$derived_path/Build/Products/Debug-iphonesimulator/SalahIOSUITests-Runner.app/PlugIns/SalahIOSUITests.xctest/Info.plist"

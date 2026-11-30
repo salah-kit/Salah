@@ -29,7 +29,7 @@ match `project.yml`.
 | `SalahRoundTripTests` | Tests that run the real app and the stop harness as processes (their own scheme) |
 | `SalahStopHarness` | A stand-in for the widget extension in those tests (`com.omarkhaled.salah.StopHarness`) |
 | `SalahIOS` | The iPhone and iPad app (`com.omarkhaled.salah`) |
-| `SalahIOSWidgets` | Home Screen, Lock Screen, Live Activity and Control Center extension (`com.omarkhaled.salah.iOS.Widgets`) |
+| `SalahIOSWidgets` | Home Screen, Lock Screen, Live Activity and Control Center extension (`com.omarkhaled.salah.Widgets`) |
 | `SalahIOSTests` | iOS logic and adapter tests (the `SalahIOS` scheme) |
 | `SalahIOSUITests` | Journeys through the running iOS app (their own scheme) |
 | `SalahTV` | The Apple TV app (`com.omarkhaled.salah`) |
@@ -91,7 +91,7 @@ Apple registers a bundle identifier and an App Group to one team, and the ones i
 maintainers' team, so a build signed with another team needs its own. `APP_BUNDLE_IDENTIFIER`
 is shared by the Mac, iPhone/iPad and Apple TV apps so they can use one App Store record.
 The watch and extension targets append their suffixes, such as
-`com.yourname.Salah.watchkitapp` and `com.yourname.Salah.iOS.Widgets`. The build writes `APP_GROUP_IDENTIFIER` into each target's
+`com.yourname.Salah.watchkitapp` and `com.yourname.Salah.Widgets`. The build writes `APP_GROUP_IDENTIFIER` into each target's
 entitlements and into the `AppGroupIdentifier` key of its Info.plist, where the code reads
 it (`SalahWidgetConstants.appGroupID`), so an app and its extensions always open the same
 group. Unsigned builds, simulator builds and the unit tests need neither setting, and the
