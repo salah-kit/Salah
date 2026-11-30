@@ -430,4 +430,20 @@ nonisolated final class IOSCoreJourneys: XCTestCase {
     XCTAssertTrue(require("sound.mute", in: app).isHittable)
     capture("iPhone-Arabic-Dark-Accessibility-Sound", in: app)
   }
+
+  @MainActor
+  func testAboutSeparatesSupportAndSourceAndReachesPrivacyPolicy() {
+    let journey = IOSJourneyApp()
+    journey.launch()
+    let app = journey.app
+    defer { app.terminate() }
+
+    tap("tab.settings", in: app)
+    tap("settings.about", in: app)
+    XCTAssertTrue(require("settings.support", in: app).label.contains("Support"))
+    XCTAssertTrue(require("settings.sourceCode", in: app).label.contains("Source code"))
+    XCTAssertFalse(app.buttons["Source and support"].exists)
+    tap("settings.privacy", in: app)
+    XCTAssertTrue(require("settings.privacyPolicy", in: app).label.contains("Privacy Policy"))
+  }
 }

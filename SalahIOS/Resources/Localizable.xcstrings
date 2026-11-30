@@ -15342,61 +15342,61 @@
         }
       }
     },
-    "Source and support": {
+    "Source code": {
       "extractionState": "manual",
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Source and support"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "المصدر والدعم"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Code source et assistance"
-          }
-        },
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "ماخذ اور مدد"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Sumber dan bantuan"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Kaynak ve destek"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "کد منبع و پشتیبانی"
+            "value": "الشيفرة المصدرية"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "উৎস ও সহায়তা"
+            "value": "সোর্স কোড"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کد منبع"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Code source"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kode sumber"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Sumber dan sokongan"
+            "value": "Kod sumber"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kaynak kodu"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سورس کوڈ"
           }
         }
       }
@@ -16223,6 +16223,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Syuruk menandakan hari; ia bukan solat. Pilih bunyi jika anda mahukan peringatan."
+          }
+        }
+      }
+    },
+    "Support": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الدعم"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সহায়তা"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پشتیبانی"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Assistance"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bantuan"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sokongan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Destek"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مدد"
           }
         }
       }

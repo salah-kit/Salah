@@ -2,10 +2,11 @@ import AppKit
 import SwiftUI
 
 enum AppSupportActions {
+  static let supportURL = URL(string: "https://salah-kit.github.io/Salah/support/")!
+  static let privacyPolicyURL = URL(string: "https://salah-kit.github.io/Salah/privacy/")!
+
   static func openHelp() {
-    if let url = URL(string: "https://github.com/salah-kit/Salah#readme") {
-      NSWorkspace.shared.open(url)
-    }
+    NSWorkspace.shared.open(supportURL)
   }
 
   static func openAboutPanel() {
@@ -15,15 +16,15 @@ enum AppSupportActions {
 
   private static var aboutPanelOptions: [NSApplication.AboutPanelOptionKey: Any] {
     [
-      .credits: aboutCredits
+      .credits: aboutCredits()
     ]
   }
 
-  private static var aboutCredits: NSAttributedString {
+  static func aboutCredits(locale: Locale = .app) -> NSAttributedString {
     let paragraphStyle = NSMutableParagraphStyle()
     paragraphStyle.alignment = .center
     paragraphStyle.baseWritingDirection =
-      Locale.app.preferredLayoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+      locale.preferredLayoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
 
     let regular: [NSAttributedString.Key: Any] = [
       .font: NSFont.systemFont(ofSize: 12),
@@ -49,23 +50,28 @@ enum AppSupportActions {
     }
 
     append(
-      "\n\(localizedString("about.credits.development", locale: .app)):\n",
+      "\n\(localizedString("about.credits.development", locale: locale)):\n",
       attributes: bold
     )
     credits.append(
       linked("The Salah Kit Authors\n\n\n", url: "https://github.com/salah-kit/Salah"))
     append(
-      "\(localizedString("about.credits.calculationSource", locale: .app))\n",
+      "\(localizedString("about.credits.calculationSource", locale: locale))\n",
       attributes: regular
     )
     credits.append(
       linked("github.com/salah-kit/SalahTimes\n\n", url: "https://github.com/salah-kit/SalahTimes"))
     credits.append(
       linked(
-        "\(localizedString("about.credits.privacyPolicy", locale: .app))\n\n",
-        url: "https://github.com/salah-kit/Salah/blob/main/docs/privacy.md"))
+        localizedString("about.credits.support", locale: locale),
+        url: supportURL.absoluteString))
+    append(" · ", attributes: regular)
+    credits.append(
+      linked(
+        "\(localizedString("about.credits.privacyPolicy", locale: locale))\n\n",
+        url: privacyPolicyURL.absoluteString))
     append(
-      "\(localizedString("about.credits.audioLicenses", locale: .app)):\n",
+      "\(localizedString("about.credits.audioLicenses", locale: locale)):\n",
       attributes: bold
     )
     if let noticeURL = AppResources.bundle.url(forResource: "NOTICE", withExtension: nil),

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SalahCore
 import Testing
@@ -212,6 +213,39 @@ struct SettingsPanesTests {
     let title = LanguagePicker.systemTitle(locale: english)
     #expect(title == "System (\(LanguagePicker.systemLanguageName(in: english)))")
     #expect(LanguagePicker.systemTitle(locale: arabic).hasPrefix("النظام ("))
+  }
+
+  /// Help opens the website's support page, and the About panel links both the support page
+  /// and the privacy policy rather than raw files on GitHub.
+  @Test func helpAndTheAboutPanelLinkTheSupportAndPrivacyPages() {
+    #expect(
+      AppSupportActions.supportURL.absoluteString == "https://salah-kit.github.io/Salah/support/")
+    #expect(
+      AppSupportActions.privacyPolicyURL.absoluteString
+        == "https://salah-kit.github.io/Salah/privacy/")
+
+    func links(in credits: NSAttributedString) -> [String: String] {
+      var found: [String: String] = [:]
+      credits.enumerateAttribute(
+        .link, in: NSRange(location: 0, length: credits.length)
+      ) { value, range, _ in
+        guard let url = value as? URL else { return }
+        let label = (credits.string as NSString).substring(with: range)
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+        found[label] = url.absoluteString
+      }
+      return found
+    }
+
+    let englishLinks = links(in: AppSupportActions.aboutCredits(locale: english))
+    #expect(englishLinks["Support"] == "https://salah-kit.github.io/Salah/support/")
+    #expect(englishLinks["Privacy Policy"] == "https://salah-kit.github.io/Salah/privacy/")
+    #expect(englishLinks["The Salah Kit Authors"] == "https://github.com/salah-kit/Salah")
+    #expect(!englishLinks.values.contains { $0.contains("docs/privacy.md") })
+
+    let arabicLinks = links(in: AppSupportActions.aboutCredits(locale: arabic))
+    #expect(arabicLinks["الدعم"] == "https://salah-kit.github.io/Salah/support/")
+    #expect(arabicLinks["سياسة الخصوصية"] == "https://salah-kit.github.io/Salah/privacy/")
   }
 
   /// The text without the isolates Foundation puts around an argument in a right-to-left

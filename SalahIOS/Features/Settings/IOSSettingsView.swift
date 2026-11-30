@@ -448,7 +448,11 @@ struct IOSLanguageSettingsView: View {
   }
 }
 
-private struct IOSAboutSettingsView: View {
+struct IOSAboutSettingsView: View {
+  static let supportURL = URL(string: "https://salah-kit.github.io/Salah/support/")!
+  static let sourceCodeURL = URL(string: "https://github.com/salah-kit/Salah")!
+  static let privacyPolicyURL = URL(string: "https://salah-kit.github.io/Salah/privacy/")!
+
   @Environment(IOSAppStore.self) private var store
   private var copy: IOSSettingsCopy { IOSSettingsCopy(locale: store.locale) }
 
@@ -465,12 +469,16 @@ private struct IOSAboutSettingsView: View {
         .foregroundStyle(IOSTheme.labelSecondary)
       }
       Section {
-        if let source = URL(string: "https://github.com/salah-kit/Salah") {
-          Link(destination: source) {
-            IOSSettingsRow(
-              title: copy.text("Source and support", "المصدر والدعم"), symbol: "arrow.up.forward")
-          }
+        Link(destination: Self.supportURL) {
+          IOSSettingsRow(
+            title: copy.text("Support", "الدعم"), symbol: "questionmark.circle")
         }
+        .accessibilityIdentifier("settings.support")
+        Link(destination: Self.sourceCodeURL) {
+          IOSSettingsRow(
+            title: copy.text("Source code", "الشيفرة المصدرية"), symbol: "arrow.up.forward")
+        }
+        .accessibilityIdentifier("settings.sourceCode")
         if let license = URL(string: "https://github.com/salah-kit/Salah/blob/main/LICENSE") {
           Link(destination: license) {
             IOSSettingsRow(
@@ -491,16 +499,13 @@ private struct IOSAboutSettingsView: View {
                 "Salah stores your selected location, preferences and imported audio on this device. Prayer times are calculated offline. Current location uses Apple’s location services and sends coordinates to Apple’s geocoding service to find your city and time zone. City searches use Apple Maps. Salah has no account, advertising or analytics.",
                 "يحفظ تطبيق صلاة موقعك المختار وتفضيلاتك والصوت المستورد على هذا الجهاز. تُحسب المواقيت دون اتصال. يستخدم الموقع الحالي خدمات الموقع من Apple ويرسل الإحداثيات إلى خدمة الترميز الجغرافي من Apple لتحديد المدينة والمنطقة الزمنية. يستخدم البحث عن المدن خرائط Apple. لا توجد حسابات أو إعلانات أو تحليلات في تطبيق صلاة."
               ))
-            if let policy = URL(
-              string: "https://github.com/salah-kit/Salah/blob/main/docs/privacy.md")
-            {
-              Link(copy.text("Privacy Policy", "سياسة الخصوصية"), destination: policy)
-                .accessibilityIdentifier("settings.privacyPolicy")
-            }
+            Link(copy.text("Privacy Policy", "سياسة الخصوصية"), destination: Self.privacyPolicyURL)
+              .accessibilityIdentifier("settings.privacyPolicy")
           }
           .iosSettingsForm()
           .navigationTitle(copy.text("Privacy", "الخصوصية"))
         }
+        .accessibilityIdentifier("settings.privacy")
       }
     }
     .iosSettingsForm()

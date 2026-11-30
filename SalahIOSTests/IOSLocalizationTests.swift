@@ -96,6 +96,31 @@ struct IOSLocalizationTests {
         "%@ ago", locale: Locale(identifier: "tr"), bundle: resources, arguments: "5 dk")
         == "5 dk önce")
   }
+
+  @Test func aboutLinksPointToTheWebsitesSupportAndPrivacyPages() {
+    #expect(
+      IOSAboutSettingsView.supportURL.absoluteString == "https://salah-kit.github.io/Salah/support/"
+    )
+    #expect(
+      IOSAboutSettingsView.sourceCodeURL.absoluteString == "https://github.com/salah-kit/Salah")
+    #expect(
+      IOSAboutSettingsView.privacyPolicyURL.absoluteString
+        == "https://salah-kit.github.io/Salah/privacy/")
+    #expect(
+      IOSL10n.text("Support", arabic: "الدعم", locale: Locale(identifier: "ar"), bundle: resources)
+        == "الدعم")
+    #expect(
+      IOSL10n.text("Support", arabic: "الدعم", locale: Locale(identifier: "fr"), bundle: resources)
+        == "Assistance")
+    #expect(
+      IOSL10n.text(
+        "Source code", arabic: "الشيفرة المصدرية", locale: Locale(identifier: "ar"),
+        bundle: resources) == "الشيفرة المصدرية")
+    #expect(
+      IOSL10n.text(
+        "Source code", arabic: "الشيفرة المصدرية", locale: Locale(identifier: "fr"),
+        bundle: resources) == "Code source")
+  }
 }
 
 private final class IOSLocalizationResources: NSObject {}

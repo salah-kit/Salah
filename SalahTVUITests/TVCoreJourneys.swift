@@ -259,10 +259,19 @@ nonisolated final class TVCoreJourneys: XCTestCase {
     let about = element("settings.about", in: app)
     XCTAssertTrue(press(.down, until: { self.hasFocus(about, in: app) }), "About wasn't reached")
     remote.press(.select)
+    let support = require("about.support", in: app)
+    XCTAssertTrue(support.label.contains("Support"), support.label)
+    XCTAssertTrue(
+      support.label.contains("https://salah-kit.github.io/Salah/support/"), support.label)
+    let privacy = require("about.privacyPolicy", in: app)
+    XCTAssertTrue(privacy.label.contains("Privacy Policy"), privacy.label)
+    XCTAssertTrue(
+      privacy.label.contains("https://salah-kit.github.io/Salah/privacy/"), privacy.label)
     let source = require("about.source", in: app)
+    XCTAssertTrue(source.label.contains("github.com/salah-kit/Salah"), source.label)
     settle()
     // tvOS scrolls by moving focus, so moving down has to reach the last section, past the
-    // audio credits.
+    // audio credits, support and privacy policy.
     let reached = press(
       .down,
       until: {

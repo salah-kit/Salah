@@ -319,7 +319,7 @@ Salah's [website](https://salah-kit.github.io/Salah/) has its
 
 ## Status and versioning
 
-Salah targets marketing version `1.0.0` (build `1`) for its App Store release on iOS,
+Salah targets marketing version `1.0.0` (build `2`) for its App Store release on iOS,
 iPadOS, watchOS and macOS, built on SalahKit 0.4.1; [CHANGELOG.md](CHANGELOG.md) records
 every change.
 

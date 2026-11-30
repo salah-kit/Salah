@@ -32,6 +32,15 @@ struct TVAboutPage: View {
           }
         }
         section(
+          copy.text("Support", "الدعم"), "https://salah-kit.github.io/Salah/support/"
+        )
+        .accessibilityIdentifier("about.support")
+        section(
+          copy.text("Privacy Policy", "سياسة الخصوصية"),
+          "https://salah-kit.github.io/Salah/privacy/"
+        )
+        .accessibilityIdentifier("about.privacyPolicy")
+        section(
           copy.text("Source code", "الشيفرة المصدرية"), "github.com/salah-kit/Salah"
         )
         .accessibilityIdentifier("about.source")
