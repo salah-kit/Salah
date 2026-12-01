@@ -22,6 +22,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     require("onboarding.continue", in: app)
     capture("iPhone-English-Onboarding-Welcome", in: app)
     tap("onboarding.continue", in: app)
+    XCTAssertEqual(require("onboarding.privacyPolicy", in: app).label, "Privacy Policy")
     tap("onboarding.location.allow", in: app)
     answerPermission(allow: false, resource: .location)
     selectCity("Makkah, Saudi Arabia", matching: "Makkah", in: app)

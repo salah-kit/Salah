@@ -26,7 +26,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Salah pauses Music or iTunes before playing the adhan.</string>
+	<string>Salah can pause Music or iTunes when it plays a prayer or reminder sound.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 The Salah Kit Authors</string>
 	<key>NSLocationUsageDescription</key>

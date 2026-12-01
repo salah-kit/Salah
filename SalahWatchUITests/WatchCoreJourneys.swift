@@ -20,6 +20,28 @@ nonisolated final class WatchCoreJourneys: XCTestCase {
     screenshot("now-en")
   }
 
+  @MainActor
+  func testAudioLicensesYieldToThePlayingPrayer() {
+    var journey = WatchJourneyApp()
+    journey.tab = "today"
+    journey.now = "2026-10-12T17:13:10Z"
+    journey.frozen = false
+    journey.launch()
+    let app = journey.app
+    let licenses = require("legal.audio", in: app)
+    for _ in 0..<8 where !licenses.isHittable {
+      XCUIDevice.shared.rotateDigitalCrown(delta: 0.25, velocity: .default)
+    }
+    licenses.tap()
+    let attribution = app.staticTexts.containing(
+      NSPredicate(format: "label CONTAINS %@", "CC BY 4.0")
+    ).firstMatch
+    XCTAssertTrue(attribution.waitForExistence(timeout: 10), app.debugDescription)
+    let stop = require("hero.stop", in: app, timeout: 65)
+    XCTAssertTrue(stop.isHittable, app.debugDescription)
+    stop.tap()
+  }
+
   /// Swiping up moves from the first page to today's list and the Qibla, as the Digital Crown
   /// does on a watch. XCUITest's crown rotation scrolls a page but doesn't move between them.
   @MainActor

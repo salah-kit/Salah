@@ -8,6 +8,17 @@ import Testing
 struct WatchPresentationTests {
   init() { WatchTestResources.use() }
 
+  @Test func privacyChoicesRemainSeparateListItems() {
+    let text =
+      "Your choices\n\n- Use a city\n  instead.\n- Change notifications.\n- Delete local data."
+    let paragraphs = WatchLegalDocument.paragraphs(in: text, markdown: true)
+    #expect(
+      paragraphs == [
+        "Your choices", "• Use a city\n  instead.", "• Change notifications.",
+        "• Delete local data.",
+      ])
+  }
+
   @Test func countsDownToTheNextPrayer() {
     let presentation = WatchFixtures.presentation(at: "2026-10-12T12:19:00Z")
     #expect(presentation.heroMode == .countdown)

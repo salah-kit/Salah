@@ -1,5 +1,7 @@
+import Contacts
 import CoreLocation
 import Foundation
+import MapKit
 import Testing
 
 /// "Use current location" decides whether Salah follows the Mac's location: with it off,
@@ -69,6 +71,44 @@ struct LocationManagerTests {
     #expect(preferences.city == "Makkah")
     #expect(preferences.latitude == 21.4167)
     #expect(preferences.storedTimeZone == "Asia/Riyadh")
+  }
+
+  enum LabelChange: CaseIterable {
+    case none, place, language
+  }
+
+  @Test(arguments: LabelChange.allCases)
+  func translatedLabelsBelongToTheRequestedPlaceAndLanguage(_ change: LabelChange) async {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: true)
+    preferences.appLanguage = .english
+    let manager = LocationManager(preferences: preferences, manager: RecordingLocationUpdater())
+
+    await manager.refreshGeocodedLabels(in: preferences.appLanguage.locale) { location, _ in
+      switch change {
+      case .place: Self.applyFix(to: manager)
+      case .language: preferences.appLanguage = .arabic
+      case .none: break
+      }
+      let address = CNMutablePostalAddress()
+      address.city = "Mecca"
+      address.state = "Makkah Province"
+      address.country = "Saudi Arabia"
+      return [MKPlacemark(coordinate: location.coordinate, postalAddress: address)]
+    }
+
+    switch change {
+    case .place:
+      #expect(preferences.city == "Sheikh Zayed")
+      #expect(preferences.state == "Giza")
+      #expect(preferences.countryName == "Egypt")
+    case .language:
+      #expect(preferences.city == "Makkah")
+      #expect(preferences.state == "Makkah")
+    case .none:
+      #expect(preferences.city == "Mecca")
+      #expect(preferences.state == "Makkah Province")
+    }
   }
 
   @Test func withCurrentLocationOnThePermissionStartsUpdatesAndAFixMovesThePlace() {

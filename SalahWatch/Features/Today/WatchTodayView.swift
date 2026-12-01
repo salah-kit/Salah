@@ -21,6 +21,7 @@ struct WatchTodayView: View {
         ForEach(presentation.todayRows) { row in
           WatchPrayerRow(row: row, phase: display.phase)
         }
+        WatchLegalLinks(copy: presentation.copy)
       }
       .padding(.horizontal, WatchMetrics.screenInset)
     }

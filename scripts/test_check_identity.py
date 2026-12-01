@@ -47,6 +47,16 @@ class CheckIdentityTests(unittest.TestCase):
         )
         return result.returncode, result.stdout.strip(), result.stderr.strip()
 
+    def test_mac_can_request_permission_to_pause_music(self):
+        path = SCRIPT.parent.parent / "Salah" / "Salah.entitlements"
+        with path.open("rb") as source:
+            entitlements = plistlib.load(source)
+        self.assertIs(entitlements.get("com.apple.security.automation.apple-events"), True)
+        self.assertEqual(
+            entitlements["com.apple.security.scripting-targets"]["com.apple.Music"],
+            ["com.apple.Music.playback"],
+        )
+
     def test_bundles_and_entitlements_that_agree_pass(self):
         app = self.bundle("Salah.app", APP, mac=True)
         widgets = self.bundle("Widgets.appex", f"{APP}.Widgets")

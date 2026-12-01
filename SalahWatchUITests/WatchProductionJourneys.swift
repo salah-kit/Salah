@@ -12,5 +12,13 @@ nonisolated final class WatchProductionJourneys: XCTestCase {
     require("screen.setup", in: app, timeout: 30)
     XCTAssertTrue(app.staticTexts["Set up Salah on your iPhone"].exists)
     screenshot("production-setup-en")
+    let privacy = require("legal.privacy", in: app)
+    for _ in 0..<6 where !privacy.isHittable {
+      XCUIDevice.shared.rotateDigitalCrown(delta: 0.25, velocity: .default)
+    }
+    privacy.tap()
+    XCTAssertTrue(
+      app.staticTexts["Salah: Privacy Policy"].waitForExistence(timeout: 10),
+      app.debugDescription)
   }
 }

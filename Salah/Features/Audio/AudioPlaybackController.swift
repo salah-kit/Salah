@@ -80,6 +80,8 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
   var state: AudioPlaybackState = .idle {
     didSet {
       guard oldValue != state else { return }
+      pendingMusicPause?.cancel()
+      pendingMusicPause = nil
       switch state {
       case .playing(let context):
         AppLog.audio.notice(
@@ -108,11 +110,20 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
   private var speechTimeoutTask: Task<Void, Never>?
   private var followUpRequest: AudioPlaybackRequest?
 
+  private let music: ExternalAudioPauser
+  @ObservationIgnored private(set) var pendingMusicPause: Task<Void, Never>?
+
+  init(music: ExternalAudioPauser = ExternalAudioPauser()) {
+    self.music = music
+    super.init()
+  }
+
   /// Exposed internally so tests can verify the retired-synthesizer callback path.
   var activeSpeechSynthesizer: AVSpeechSynthesizer? { speechSynthesizer }
   var retiringSpeechSynthesizerCount: Int { retiringSynthesizers.count }
 
   isolated deinit {
+    pendingMusicPause?.cancel()
     speechTimeoutTask?.cancel()
     speechSynthesizer?.delegate = nil
     for entry in retiringSynthesizers.values {
@@ -123,10 +134,10 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
 
   func play(_ request: AudioPlaybackRequest, followUp: AudioPlaybackRequest? = nil) {
     stop()
-    ExternalAudioPauser.pauseIfNeeded(for: request.context)
-
     followUpRequest = followUp
-    startPlayback(request)
+    if startPlayback(request), request.context.source == .prayerAlert {
+      pendingMusicPause = music.pauseIfRunning()
+    }
   }
 
   func stop() {
@@ -364,30 +375,54 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
   }
 }
 
-private enum ExternalAudioPauser {
-  private static let playbackBundleIdentifiers = [
-    "com.apple.Music",
-    "com.apple.iTunes",
-  ]
+/// Music and iTunes both publish the playback scripting command `hook/Paus`.
+@MainActor
+struct ExternalAudioPauser {
+  nonisolated private static let suite: AEEventClass = 0x686F_6F6B  // hook
+  nonisolated private static let pause: AEEventID = 0x5061_7573  // Paus
+  nonisolated private static let permissionQueue = DispatchQueue(label: "Salah.MusicPermission")
 
-  static func pauseIfNeeded(for context: AudioPlaybackContext) {
-    guard context.source == .prayerAlert else { return }
+  var runningPlayers: () -> [pid_t] = {
     #if DEBUG
-      // The real-app tests must never bring up a consent prompt, as the first Apple
-      // Event to Music does.
-      if UserDefaults.standard.bool(forKey: DebugOptions.withoutSystemPromptsKey) { return }
+      if UserDefaults.standard.bool(forKey: DebugOptions.withoutSystemPromptsKey) { return [] }
     #endif
-
-    for bundleIdentifier in playbackBundleIdentifiers
-    where !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
-    {
-      pause(bundleIdentifier: bundleIdentifier)
+    return ["com.apple.Music", "com.apple.iTunes"].flatMap {
+      NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier)
     }
   }
 
-  private static func pause(bundleIdentifier: String) {
-    let source = "tell application id \"\(bundleIdentifier)\" to pause"
-    var scriptError: NSDictionary?
-    NSAppleScript(source: source)?.executeAndReturnError(&scriptError)
+  var requestPermission: (pid_t) async -> Bool = { pid in
+    await withCheckedContinuation { continuation in
+      // macOS may wait indefinitely for a decision in its Automation prompt.
+      permissionQueue.async {
+        let target = NSAppleEventDescriptor(processIdentifier: pid)
+        let status = AEDeterminePermissionToAutomateTarget(target.aeDesc, suite, pause, true)
+        continuation.resume(returning: status == noErr)
+      }
+    }
+  }
+
+  var sendPause: (pid_t) -> Void = { pid in
+    let event = NSAppleEventDescriptor(
+      eventClass: suite, eventID: pause,
+      targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+      returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID)
+    )
+    // The permission can change again. Posting must neither prompt nor wait for Music to reply.
+    let noPrompt = NSAppleEventDescriptor.SendOptions(rawValue: UInt(kAEDoNotPromptForUserConsent))
+    _ = try? event.sendEvent(options: [.noReply, .neverInteract, noPrompt], timeout: 1)
+  }
+
+  func pauseIfRunning() -> Task<Void, Never>? {
+    let players = runningPlayers()
+    guard !players.isEmpty else { return nil }
+    return Task {
+      for pid in players {
+        guard !Task.isCancelled else { return }
+        if await requestPermission(pid), !Task.isCancelled {
+          sendPause(pid)
+        }
+      }
+    }
   }
 }

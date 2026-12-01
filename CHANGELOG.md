@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Open the privacy policy during location setup on iPhone and iPad. Read the policy
+  and audio licenses on Apple Watch, including before the iPhone sends its settings.
 - Alternate built-in adhan recording (`Adhan 2 · Ahmed Khalaf`, CC BY 4.0) alongside the
   regular and Fajr adhan recordings across macOS, iOS, iPadOS, watchOS and tvOS.
 - Time Sensitive notification entitlement on macOS (`com.apple.developer.usernotifications.time-sensitive`)
@@ -150,6 +152,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- On Mac, keep the selected city's name when an earlier translation finishes after a
+  change of location or language. Allow macOS to ask permission to pause Music for a
+  prayer alert.
 - Show the Gregorian date in the Gregorian calendar where the region counts in the Islamic
   calendar, such as Saudi Arabia; the date line showed the Hijri date a second time.
 - In Ramadan, Qatar's Isha stays 90 minutes after Maghrib, as Qatar's timetables have it.
