@@ -152,9 +152,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Starting Salah after setup opens Today on compact iPhones, including when location and
-  notification permissions were declined. Opening or closing iPhone Duo during setup keeps
-  the current step and alert choice. Setup also picks up a permission granted while
+- Starting Salah after setup opens Today on compact iPhones, including after declining
+  permissions or returning from Settings to enable notifications. Opening or closing iPhone Duo
+  during setup keeps the current step and alert choice. Setup also picks up a permission granted while
   switching displays.
 - On Mac, keep the selected city's name when an earlier translation finishes after a
   change of location or language. Allow macOS to ask permission to pause Music for a

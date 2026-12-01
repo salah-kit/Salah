@@ -7,50 +7,36 @@ struct IOSRootView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   var body: some View {
-    let showsCompactSetup = store.needsOnboarding && horizontalSizeClass != .regular
-    Group {
-      if showsCompactSetup {
-        IOSOnboardingView(flow: onboardingFlow)
-      } else {
-        appTabs
-          .sheet(isPresented: onboardingFormSheet) {
-            IOSOnboardingView(presentation: .formSheet, flow: onboardingFlow)
-              .safeAreaInset(edge: .top) { persistenceBanner }
-              .environment(\.locale, store.locale)
-              .environment(
-                \.layoutDirection,
-                store.locale.language.characterDirection == .rightToLeft
-                  ? .rightToLeft : .leftToRight
-              )
-              .preferredColorScheme(preferredColorScheme)
-              .tint(IOSTheme.accentText)
-              // Fitted sizing adopts this viewport, rather than letting a navigation
-              // container grow beyond a raw size proposal. A smaller window can constrain it.
-              .frame(idealWidth: 540, maxWidth: 540, idealHeight: 760, maxHeight: 760)
-              .presentationSizing(.fitted)
-              .presentationCornerRadius(38)
-              .presentationDragIndicator(.hidden)
-              .interactiveDismissDisabled(store.needsOnboarding)
-          }
+    let needsSetup = store.needsOnboarding
+    // Keep the tabs mounted so finishing setup dismisses its entire navigation stack.
+    appTabs
+      .safeAreaInset(edge: .top) { if !needsSetup { persistenceBanner } }
+      .sheet(isPresented: Binding(get: { store.needsOnboarding }, set: { _ in })) {
+        let regular = horizontalSizeClass == .regular
+        IOSOnboardingView(presentation: regular ? .formSheet : .fullScreen, flow: onboardingFlow)
+          .safeAreaInset(edge: .top) { persistenceBanner }
+          .frame(
+            idealWidth: regular ? 540 : nil, maxWidth: regular ? 540 : .infinity,
+            idealHeight: regular ? 760 : nil, maxHeight: regular ? 760 : .infinity
+          )
+          .presentationSizing(.fitted)
+          .presentationCompactAdaptation(
+            horizontal: .fullScreenCover, vertical: regular ? .sheet : .fullScreenCover
+          )
+          .presentationCornerRadius(regular ? 38 : nil)
+          .presentationDragIndicator(.hidden)
+          .interactiveDismissDisabled(needsSetup)
       }
-    }
-    .environment(\.locale, store.locale)
-    .environment(
-      \.layoutDirection,
-      store.locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
-    )
-    .preferredColorScheme(preferredColorScheme)
-    .tint(IOSTheme.accentText)
-    .safeAreaInset(edge: .top) {
-      if !onboardingFormSheet.wrappedValue {
-        persistenceBanner
+      .environment(\.locale, store.locale)
+      .environment(
+        \.layoutDirection,
+        store.locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
+      )
+      .preferredColorScheme(preferredColorScheme)
+      .tint(IOSTheme.accentText)
+      .onChange(of: store.needsOnboarding) { _, needsSetup in
+        if needsSetup { onboardingFlow = IOSOnboardingFlow() }
       }
-    }
-    // Finishing compact setup replaces the whole navigation host, including its pushed Ready page.
-    .id(showsCompactSetup)
-    .onChange(of: store.needsOnboarding) { _, needsSetup in
-      if needsSetup { onboardingFlow = IOSOnboardingFlow() }
-    }
   }
 
   @ViewBuilder
@@ -103,13 +89,6 @@ struct IOSRootView: View {
       .background(.regularMaterial)
       .accessibilityIdentifier("persistence.error")
     }
-  }
-
-  /// The system owns dimming, focus and presentation. Completion is the only dismissal.
-  private var onboardingFormSheet: Binding<Bool> {
-    Binding(
-      get: { horizontalSizeClass == .regular && store.needsOnboarding },
-      set: { _ in })
   }
 
   private var appTabs: some View {

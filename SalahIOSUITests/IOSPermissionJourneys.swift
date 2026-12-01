@@ -20,6 +20,12 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     defer { app.terminate() }
 
     require("onboarding.continue", in: app)
+    let window = app.windows.firstMatch.frame
+    if window.width < 500 && window.height > window.width {
+      let setup = require("onboarding", in: app).frame
+      XCTAssertEqual(setup.minY, window.minY, accuracy: 1)
+      XCTAssertEqual(setup.height, window.height, accuracy: 1)
+    }
     capture("iPhone-English-Onboarding-Welcome", in: app)
     tap("onboarding.continue", in: app)
     XCTAssertEqual(require("onboarding.privacyPolicy", in: app).label, "Privacy Policy")
@@ -234,7 +240,9 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
       let appSettings = settings.navigationBars["Salah"].firstMatch
       if !appSettings.exists {
         let appsPage = settings.navigationBars["Apps"].firstMatch
-        if !appsPage.exists {
+        // Settings can restore the filtered Apps list with its search field in place of the title.
+        let search = settings.searchFields["Search Apps"].firstMatch
+        if !appsPage.exists && !search.exists {
           let root = settings.navigationBars["Settings"].firstMatch
           XCTAssertTrue(
             root.exists || root.waitForExistence(timeout: 10),
@@ -243,11 +251,10 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
           tap("com.apple.settings.apps", in: settings)
         }
         XCTAssertTrue(
-          appsPage.exists || appsPage.waitForExistence(timeout: 10),
+          waitUntil(timeout: 10) { appsPage.exists || search.exists },
           "The measured fallback must reach the Apps list.\n\(settings.debugDescription)")
         // The floating search field can cover the app row while XCTest still reports
         // that row as hittable. Filtering keeps the exact bundle row clear of it.
-        let search = settings.searchFields["Search Apps"].firstMatch
         let searchButton = settings.buttons["Search"].firstMatch
         XCTAssertTrue(
           waitUntil(timeout: 10) { search.exists || searchButton.exists }, settings.debugDescription
@@ -295,9 +302,13 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     tap("onboarding.reminders.continue", in: app)
     capture("iPhone-English-Onboarding-Recovered-From-System-Settings", in: app)
     tap("onboarding.calculation.continue", in: app)
+    let sheet = element("onboarding.formSheet", in: app)
+    let setup = sheet.exists ? sheet : require("onboarding", in: app)
     tap("onboarding.ready.start", in: app)
+    XCTAssertTrue(setup.waitForNonExistence(timeout: 10))
     XCTAssertTrue(cityMatches("Makkah", label: require("today.location", in: app).label))
     require("today.nextPrayer", in: app)
+    XCTAssertTrue(require("tab.times", in: app).isHittable)
   }
 
   @MainActor
