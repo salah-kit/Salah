@@ -2,10 +2,49 @@ import Foundation
 import SalahCore
 import SalahTimes
 import SalahUI
+import SwiftUI
 import Testing
 
 @Suite("iOS application state") @MainActor
 struct CoreStoreTests {
+  @Test func newSetupPresentationPicksUpNotificationPermissionGrantedBetweenDisplays() async throws
+  {
+    let store = IOSAppStore(repository: CoreMemoryPreferences())
+    store.select(location: Self.makkah)
+    let flow = IOSOnboardingFlow()
+    flow.path = [.step(.location), .step(.notifications)]
+    flow.notificationDenied = true
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let files = IOSAudioFiles(
+      audioDirectory: directory.appendingPathComponent("Audio"),
+      soundsDirectory: directory.appendingPathComponent("Sounds"))
+    let notifications = IOSNotificationService(center: ServiceNotificationCenter(), files: files)
+    await notifications.refreshAuthorization()
+    #expect(notifications.status == .authorized)
+
+    var appeared = false
+    let host = UIHostingController(
+      rootView: IOSOnboardingView(presentation: .formSheet, flow: flow)
+        .environment(store).environment(IOSLocationService()).environment(notifications)
+        .onAppear { appeared = true })
+    // The standalone simulator test bundle has no UIWindowScene. Mounting in a window
+    // runs SwiftUI's initial observers for the replacement presentation.
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 540, height: 760))
+    window.rootViewController = host
+    window.isHidden = false
+    defer { window.isHidden = true }
+    window.layoutIfNeeded()
+    let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+    while flow.notificationDenied && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    #expect(host.view.window === window)
+    #expect(appeared)
+    #expect(!flow.notificationDenied)
+    #expect(flow.path == [.step(.location), .step(.notifications), .step(.reminders)])
+  }
+
   @Test func freshInstallDoesNotCalculateForAnInventedPlace() {
     let repository = CoreMemoryPreferences()
     let store = IOSAppStore(repository: repository)

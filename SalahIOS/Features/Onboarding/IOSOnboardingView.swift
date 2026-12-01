@@ -77,14 +77,13 @@ struct IOSOnboardingView: View {
           }
         }
         .onChange(of: flow.path) { store.onboardingStep = current }
-        .onChange(of: notifications.status) { _, status in
-          // Returning from Settings refreshes the live service in IOSAppRuntime.activate().
-          // Recovery must follow that authorization, rather than retain its old local flag.
+        .onChange(of: notifications.status, initial: true) { _, status in
+          // Settings can finish granting access while a fold replaces this presentation.
           guard flow.notificationDenied, status == .authorized else { return }
           flow.notificationDenied = false
           if current == .notifications { advance(to: .reminders) }
         }
-        .onChange(of: locationService.authorizationStatus) { _, status in
+        .onChange(of: locationService.authorizationStatus, initial: true) { _, status in
           guard flow.waitingForLocation else { return }
           if status == .denied || status == .restricted { chooseCity() }
         }
@@ -93,9 +92,10 @@ struct IOSOnboardingView: View {
           flow.waitingForLocation = false
           if current == .location { advance(to: .notifications) }
         }
-        .onChange(of: locationService.isLocating) { _, isLocating in
-          guard flow.waitingForLocation, !isLocating, store.preferences.location != nil,
-            locationService.errorMessage == nil
+        .onChange(of: locationService.isLocating, initial: true) { _, isLocating in
+          guard flow.waitingForLocation, !isLocating,
+            locationService.authorizationStatus == .authorized,
+            store.preferences.location != nil, locationService.errorMessage == nil
           else { return }
           flow.waitingForLocation = false
           if current == .location { advance(to: .notifications) }
