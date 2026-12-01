@@ -263,10 +263,10 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
         if !search.exists { searchButton.tap() }
         XCTAssertTrue(
           search.exists || search.waitForExistence(timeout: 10), settings.debugDescription)
-        if (search.value as? String) != "Salah" {
-          search.tap()
-          search.typeText("Salah")
-        }
+        search.tap()
+        let clearSearch = search.buttons["Clear text"].firstMatch
+        if clearSearch.exists { clearSearch.tap() }
+        search.typeText("Salah")
         captureSystem("System-Settings-Apps-Search-For-Salah")
         tap(Self.appBundleIdentifier, in: settings)
       }
