@@ -9,6 +9,48 @@ import Testing
 struct AudioPlaybackControllerTests {
   init() { TestEnvironment.configure() }
 
+  enum MusicDecision: CaseIterable {
+    case allow, deny, stopBeforeAllow, replaceBeforeAllow
+  }
+
+  @Test(arguments: MusicDecision.allCases)
+  func prayerPlaybackContinuesWhileMusicPermissionIsPending(_ decision: MusicDecision) async throws
+  {
+    let (requests, requested) = AsyncStream<pid_t>.makeStream()
+    var answer: CheckedContinuation<Bool, Never>?
+    var paused: [pid_t] = []
+    let music = ExternalAudioPauser(
+      runningPlayers: { [42] },
+      requestPermission: { pid in
+        await withCheckedContinuation {
+          answer = $0
+          requested.yield(pid)
+        }
+      },
+      sendPause: { paused.append($0) })
+    let controller = AudioPlaybackController(music: music)
+    defer { controller.stop() }
+    let url = try #require(BuiltInAdhanSound.adhan.bundledURL)
+    let prayer = AudioPlaybackContext(
+      source: .prayerAlert, slot: .alert, event: Fixture.event(.asr))
+    controller.play(AudioPlaybackRequest(url: url, volume: 0, context: prayer))
+    let pause = try #require(controller.pendingMusicPause)
+    var pending = requests.makeAsyncIterator()
+    #expect(await pending.next() == 42)
+    #expect(controller.state == .playing(prayer))
+    #expect(paused.isEmpty)
+
+    if decision == .stopBeforeAllow { controller.stop() }
+    if decision == .replaceBeforeAllow {
+      let preview = AudioPlaybackContext(source: .preview)
+      controller.play(AudioPlaybackRequest(url: url, volume: 0, context: preview))
+      #expect(controller.state == .playing(preview))
+    }
+    answer?.resume(returning: decision != .deny)
+    await pause.value
+    #expect(paused == (decision == .allow ? [42] : []))
+  }
+
   /// Stopping a speech request before `didStart` fires clears playback immediately and
   /// handles late `didStart` / `didFinish` callbacks without leaving state stuck.
   @Test func stoppingSpeechClearsStateAndIgnoresStaleCallbacks() async throws {

@@ -194,7 +194,12 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   /// `CLGeocoder` are frozen at fetch-time language. Coordinates, ISO country
   /// code, and stored time zone are left untouched.
   @MainActor
-  func refreshGeocodedLabels(in locale: Locale) async {
+  func refreshGeocodedLabels(
+    in locale: Locale,
+    geocode: (CLLocation, Locale) async throws -> [CLPlacemark] = { location, locale in
+      try await CLGeocoder().reverseGeocodeLocation(location, preferredLocale: locale)
+    }
+  ) async {
     #if DEBUG
       if UserDefaults.standard.bool(forKey: DebugOptions.withoutLocationUpdatesKey) { return }
     #endif
@@ -204,17 +209,19 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     guard lat != 0 || lng != 0 else { return }
 
     let location = CLLocation(latitude: lat, longitude: lng)
-    let geocoder = CLGeocoder()
     let placemarks: [CLPlacemark]
     do {
-      placemarks = try await geocoder.reverseGeocodeLocation(
-        location, preferredLocale: locale)
+      placemarks = try await geocode(location, locale)
     } catch {
       AppLog.location.notice(
         "Re-geocode for language change failed: \(error.localizedDescription, privacy: .public)")
       return
     }
-    guard let placemark = placemarks.first else { return }
+    // A city choice, a new fix or another language change may have arrived during the lookup.
+    guard prefs.latitude == lat, prefs.longitude == lng,
+      prefs.appLanguage.locale.identifier == locale.identifier,
+      let placemark = placemarks.first
+    else { return }
 
     let newCity =
       placemark.locality

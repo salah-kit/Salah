@@ -451,7 +451,7 @@ struct IOSLanguageSettingsView: View {
 struct IOSAboutSettingsView: View {
   static let supportURL = URL(string: "https://salah-kit.github.io/Salah/support/")!
   static let sourceCodeURL = URL(string: "https://github.com/salah-kit/Salah")!
-  static let privacyPolicyURL = URL(string: "https://salah-kit.github.io/Salah/privacy/")!
+  static let privacyPolicyURL = AppResources.privacyPolicyURL
 
   @Environment(IOSAppStore.self) private var store
   private var copy: IOSSettingsCopy { IOSSettingsCopy(locale: store.locale) }

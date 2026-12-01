@@ -1,6 +1,6 @@
 # Salah: Privacy Policy
 
-Effective date: 30 November 2026
+Effective date: 2 December 2026
 
 Salah for iPhone, iPad, Mac, Apple Watch and Apple TV calculates prayer times and the
 Qibla direction on your device. It has no account, advertising, analytics or tracking.
@@ -31,6 +31,11 @@ the city, country and time zone. If you search for a city, the search text and a
 coordinates needed to resolve its time zone go to Apple Maps. These requests need a
 network connection. Once a location is selected, prayer calculations work offline.
 
+On iPhone and iPad, Salah can also send the coordinates of your saved place to
+Apple Maps to show its name in the app's language. If the name is missing, Salah
+can try again the next time you open the app. This lookup uses the saved place
+even after you turn off access to your current location.
+
 Apple processes these requests under its [Privacy Policy](https://www.apple.com/legal/privacy/),
 [Location Services and Privacy](https://www.apple.com/legal/privacy/data/en/location-services/)
 and [Apple Maps and Privacy](https://www.apple.com/legal/privacy/data/en/apple-maps/)
@@ -46,8 +51,9 @@ GitHub project, including support reports, is public.
 
 - Use a city instead of current location in **Salah → Settings → Location**. To stop
   location access, open **iOS Settings → Privacy & Security → Location Services →
-  Salah** and select **Never**. The previously selected location remains available
-  for offline calculations.
+  Salah** and select **Never**. This stops new device location fixes. Choosing a
+  different city replaces the place used for times and name lookups. The previous
+  place may remain in your recent locations.
 - Change notification permission in **iOS Settings → Notifications → Salah**.
   Individual prayer alerts and sounds can also be changed in Salah.
 - Manage widgets, Live Activities and Lock Screen notification visibility through
@@ -73,18 +79,21 @@ widget extension.
 
 If you choose a custom audio file for an alert, Salah stores a local read-only
 security-scoped bookmark so it can read that file when a prayer begins. The audio file
-is never uploaded. When an automatic prayer alert plays an adhan while Music or iTunes
-is running, Salah can send an Apple Event to pause playback if you grant Automation
-permission in macOS.
+is never uploaded. If Music or iTunes is running when Salah plays a sound for a
+prayer or reminder, Salah can send an Apple Event to pause playback if you grant
+Automation permission in macOS.
 
 If you allow current location, Salah uses Apple's Location Services and sends your
 coordinates to Apple's geocoding service to name your city and time zone. Typing in the
-location search sends your search text to Apple Maps. Prayer notifications are scheduled
-locally on your Mac.
+location search sends your search text to Apple Maps. Changing Salah's language can
+send the saved coordinates to Apple's geocoding service for a translated city name,
+including after you revoke Location Services access. Prayer notifications are
+scheduled locally on your Mac.
 
 You can switch to a manual city at any time in **Salah → Settings → Location**, revoke
 Location, Notifications or Automation access in macOS **System Settings**, and remove
-Salah's local data by quitting and deleting the app and its local container.
+Salah's local data by quitting the app and removing the app, its sandbox container
+and its shared widget container.
 
 ## On Apple TV
 
@@ -115,8 +124,8 @@ your selected location, including its coordinates, city, country and time zone; 
 you chose recently; and your calculation, alert, sound, appearance and language choices to
 your paired Apple Watch through Apple's WatchConnectivity. Salah doesn't operate a service
 that receives them. The watch keeps its own copy, and the settings its complications need in
-a local App Group shared with them. Complications and the Smart Stack show the next prayer on
-the watch face, including while the watch is locked.
+a local App Group shared with them. The next prayer can appear in a complication on
+the watch face or in the Smart Stack, including while the watch is locked.
 
 The Qibla page asks for location access while you use the app, only so the watch's compass
 can point to true north. Salah doesn't send that location anywhere or use it for prayer

@@ -7,6 +7,8 @@ import Foundation
 /// app, so its main bundle is the test runner. It points `bundle` at itself, where
 /// the same catalog and sounds are copied.
 nonisolated enum AppResources {
+  static let privacyPolicyURL = URL(string: "https://salah-kit.github.io/Salah/privacy/")!
+
   // Set once, before anything reads it: by the tests' principal class.
   nonisolated(unsafe) static var bundle: Bundle = .main
 

@@ -234,6 +234,7 @@
 		4B7D9B0733A64FD778D962CB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B7E6C46C5DFF707620E61A22 /* Localizable.xcstrings */; };
 		4C30722D49DEA291A0F45B0E /* SalahPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91709727D4888850F7EFB668 /* SalahPalette.swift */; };
 		4C5615EB89FF5911CEA97D9C /* Tone-Soft.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D1A0F98E8D4F6B63EBA28FD3 /* Tone-Soft.m4a */; };
+		4C7514B096CF6D50124D787C /* WatchLegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C9AF6015A2106A25B14374 /* WatchLegalLinks.swift */; };
 		4C77B041BD9DEF3EF94B8749 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B1212563E6CAECE18AE64F60 /* ActivityKit.framework */; };
 		4CB4DF5BEE83796F9F0E9746 /* SalahPrayerSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28837E4AF194675AAF562303 /* SalahPrayerSource.swift */; };
 		4CD2898053F9D2F3167B0076 /* TVCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8523353E706F6C151B18796A /* TVCopy.swift */; };
@@ -251,6 +252,7 @@
 		5209B9C5A27C67F3820E3A66 /* IOSPrayerHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC693BA352F3F9F58EBA88C /* IOSPrayerHero.swift */; };
 		527E5A908F015AF62BA17040 /* SalahCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8A26E28D5A2F5989E2568056 /* SalahCore */; };
 		52AF2E209C66991D0B3FDF34 /* WatchComplicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF946A70F5A9DC7DA407D421 /* WatchComplicationTests.swift */; };
+		52B2C01B9BB385103A5C868A /* WatchLegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C9AF6015A2106A25B14374 /* WatchLegalLinks.swift */; };
 		52BA0420B0B0062D0DCBDA7B /* Preferences+API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CCC2A3227698502D0DE5EAB /* Preferences+API.swift */; };
 		53AA812C94A186060AE83335 /* TVDayRibbon.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D2BFC729861A6EA85A561B /* TVDayRibbon.swift */; };
 		53D529642F92D797649213CC /* MenuBarItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD12B29808D2CFB3C0BF7C4 /* MenuBarItem.swift */; };
@@ -668,6 +670,7 @@
 		CA77529D426944FA84BE9292 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA83C474475F3E5CC3023A1A /* AppLanguage.swift */; };
 		CB037349F4BEE9DB35AAE3F1 /* SalahIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62AC0AA819208F781AC85B03 /* SalahIOSApp.swift */; };
 		CB1CB44FD600C13A831979AC /* WatchPreferencesReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D3A247DE25B0ABEBC0624E /* WatchPreferencesReceiver.swift */; };
+		CBBBEA5E923A322D9D81DBAF /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = 702A182560BACCEBDFA9AA6C /* NOTICE */; };
 		CC767AD9C744779DE931C657 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B1212563E6CAECE18AE64F60 /* ActivityKit.framework */; };
 		CCABC4D2342F80995130CBED /* WidgetSunArc.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7A11FB2DCCBCD06B740E5D /* WidgetSunArc.swift */; };
 		CD0CA5F897381A93FF359159 /* SalahText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BAFE950109CD5DEE9FEF68 /* SalahText.swift */; };
@@ -821,6 +824,7 @@
 		F99DB9A5F39BC036CD47BCDE /* AppSupportActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AA0132B344E5E89BD675F3 /* AppSupportActions.swift */; };
 		F9FE030E8DA1237898A415CC /* WatchPreferencesMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01644EF64F57D0965273541 /* WatchPreferencesMessage.swift */; };
 		FA2B17EE37BC8AA395313693 /* PaletteContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DD5264ACADB60FA57577BD /* PaletteContrastTests.swift */; };
+		FA4FCD623F49CE3AF3B782CA /* privacy.md in Resources */ = {isa = PBXBuildFile; fileRef = 5F30910F92480BB055812EFA /* privacy.md */; };
 		FA6CDC6437A96C87A77A83D8 /* TVRoomDisplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7895AB6FB9DE1C6453A5DEA0 /* TVRoomDisplayView.swift */; };
 		FAC174DD586D706858FACA35 /* AppearanceTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 234F045E664BEDC26ECA97E3 /* AppearanceTab.swift */; };
 		FB74D5878575FCAB8B48B9F5 /* SalahWidgetConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD961191847B459803C37A27 /* SalahWidgetConstants.swift */; };
@@ -1098,6 +1102,7 @@
 		5CC11DC6E3352DA3B6C98331 /* WindowAppearanceSetter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowAppearanceSetter.swift; sourceTree = "<group>"; };
 		5CCDC01270443ADA8787FCBF /* SalahApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SalahApp.swift; sourceTree = "<group>"; };
 		5DC04AD29F9B9E7C929C7154 /* SalahTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SalahTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F30910F92480BB055812EFA /* privacy.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = privacy.md; sourceTree = "<group>"; };
 		5F60BE825CA31CB8FDC59182 /* SalahDayTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SalahDayTimeline.swift; sourceTree = "<group>"; };
 		5F8B782277B15B49EBB7F63F /* CalculationTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalculationTab.swift; sourceTree = "<group>"; };
 		5FC3447D11C3C2A7C95591D7 /* SalahDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SalahDisplayTests.swift; sourceTree = "<group>"; };
@@ -1128,6 +1133,7 @@
 		70C79F2F0B287FA13BD1EE74 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		7113CEB3E1FD05C888D9142A /* WidgetTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTimelineTests.swift; sourceTree = "<group>"; };
 		7118B5FB030156F22424C715 /* DebugLaunchOptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLaunchOptionsTests.swift; sourceTree = "<group>"; };
+		71C9AF6015A2106A25B14374 /* WatchLegalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLegalLinks.swift; sourceTree = "<group>"; };
 		73BEAB44A3FD394DE61BA260 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		755B737802800A597AC3E2AD /* WatchLaunchConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLaunchConfiguration.swift; sourceTree = "<group>"; };
 		7569F0EA27E388F2AD599A7E /* LanguagePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguagePicker.swift; sourceTree = "<group>"; };
@@ -1740,6 +1746,7 @@
 		2F2141B656D5D826F883DBDE /* Setup */ = {
 			isa = PBXGroup;
 			children = (
+				71C9AF6015A2106A25B14374 /* WatchLegalLinks.swift */,
 				6E5FFB5C0FFBC72A2A407554 /* WatchSetupView.swift */,
 			);
 			path = Setup;
@@ -1763,6 +1770,7 @@
 			children = (
 				7AB7C0BA3AF75781B8BBA553 /* Config */,
 				C4FFF03D80B4134E1964F965 /* Design */,
+				BA971E64CA2DEC5E8394502E /* docs */,
 				F0718792249B6E6563D0F8FC /* Salah */,
 				86D26C22E5448EE47375082F /* SalahIOS */,
 				931E62CB2E8A55755D8A2317 /* SalahIOSShared */,
@@ -2375,6 +2383,14 @@
 				AB09C03A424F943C26D488DE /* PrayerAlertCoordinator.swift */,
 			);
 			path = Notifications;
+			sourceTree = "<group>";
+		};
+		BA971E64CA2DEC5E8394502E /* docs */ = {
+			isa = PBXGroup;
+			children = (
+				5F30910F92480BB055812EFA /* privacy.md */,
+			);
+			path = docs;
 			sourceTree = "<group>";
 		};
 		BC46A0DE7F474ADF9A1C073B /* SalahTV */ = {
@@ -3357,11 +3373,13 @@
 				A5ED2EA42545ECD5978B79D1 /* Glyphs.xcassets in Resources */,
 				1908D839DDB365BF630DA114 /* InfoPlist.xcstrings in Resources */,
 				A9C6D3FCD4907AA2EC1D859C /* Localizable.xcstrings in Resources */,
+				CBBBEA5E923A322D9D81DBAF /* NOTICE in Resources */,
 				8449F616198178020BE26060 /* PrivacyInfo.xcprivacy in Resources */,
 				FF33EB616AE6FF523E2BBDBE /* Salah.icon in Resources */,
 				69B948C50296665613249B11 /* adhan-ahmed-khalaf-2.mp3 in Resources */,
 				8B269A503BDD38517BFFC2FC /* adhan-ahmed-khalaf.mp3 in Resources */,
 				F7A5A2874975F6C5920BB257 /* fajr-adhan-ahmed-khalaf.mp3 in Resources */,
+				FA4FCD623F49CE3AF3B782CA /* privacy.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3483,6 +3501,7 @@
 				3E0E6987EB32861970A3E250 /* WatchHeadingService.swift in Sources */,
 				44C6AD5E56A8313DFFBF5310 /* WatchLaunchConfiguration.swift in Sources */,
 				3896C3C1D1C2BED96BD0325F /* WatchLaunchConfigurationTests.swift in Sources */,
+				4C7514B096CF6D50124D787C /* WatchLegalLinks.swift in Sources */,
 				AF40EC666506E6E16104E6E8 /* WatchLocalizationTests.swift in Sources */,
 				B76A6D9392B477C155919DAB /* WatchNavigation.swift in Sources */,
 				BBDBDACC91680A21A18056B4 /* WatchNowView.swift in Sources */,
@@ -3930,6 +3949,7 @@
 				C93A98EFA896869E01202FD7 /* WatchCopy.swift in Sources */,
 				25D59E6248DEC3772F358E74 /* WatchHeadingService.swift in Sources */,
 				9EA5C9CE8B9902E270D6782E /* WatchLaunchConfiguration.swift in Sources */,
+				52B2C01B9BB385103A5C868A /* WatchLegalLinks.swift in Sources */,
 				BDD49E1B89C40F86D698B803 /* WatchNavigation.swift in Sources */,
 				BECD2466C96B6474688903DE /* WatchNowView.swift in Sources */,
 				3EC34860157D5BE7CD8415B7 /* WatchPrayerHero.swift in Sources */,
@@ -4212,7 +4232,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Salah/Salah.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -4239,7 +4259,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Salah/Info.plist;
 				INFOPLIST_KEY_NSPrincipalClass = SalahTestEnvironment;
@@ -4265,7 +4285,7 @@
 		154CC82A39AC348956E1542E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOSUITests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -4293,7 +4313,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SalahUITests/SalahUITests.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahUITests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4315,7 +4335,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Salah/Info.plist;
 				INFOPLIST_KEY_NSPrincipalClass = SalahTestEnvironment;
@@ -4341,7 +4361,7 @@
 		3086107F5BD35F5F1D63CCAC /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -4368,7 +4388,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahRoundTripTests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4395,7 +4415,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salah;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SalahWatch/SalahWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatch/Info.plist;
@@ -4431,7 +4451,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SalahWidgetsExtension/SalahWidgetsExtension.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWidgetsExtension/Info.plist;
@@ -4463,7 +4483,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = SalahTVTopShelf/SalahTVTopShelf.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTVTopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4494,7 +4514,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTV/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4523,7 +4543,7 @@
 		6EBC4C0B57137166D3969A16 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -4550,7 +4570,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_ENTITLEMENTS = SalahTV/SalahTV.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTV/Info.plist;
@@ -4583,7 +4603,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -4617,7 +4637,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SalahIOSWidgets/SalahIOSWidgets.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOSWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -4648,7 +4668,7 @@
 		7917ACC602AF084465726F36 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -4740,7 +4760,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SalahWidgetsExtension/SalahWidgetsExtension.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWidgetsExtension/Info.plist;
@@ -4771,7 +4791,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SalahStopHarness/SalahStopHarness.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahStopHarness/Info.plist;
@@ -4798,7 +4818,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahRoundTripTests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4823,7 +4843,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SalahStopHarness/SalahStopHarness.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahStopHarness/Info.plist;
@@ -4850,7 +4870,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatch/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4882,7 +4902,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salah;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SalahIOS/SalahIOS.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOS/Info.plist;
@@ -4913,7 +4933,7 @@
 		999F909C38A17E93F99EB73C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -4940,7 +4960,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = SalahWatchWidgets/SalahWatchWidgets.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatchWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -4971,7 +4991,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTV/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -5002,7 +5022,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_ENTITLEMENTS = SalahTV/SalahTV.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTV/Info.plist;
@@ -5035,7 +5055,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatch/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -5069,7 +5089,7 @@
 				CODE_SIGN_ENTITLEMENTS = Salah/Salah.entitlements;
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
@@ -5098,7 +5118,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = SalahWatchWidgets/SalahWatchWidgets.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatchWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -5130,7 +5150,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salah;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SalahWatch/SalahWatch.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahWatch/Info.plist;
@@ -5164,7 +5184,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SalahUITests/SalahUITests.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahUITests/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -5189,7 +5209,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SalahIOSWidgets/SalahIOSWidgets.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOSWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -5222,7 +5242,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = SalahTVTopShelf/SalahTVTopShelf.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahTVTopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -5309,7 +5329,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "";
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -5342,7 +5362,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salah;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SalahIOS/SalahIOS.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOS/Info.plist;
@@ -5373,7 +5393,7 @@
 		FFACA5B5D7CE3FBA380BF070 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SalahIOSUITests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;

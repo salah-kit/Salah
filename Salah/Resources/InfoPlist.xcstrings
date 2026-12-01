@@ -137,55 +137,55 @@
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "يُوقف «صلاة» تطبيق الموسيقى أو iTunes مؤقتًا قبل تشغيل الأذان."
+            "value": "يمكن لتطبيق «صلاة» إيقاف الموسيقى أو iTunes مؤقتًا عند تشغيل صوت تنبيه الصلاة أو التذكير بها."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah pauses Music or iTunes before playing the adhan."
+            "value": "Salah can pause Music or iTunes when it plays a prayer or reminder sound."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah met Music ou iTunes en pause avant de lancer l'adhan."
+            "value": "Salah peut mettre Musique ou iTunes en pause au moment de diffuser une alerte de prière ou un rappel sonore."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "translated",
-            "value": "اذان چلانے سے پہلے Salah، Music یا iTunes کو موقوف کر دیتا ہے۔"
+            "value": "نماز یا یاد دہانی کی آواز چلاتے وقت Salah، Music یا iTunes کو عارضی طور پر روک سکتا ہے۔"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah menjeda Music atau iTunes sebelum memutar azan."
+            "value": "Salah dapat menjeda Musik atau iTunes saat memutar bunyi pengingat atau pemberitahuan waktu salat."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah, ezanı çalmadan önce Music veya iTunes'u duraklatır."
+            "value": "Salah, namaz vakti veya hatırlatma sesi çalarken Müzik’i ya da iTunes’u duraklatabilir."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah پیش از پخش اذان، Music یا iTunes را موقتاً متوقف می‌کند."
+            "value": "هنگام پخش صدای اعلان نماز یا یادآوری، Salah می‌تواند پخش موسیقی در Music یا iTunes را موقتاً متوقف کند."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "আজান বাজানোর আগে Salah, Music বা iTunes সাময়িকভাবে থামায়।"
+            "value": "নামাজের সময় বা রিমাইন্ডারের শব্দ বাজানোর সময় Salah মিউজিক বা iTunes সাময়িকভাবে থামাতে পারে।"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salah menjeda Music atau iTunes sebelum memainkan azan."
+            "value": "Salah boleh menjeda Muzik atau iTunes apabila bunyi waktu solat atau peringatan dimainkan."
           }
         }
       }

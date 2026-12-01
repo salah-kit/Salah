@@ -27,6 +27,7 @@ struct WatchSetupView: View {
         .font(.footnote)
         .foregroundStyle(theme.labelSecondary)
         .fixedSize(horizontal: false, vertical: true)
+        WatchLegalLinks(copy: copy)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, WatchMetrics.screenInset)

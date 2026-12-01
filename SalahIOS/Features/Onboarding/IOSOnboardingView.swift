@@ -117,6 +117,12 @@ struct IOSOnboardingView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("onboarding.detail")
+          if step == .location {
+            Link(
+              text("Privacy Policy", "سياسة الخصوصية"), destination: AppResources.privacyPolicyURL
+            )
+            .accessibilityIdentifier("onboarding.privacyPolicy")
+          }
           switch step {
           case .notifications where !notificationDenied: alertModes
           case .reminders: reminderKinds

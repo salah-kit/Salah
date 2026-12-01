@@ -3,7 +3,7 @@ import SwiftUI
 
 enum AppSupportActions {
   static let supportURL = URL(string: "https://salah-kit.github.io/Salah/support/")!
-  static let privacyPolicyURL = URL(string: "https://salah-kit.github.io/Salah/privacy/")!
+  static let privacyPolicyURL = AppResources.privacyPolicyURL
 
   static func openHelp() {
     NSWorkspace.shared.open(supportURL)
