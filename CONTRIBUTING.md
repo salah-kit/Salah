@@ -173,7 +173,20 @@ xcodebuild test -project Salah.xcodeproj -scheme SalahIOSUITests \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM=
 ```
 
-Each test skips unless the simulator is in its pose. Delete the simulator when you're done.
+Each fixed-pose test skips unless the simulator is in its pose. To test an active setup
+session across displays, start with the Duo closed and run the following command. Open
+the Duo in Device Hub after choosing Silent at step three, then close it at step four.
+The test completes setup and checks the city on Today.
+
+```sh
+TEST_RUNNER_SALAH_TEST_DUO_FOLD=1 xcodebuild test -project Salah.xcodeproj \
+  -scheme SalahIOSUITests -destination 'platform=iOS Simulator,id=<simulator id>' \
+  -only-testing:SalahIOSUITests/IOSDuoPoseJourneys/testSetupKeepsItsStepAndAlertChoiceAcrossBothDisplays \
+  -parallel-testing-enabled NO -derivedDataPath .derived/ios-Duo \
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM=
+```
+
+Delete the simulator when you're done.
 
 To build a simulator app without running tests:
 

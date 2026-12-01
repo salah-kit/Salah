@@ -9,6 +9,39 @@ nonisolated final class IOSDuoPoseJourneys: XCTestCase {
 
   override func setUpWithError() throws { continueAfterFailure = false }
 
+  /// Device Hub changes the physical pose while this test drives the same running app.
+  @MainActor
+  func testSetupKeepsItsStepAndAlertChoiceAcrossBothDisplays() throws {
+    try XCTSkipUnless(
+      ProcessInfo.processInfo.environment["SALAH_TEST_DUO_FOLD"] == "1",
+      "Run this journey with the iPhone Duo fold controls in Device Hub.")
+    let journey = IOSJourneyApp(fixture: true, skipOnboarding: false)
+    journey.launch()
+    let app = journey.app
+    defer { app.terminate() }
+
+    require("onboarding", in: app)
+    tap("onboarding.continue", in: app)
+    tap("onboarding.location.continue", in: app)
+    tap("onboarding.notification.silent", in: app)
+    let sheet = element("onboarding.formSheet", in: app)
+    XCTContext.runActivity(named: "Open iPhone Duo in Device Hub") { _ in
+      XCTAssertTrue(sheet.waitForExistence(timeout: 90))
+    }
+    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 3 of 6")
+    tap("onboarding.notification.continue", in: app)
+    require("onboarding.reminders.continue", in: app)
+    XCTContext.runActivity(named: "Close iPhone Duo in Device Hub") { _ in
+      XCTAssertTrue(sheet.waitForNonExistence(timeout: 90))
+    }
+    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 4 of 6")
+    tap("onboarding.reminders.continue", in: app)
+    tap("onboarding.calculation.continue", in: app)
+    tap("onboarding.ready.start", in: app)
+    require("today.nextPrayer", in: app)
+    XCTAssertTrue(cityMatches("Makkah", label: require("today.location", in: app).label))
+  }
+
   /// Closed and on its side: the next prayer stands beside the day's prayers.
   @MainActor
   func testTentStandsTheNextPrayerBesideTheDaysPrayers() throws {

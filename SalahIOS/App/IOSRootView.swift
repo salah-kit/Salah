@@ -2,6 +2,7 @@ import SwiftUI
 
 /// One navigation owner per tab; settings paths also accept widget and notification links.
 struct IOSRootView: View {
+  @State private var onboardingFlow = IOSOnboardingFlow()
   @Environment(IOSAppStore.self) private var store
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -9,11 +10,11 @@ struct IOSRootView: View {
     let showsCompactSetup = store.needsOnboarding && horizontalSizeClass != .regular
     Group {
       if showsCompactSetup {
-        IOSOnboardingView()
+        IOSOnboardingView(flow: onboardingFlow)
       } else {
         appTabs
           .sheet(isPresented: onboardingFormSheet) {
-            IOSOnboardingView(presentation: .formSheet)
+            IOSOnboardingView(presentation: .formSheet, flow: onboardingFlow)
               .safeAreaInset(edge: .top) { persistenceBanner }
               .environment(\.locale, store.locale)
               .environment(
@@ -47,6 +48,9 @@ struct IOSRootView: View {
     }
     // Finishing compact setup replaces the whole navigation host, including its pushed Ready page.
     .id(showsCompactSetup)
+    .onChange(of: store.needsOnboarding) { _, needsSetup in
+      if needsSetup { onboardingFlow = IOSOnboardingFlow() }
+    }
   }
 
   @ViewBuilder

@@ -8,6 +8,22 @@ nonisolated enum IOSOnboardingPresentation: Equatable, Sendable {
   case fullScreen, formSheet
 }
 
+/// Keeps the same setup session when a Duo switches between full-screen and sheet presentation.
+@MainActor @Observable
+final class IOSOnboardingFlow {
+  enum Route: Hashable {
+    case step(IOSOnboardingStep)
+    case city
+  }
+
+  var path: [Route] = []
+  var waitingForLocation = false
+  var requestingNotifications = false
+  var notificationDenied = false
+  var showCalculation = false
+  var alertMode = IOSAlertMode.notification
+}
+
 /// First-run decisions share the production settings and platform services.
 /// Native permission requests are made only after their explanation is visible.
 ///
@@ -15,55 +31,44 @@ nonisolated enum IOSOnboardingPresentation: Equatable, Sendable {
 /// the step before with its choice as it was left.
 struct IOSOnboardingView: View {
   var presentation: IOSOnboardingPresentation = .fullScreen
+  @Bindable var flow: IOSOnboardingFlow
 
   @Environment(IOSAppStore.self) private var store
   @Environment(IOSLocationService.self) private var locationService
   @Environment(IOSNotificationService.self) private var notifications
   @Environment(\.dynamicTypeSize) private var typeSize
   @ScaledMetric(relativeTo: .body) private var methodRowHeight: CGFloat = 66
-  @State private var path: [Route] = []
-  @State private var waitingForLocation = false
-  @State private var requestingNotifications = false
-  @State private var notificationDenied = false
-  @State private var showCalculation = false
-  @State private var alertMode = IOSAlertMode.notification
-
-  private enum Route: Hashable {
-    case step(IOSOnboardingStep)
-    case city
-  }
-
   /// The step on screen: the last one pushed, or Welcome at the root.
   private var current: IOSOnboardingStep {
-    for route in path.reversed() {
+    for route in flow.path.reversed() {
       if case .step(let step) = route { return step }
     }
     return .welcome
   }
 
   var body: some View {
-    NavigationStack(path: $path) {
+    NavigationStack(path: $flow.path) {
       page(.welcome)
-        .navigationDestination(for: Route.self) { route in
+        .navigationDestination(for: IOSOnboardingFlow.Route.self) { route in
           switch route {
           case .step(let step): page(step)
           case .city:
             IOSLocationSettingsView {
               // One change replaces the city page with the next step, so Back from there
               // returns to Location.
-              waitingForLocation = false
-              path = [.step(.location), .step(.notifications)]
+              flow.waitingForLocation = false
+              flow.path = [.step(.location), .step(.notifications)]
             }
             .toolbar(.visible, for: .navigationBar)
           }
         }
-        .sheet(isPresented: $showCalculation) {
+        .sheet(isPresented: $flow.showCalculation) {
           NavigationStack {
             IOSCalculationSettingsView()
               .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                   Button(text("Done", "تم"), systemImage: "checkmark") {
-                    showCalculation = false
+                    flow.showCalculation = false
                   }
                   .labelStyle(.iconOnly)
                   .accessibilityIdentifier("onboarding.calculation.done")
@@ -71,28 +76,28 @@ struct IOSOnboardingView: View {
               }
           }
         }
-        .onChange(of: path) { store.onboardingStep = current }
+        .onChange(of: flow.path) { store.onboardingStep = current }
         .onChange(of: notifications.status) { _, status in
           // Returning from Settings refreshes the live service in IOSAppRuntime.activate().
           // Recovery must follow that authorization, rather than retain its old local flag.
-          guard notificationDenied, status == .authorized else { return }
-          notificationDenied = false
+          guard flow.notificationDenied, status == .authorized else { return }
+          flow.notificationDenied = false
           if current == .notifications { advance(to: .reminders) }
         }
         .onChange(of: locationService.authorizationStatus) { _, status in
-          guard waitingForLocation else { return }
+          guard flow.waitingForLocation else { return }
           if status == .denied || status == .restricted { chooseCity() }
         }
         .onChange(of: store.preferences.location) { _, location in
-          guard waitingForLocation, location != nil else { return }
-          waitingForLocation = false
+          guard flow.waitingForLocation, location != nil else { return }
+          flow.waitingForLocation = false
           if current == .location { advance(to: .notifications) }
         }
         .onChange(of: locationService.isLocating) { _, isLocating in
-          guard waitingForLocation, !isLocating, store.preferences.location != nil,
+          guard flow.waitingForLocation, !isLocating, store.preferences.location != nil,
             locationService.errorMessage == nil
           else { return }
-          waitingForLocation = false
+          flow.waitingForLocation = false
           if current == .location { advance(to: .notifications) }
         }
     }
@@ -124,10 +129,10 @@ struct IOSOnboardingView: View {
             .accessibilityIdentifier("onboarding.privacyPolicy")
           }
           switch step {
-          case .notifications where !notificationDenied: alertModes
+          case .notifications where !flow.notificationDenied: alertModes
           case .reminders: reminderKinds
           case .calculation: calculationOptions
-          case .location where waitingForLocation: locationProgress
+          case .location where flow.waitingForLocation: locationProgress
           default: EmptyView()
           }
         }
@@ -193,7 +198,7 @@ struct IOSOnboardingView: View {
   }
 
   private func title(_ step: IOSOnboardingStep) -> String {
-    if step == .notifications, notificationDenied {
+    if step == .notifications, flow.notificationDenied {
       return text("Notifications are off", "الإشعارات متوقفة")
     }
     switch step {
@@ -208,7 +213,7 @@ struct IOSOnboardingView: View {
   }
 
   private func detail(_ step: IOSOnboardingStep) -> String {
-    if step == .notifications, notificationDenied {
+    if step == .notifications, flow.notificationDenied {
       return text(
         "Your prayer alerts are saved. Turn on notifications in Settings to receive them. Focus and Scheduled Summary may delay delivery.",
         "حُفظت تنبيهات الصلاة. فعّل الإشعارات من الإعدادات لتصلك. قد يؤخّر «التركيز» و«الملخص المجدول» وصولها."
@@ -263,7 +268,7 @@ struct IOSOnboardingView: View {
         primary(text("Continue", "متابعة"), id: "onboarding.continue") {
           advance(to: .location)
         }
-      case .location where store.preferences.location != nil && !waitingForLocation:
+      case .location where store.preferences.location != nil && !flow.waitingForLocation:
         // Back from a later step: the place chosen before is kept, and goes on from here.
         primary(text("Continue", "متابعة"), id: "onboarding.location.continue") {
           advance(to: .notifications)
@@ -276,7 +281,7 @@ struct IOSOnboardingView: View {
           text("Allow Location Access", "السماح بالوصول إلى الموقع"),
           id: "onboarding.location.allow", disabled: locationService.isLocating
         ) {
-          waitingForLocation = true
+          flow.waitingForLocation = true
           store.updatePreferences { $0.useCurrentLocation = true }
           locationService.requestLocation()
           if locationService.authorizationStatus == .denied
@@ -288,7 +293,7 @@ struct IOSOnboardingView: View {
         secondary(text("Choose a City", "اختيار مدينة"), id: "onboarding.location.chooseCity") {
           chooseCity()
         }
-      case .notifications where notificationDenied:
+      case .notifications where flow.notificationDenied:
         primary(text("Open Settings", "فتح الإعدادات"), id: "onboarding.notification.openSettings")
         {
           openNotificationSettings()
@@ -297,19 +302,19 @@ struct IOSOnboardingView: View {
           text("Continue without notifications", "المتابعة دون إشعارات"),
           id: "onboarding.notification.continueWithout"
         ) {
-          notificationDenied = false
+          flow.notificationDenied = false
           advance(to: .reminders)
         }
-      case .notifications where alertMode == .silent:
+      case .notifications where flow.alertMode == .silent:
         // Silent sends nothing, so it asks for no permission.
         primary(text("Continue", "متابعة"), id: "onboarding.notification.continue") {
-          store.updatePreferences { $0.apply(alertMode) }
+          store.updatePreferences { $0.apply(flow.alertMode) }
           advance(to: .reminders)
         }
       case .notifications:
         primary(
           text("Allow Notifications", "السماح بالإشعارات"),
-          id: "onboarding.notification.allow", disabled: requestingNotifications
+          id: "onboarding.notification.allow", disabled: flow.requestingNotifications
         ) { requestNotifications() }
       case .reminders:
         primary(text("Continue", "متابعة"), id: "onboarding.reminders.continue") {
@@ -323,7 +328,7 @@ struct IOSOnboardingView: View {
         primary(text("Start", "ابدأ"), id: "onboarding.ready.start") {
           store.completeOnboarding()
           // Without a place there's nothing to start with: back to choosing one.
-          if store.needsOnboarding { path = [.step(.location)] }
+          if store.needsOnboarding { flow.path = [.step(.location)] }
         }
       }
     }
@@ -377,26 +382,26 @@ struct IOSOnboardingView: View {
   /// pushed twice.
   private func advance(to step: IOSOnboardingStep) {
     guard current != step else { return }
-    path.append(.step(step))
+    flow.path.append(.step(step))
   }
 
   private func chooseCity() {
-    waitingForLocation = false
+    flow.waitingForLocation = false
     locationService.cancelLocation()
     store.updatePreferences { $0.useCurrentLocation = false }
-    if path.last != .city { path.append(.city) }
+    if flow.path.last != .city { flow.path.append(.city) }
   }
 
   private func requestNotifications() {
-    requestingNotifications = true
-    store.updatePreferences { $0.apply(alertMode) }
+    flow.requestingNotifications = true
+    store.updatePreferences { $0.apply(flow.alertMode) }
     Task {
       let status = await notifications.requestAuthorization()
-      requestingNotifications = false
+      flow.requestingNotifications = false
       if status == .authorized {
         if current == .notifications { advance(to: .reminders) }
       } else {
-        notificationDenied = true
+        flow.notificationDenied = true
       }
     }
   }
@@ -478,14 +483,14 @@ extension IOSOnboardingView {
     optionCard {
       ForEach(IOSAlertMode.allCases, id: \.self) { mode in
         Button {
-          alertMode = mode
+          flow.alertMode = mode
         } label: {
           optionRow(
             symbol: mode.symbol, title: alertTitle(mode), detail: alertDetail(mode),
-            selected: alertMode == mode)
+            selected: flow.alertMode == mode)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(alertMode == mode ? [.isSelected] : [])
+        .accessibilityAddTraits(flow.alertMode == mode ? [.isSelected] : [])
         .accessibilityIdentifier("onboarding.notification.\(mode.rawValue)")
         if mode != IOSAlertMode.allCases.last { Divider().padding(.leading, 52) }
       }
@@ -611,7 +616,7 @@ extension IOSOnboardingView {
           .accessibilityIdentifier("onboarding.calculation.\(methodIdentifier(method))")
         }
         Button {
-          showCalculation = true
+          flow.showCalculation = true
         } label: {
           HStack {
             Text(text("All methods and adjustments", "كل الطرق والتعديلات"))
