@@ -34,6 +34,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     tap("onboarding.reminders.continue", in: app)
     tap("onboarding.calculation.continue", in: app)
     tap("onboarding.ready.start", in: app)
+    XCTAssertTrue(element("onboarding.ready.start", in: app).waitForNonExistence(timeout: 10))
     XCTAssertTrue(cityMatches("Makkah", label: require("today.location", in: app).label))
     require("today.nextPrayer", in: app)
 

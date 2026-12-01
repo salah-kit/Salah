@@ -6,8 +6,9 @@ struct IOSRootView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   var body: some View {
+    let showsCompactSetup = store.needsOnboarding && horizontalSizeClass != .regular
     Group {
-      if store.needsOnboarding && horizontalSizeClass != .regular {
+      if showsCompactSetup {
         IOSOnboardingView()
       } else {
         appTabs
@@ -44,6 +45,8 @@ struct IOSRootView: View {
         persistenceBanner
       }
     }
+    // Finishing compact setup replaces the whole navigation host, including its pushed Ready page.
+    .id(showsCompactSetup)
   }
 
   @ViewBuilder
