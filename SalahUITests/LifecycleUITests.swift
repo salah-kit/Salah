@@ -16,10 +16,15 @@ final class LifecycleUITests: XCTestCase {
   @MainActor
   func testLaunchOpensTodayWithTheDockIconAndMenus() throws {
     let app = launch()
+    // A menu-bar app can display its window before macOS activates it. Finder brings
+    // the window forward before a person can type in it.
+    app.activate()
     let window = app.salahWindow
     XCTAssertTrue(window.waitForExistence(timeout: 30), app.debugDescription)
     XCTAssertEqual(window.title, "Today")
-    // No control takes the keyboard focus as the window opens.
+    let firstAlert = window.buttons["Alert for Fajr"]
+    XCTAssertTrue(
+      wait { Self.running()?.isActive == true && firstAlert.isHittable }, window.debugDescription)
     let focused = window.buttons.matching(NSPredicate(format: "hasKeyboardFocus == true"))
     XCTAssertEqual(focused.count, 0, focused.debugDescription)
     XCTAssertTrue(
