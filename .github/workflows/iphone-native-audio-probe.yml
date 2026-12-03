@@ -1,0 +1,67 @@
+name: Trace native iPhone audio
+on:
+  push:
+    branches: [codex/salah-1-0-native-audio-probe]
+permissions:
+  contents: read
+
+jobs:
+  audio:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the iPhone unit suite with timing and stack evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          source scripts/identity.sh
+          mkdir -p evidence
+          python3 scripts/trace-hosted-iphone-audio.py .
+          if ! xcrun simctl list --json runtimes devicetypes | python3 scripts/select-watchos-simulator.py >/dev/null; then
+            xcodebuild -downloadPlatform watchOS
+          fi
+          xcrun simctl list runtimes --json > evidence/runtimes.json
+          runtime=$(jq -er '.runtimes[] | select(.isAvailable and .buildversion == "24B8117") | .identifier' evidence/runtimes.json)
+          id=$(xcrun simctl create "Salah native audio diagnostic" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl location "$id" set 21.4225,39.8262
+          touch evidence/test.log
+          (
+            until grep -q 'SALAH_AUDIO_PHASE test began' evidence/test.log; do sleep 2; done
+            sleep 25
+            if grep -Eq 'Test nativePlaybackPublishesLocalizedDua.* (passed|failed) after ' evidence/test.log; then exit 0; fi
+            pid=$(sed -nE '/SALAH_AUDIO_PHASE test began/s/.*xctest\[([0-9]+):.*/\1/p' evidence/test.log | head -1)
+            if [[ -n "$pid" && "$(ps -p "$pid" -o comm=)" == *"/xctest" ]]; then
+              /usr/bin/sample "$pid" 4 5 -file evidence/xctest-sample.txt || true
+            fi
+          ) &
+          watcher=$!
+          trap 'kill "$watcher" 2>/dev/null || true' EXIT
+          xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOS \
+            -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO \
+            -derivedDataPath .derived/ios-iPhone -resultBundlePath evidence/Unit.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}" 2>&1 | tee evidence/test.log
+      - name: Collect evidence
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f evidence/test.log ]]; then
+            grep -E 'SALAH_AUDIO_PHASE|Test.*nativePlaybackPublishesLocalizedDua' evidence/test.log > evidence/timeline.txt || true
+            cat evidence/timeline.txt
+          fi
+          if [[ -d evidence/Unit.xcresult ]]; then
+            xcrun xcresulttool get test-results summary --path evidence/Unit.xcresult > evidence/summary.json
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-native-audio-trace
+          path: |
+            evidence/timeline.txt
+            evidence/summary.json
+            evidence/xctest-sample.txt
+            evidence/runtimes.json
