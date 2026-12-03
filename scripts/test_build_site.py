@@ -8,6 +8,7 @@ Python from writing a __pycache__ folder here):
 """
 import importlib.util
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -84,6 +85,18 @@ class BuildSiteTests(unittest.TestCase):
         status, output = self.build("nested/site", cwd=self.root)
         self.assertEqual(status, 0, output)
         self.assertBuilt(self.root / "nested" / "site")
+
+    def test_store_download_copy_distinguishes_the_apple_tv_preview(self):
+        site = self.root / "site"
+        status, output = self.build(str(site))
+        self.assertEqual(status, 0, output)
+        for page, heading in (("index.html", "Apple TV preview"), ("ar/index.html", "معاينة إصدار Apple TV")):
+            with self.subTest(page=page):
+                html = (site / page).read_text(encoding="utf-8")
+                lead = re.search(r'<p class="get-salah-lead">(.*?)</p>', html, re.DOTALL)
+                self.assertIsNotNone(lead)
+                self.assertNotIn("Apple TV", lead.group(1))
+                self.assertTrue(f"<h3>{heading}</h3>" in html, f"Missing preview heading on {page}")
 
     def test_builds_into_an_empty_folder(self):
         (self.root / "empty").mkdir()
