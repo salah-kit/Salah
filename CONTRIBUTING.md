@@ -580,32 +580,35 @@ The Apple TV app's layered icon and Top Shelf images are brand assets in
 ## The website
 
 The Site workflow publishes Salah's website to <https://salah-kit.github.io/Salah/> from
-`main`. Its three pages are the ones to give as App Store Connect's Marketing, Support and
+`main`. Its pages are the ones to give as App Store Connect's Marketing, Support and
 Privacy Policy URLs:
 
 | Page | Address | Source |
 |---|---|---|
-| Home | <https://salah-kit.github.io/Salah/> | `site/index.md` |
-| Support | <https://salah-kit.github.io/Salah/support/> | `site/support.md` |
+| Home (English) | <https://salah-kit.github.io/Salah/> | `site/index.html` |
+| Home (Arabic) | <https://salah-kit.github.io/Salah/ar/> | `site/ar/index.html` |
+| Support | <https://salah-kit.github.io/Salah/support/> | `site/support/index.html` |
 | Privacy Policy | <https://salah-kit.github.io/Salah/privacy/> | [docs/privacy.md](docs/privacy.md) |
 
-The privacy page is made from `docs/privacy.md`, so a change to what Salah stores or sends
-updates the policy in the same pull request. `site/template.html` and `site/site.css` frame
-every page. Build and check the site with pandoc (`brew install pandoc`):
+The privacy page is built from `docs/privacy.md` through `site/privacy.template.html` and
+`scripts/render-privacy.py`, so a change to what Salah stores or sends updates the policy in
+the same pull request. `site/site.css`, `site/site.js` and `site/assets/` style and power
+the site. Build and check the site with pandoc (`brew install pandoc`):
 
 ```sh
 scripts/build-site.sh .build/site
 python3 -B scripts/check-site.py .build/site
 ```
 
-The check fails when a page is missing, a link inside the site doesn't resolve, or a Swift
+The check fails when a page or asset is missing, a relative link, `srcset` image or
+stylesheet `url()` doesn't resolve, a funding link appears on Support or Privacy, or a Swift
 source, string catalog or Markdown file names an address on the site that isn't one of its
 pages. Link the apps to these addresses rather than to files on GitHub, so a link in a build
 someone already has keeps working when a file moves.
 
-Funding links go only on the home page. The apps carry none: an App Store app can't direct
-people to pay outside in-app purchase, except on storefronts where Apple allows it
-([App Review Guidelines 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)).
+Funding links go only on the home pages (`/` and `/ar/`). The apps carry none: an App Store
+app can't direct people to pay outside in-app purchase, except on storefronts where Apple
+allows it ([App Review Guidelines 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)).
 The support and privacy pages carry none either, because the apps and App Store Connect link
 to them.
 

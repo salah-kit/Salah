@@ -68,3 +68,19 @@ packages, by The Salah Kit Authors, under the same MIT License as this repositor
 Salah links no third-party code. Until version 1.0.0, Salah calculated with adhan-swift
 (https://github.com/batoulapps/adhan-swift, MIT, Copyright (c) 2016 Batoul Apps); it no
 longer links it.
+
+
+WEBSITE ASSETS (site/assets/)
+
+Markazi Text (site/assets/fonts/markazi-text-{arabic,latin-ext,latin}.woff2), used for
+headings on Salah's website, is Copyright 2017 The Markazi Text Project Authors
+(https://github.com/BornaIz/markazitext) and licensed under the SIL Open Font License,
+Version 1.1. The full license text is included alongside the font files at
+site/assets/fonts/OFL.txt and published with them on the website.
+Source: https://github.com/BornaIz/markazitext (WOFF2 subsets via Google Fonts).
+
+The English and Arabic App Store download badges (site/assets/badges/app-store-en.svg,
+site/assets/badges/app-store-ar.svg) are official Apple Marketing Resources used to link
+to Salah on the App Store, unchanged per Apple's App Store Marketing Guidelines. Apple,
+the Apple logo, iPhone, iPad, Mac, Apple Watch, Apple TV and App Store are trademarks
+of Apple Inc., registered in the U.S. and other countries and regions.

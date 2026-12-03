@@ -1,26 +1,48 @@
-"""Tests for build-site.sh's output folder: what it builds, and what it refuses to replace.
+"""Tests for build-site.sh and render-privacy.py.
 
-A stand-in pandoc on PATH writes each page, so these run without pandoc; the Site workflow
-builds and checks the site with the real one. Run from the repository root (-B keeps Python
-from writing a __pycache__ folder here):
+A stand-in pandoc on PATH writes the privacy fragment, so these run without pandoc; the Site
+workflow builds and checks the site with the real one. Run from the repository root (-B keeps
+Python from writing a __pycache__ folder here):
 
     python3 -B -m unittest discover -s scripts
 """
+import importlib.util
 import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent / "build-site.sh"
-PAGES = ("index.html", "support/index.html", "privacy/index.html", "site.css", "app-icon.png")
-# Writes the page named by --output, recording the source it was given last.
+SCRIPTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS_DIR.parent
+SCRIPT = SCRIPTS_DIR / "build-site.sh"
+PAGES = (
+    "index.html",
+    "ar/index.html",
+    "support/index.html",
+    "privacy/index.html",
+    "site.css",
+    "site.js",
+    "app-icon.png",
+    "assets/badges/app-store-en.svg",
+    "assets/badges/app-store-ar.svg",
+    "assets/fonts/markazi-text-latin.woff2",
+    "assets/fonts/OFL.txt",
+)
+# Writes the fragment named by --output, recording the source it was given last.
 FAKE_PANDOC = """#!/usr/bin/env python3
 import sys
 arguments = sys.argv[1:]
 with open(arguments[arguments.index("--output") + 1], "w", encoding="utf-8") as page:
     page.write("<!doctype html><p>" + arguments[-1] + "</p>")
 """
+
+
+def load_render_privacy():
+    spec = importlib.util.spec_from_file_location("render_privacy", SCRIPTS_DIR / "render-privacy.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class BuildSiteTests(unittest.TestCase):
@@ -56,6 +78,7 @@ class BuildSiteTests(unittest.TestCase):
         self.assertBuilt(self.root / "site")
         privacy = (self.root / "site" / "privacy" / "index.html").read_text(encoding="utf-8")
         self.assertIn("docs/privacy.md", privacy)
+        self.assertNotIn("{{", privacy)
 
     def test_a_relative_folder_is_relative_to_the_current_directory(self):
         status, output = self.build("nested/site", cwd=self.root)
@@ -107,6 +130,97 @@ class BuildSiteTests(unittest.TestCase):
             self.assertIn("isn't a folder", output)
             self.assertTrue(target.is_dir())
             self.assertTrue((self.root / "site").is_symlink())
+
+
+class RenderPrivacyTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load_render_privacy()
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+
+    def test_splits_effective_date_lead_toc_and_sections(self):
+        fragment = (
+            "<!-- leading comment -->\n"
+            '<h1 id="salah-privacy-policy">Salah: Privacy Policy</h1>\n'
+            "<p>Effective date: 2 December 2026</p>\n"
+            "<p>Salah calculates prayer times on your device.</p>\n"
+            '<h2 id="data-on-your-device">Data on your device</h2>\n'
+            "<p>Stored locally.</p>\n"
+            '<h2 id="apple-services-and-network-requests">Apple services and network\nrequests</h2>\n'
+            "<p>Apple Maps.</p>\n"
+            '<h2 id="on-mac">On Mac</h2>\n'
+            "<p>Runs on your Mac.</p>\n"
+        )
+        effective, lead, toc, body = self.module.split_privacy_html(fragment)
+        self.assertEqual(effective, '<p class="page-effective">Effective 2 December 2026</p>')
+        self.assertEqual(lead, '<p class="page-lead">Salah calculates prayer times on your device.</p>')
+        self.assertIn('href="#data-on-your-device" aria-current="true"', toc)
+        self.assertIn(
+            'href="#apple-services-and-network-requests">Apple services and network requests</a>',
+            toc,
+        )
+        self.assertIn('href="#on-mac">On Mac</a>', toc)
+        self.assertIn('<h2 id="data-on-your-device">Data on your device</h2>', body)
+        self.assertIn('<h2 id="on-mac">On Mac</h2>', body)
+        self.assertNotIn("Salah: Privacy Policy", body)
+
+    def test_preserves_non_paragraph_preamble_and_handles_missing_ids(self):
+        fragment = (
+            "<h1>Salah: Privacy Policy</h1>\n"
+            "<p>Effective date: 2 December 2026</p>\n"
+            "<blockquote><p>Important summary.</p></blockquote>\n"
+            "<ul>\n<li><p>First note.</p></li>\n</ul>\n"
+            "<p>Lead after quote with <em>emphasis</em><br>and line break.</p>\n"
+            "<h2>Data &lt;local&gt; Storage</h2>\n"
+            "<p>Details.</p>\n"
+        )
+        effective, lead, toc, body = self.module.split_privacy_html(fragment)
+        self.assertIn("Effective 2 December 2026", effective)
+        self.assertIn("Lead after quote with <em>emphasis</em><br>and line break.", lead)
+        self.assertNotIn("Lead after quote", body)
+        self.assertIn("<blockquote><p>Important summary.</p></blockquote>", body)
+        self.assertNotIn("Important summary.", lead)
+        self.assertIn("<ul>\n<li><p>First note.</p></li>\n</ul>", body)
+        self.assertNotIn("First note.", lead)
+        self.assertIn('href="#data-local-storage"', toc)
+        self.assertIn("Data &lt;local&gt; Storage", toc)
+        self.assertIn('aria-labelledby="data-local-storage"', body)
+        self.assertIn('<h2 id="data-local-storage">Data &lt;local&gt; Storage</h2>', body)
+
+    def test_renders_real_template_without_leftover_placeholders(self):
+        body_path = self.root / "fragment.html"
+        out_path = self.root / "privacy" / "index.html"
+        body_path.write_text(
+            '<h1 id="salah-privacy-policy">Salah: Privacy Policy</h1>\n'
+            "<p>Effective date: 2 December 2026</p>\n"
+            "<p>Lead containing {{POLICY_BODY}} literally.</p>\n"
+            '<h2 id="on-mac">On Mac</h2>\n'
+            "<p>Mac details.</p>\n",
+            encoding="utf-8",
+        )
+        status = self.module.main(
+            [str(REPO_ROOT / "site" / "privacy.template.html"), str(body_path), str(out_path)]
+        )
+        self.assertEqual(status, 0)
+        rendered = out_path.read_text(encoding="utf-8")
+        self.assertIn("Effective 2 December 2026", rendered)
+        self.assertIn('href="#on-mac" aria-current="true">On Mac</a>', rendered)
+        # Single-pass replacement must not expand placeholder-like text inside lead content.
+        self.assertIn("Lead containing {{POLICY_BODY}} literally.", rendered)
+        self.assertNotIn("{{EFFECTIVE_DATE}}", rendered)
+        self.assertNotIn("{{LEAD}}", rendered)
+        self.assertNotIn("{{TOC}}", rendered)
+
+    def test_fails_when_template_is_missing_a_placeholder(self):
+        bad_template = self.root / "bad.html"
+        bad_template.write_text("<html>{{EFFECTIVE_DATE}}{{LEAD}}{{POLICY_BODY}}</html>", encoding="utf-8")
+        body_path = self.root / "fragment.html"
+        body_path.write_text("<p>Body</p>", encoding="utf-8")
+        out_path = self.root / "out.html"
+        status = self.module.main([str(bad_template), str(body_path), str(out_path)])
+        self.assertEqual(status, 1)
+        self.assertFalse(out_path.exists())
 
 
 if __name__ == "__main__":

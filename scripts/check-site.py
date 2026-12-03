@@ -5,8 +5,12 @@ request and push to main.
     python3 -B scripts/check-site.py [site-directory] [--sources directory]
 
 It checks that:
-- the home, support and privacy pages, the stylesheet and the icon are there;
-- every relative link and image in the pages reaches a file in the site;
+- the English and Arabic home pages, the support and privacy pages, the stylesheet,
+  script and icon are there;
+- every relative link, image, srcset source and stylesheet url() reaches a file in the site;
+- every absolute self-site address (canonical, hreflang, or link) in the built pages uses
+  https://salah-kit.github.io/Salah/... and reaches an existing page;
+- funding links appear only on the home pages (index.html and ar/index.html);
 - every address on the site that the repository's Swift sources, string catalogs and
   Markdown name is spelled https://salah-kit.github.io/Salah/... and is a page the site has,
   so an app or a document can't link to a page that doesn't exist.
@@ -32,7 +36,29 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = "https://salah-kit.github.io/Salah/"
 # The site's base path when GitHub Pages serves it, which a root-relative link starts with.
 BASE_PATH = "/Salah/"
-REQUIRED = ("index.html", "support/index.html", "privacy/index.html", "site.css", "app-icon.png")
+REQUIRED = (
+    "index.html",
+    "ar/index.html",
+    "support/index.html",
+    "privacy/index.html",
+    "site.css",
+    "site.js",
+    "app-icon.png",
+)
+# Funding links are permitted only on the home pages (STANDARD.md, Apps).
+FUNDING_ALLOWED_PAGES = {"index.html", "ar/index.html"}
+FUNDING_HOSTS = (
+    "buymeacoffee.com",
+    "ko-fi.com",
+    "patreon.com",
+    "opencollective.com",
+    "paypal.me",
+)
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+CSS_URL = re.compile(
+    r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)""",
+    re.IGNORECASE,
+)
 # Any spelling of an address on the site, so http:// or another case is caught too. An address
 # ends at whitespace, a quote, a bracket, a backslash (an escaped quote in Swift), or one of
 # Markdown's `, * and |.
@@ -58,7 +84,7 @@ SKIPPED_PREFIXES = (".derivedData",)
 
 
 class LinkCollector(HTMLParser):
-    """Collects every href and src in a page."""
+    """Collects every href, src and srcset URL in a page."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -66,8 +92,15 @@ class LinkCollector(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         for name, value in attrs:
-            if name in ("href", "src") and value is not None:
+            if value is None:
+                continue
+            if name in ("href", "src"):
                 self.links.append(value)
+            elif name == "srcset":
+                for candidate in value.split(","):
+                    entry = candidate.strip()
+                    if entry:
+                        self.links.append(entry.split()[0])
 
 
 def spelled_as_on_disk(site: Path, target: Path) -> bool:
@@ -99,8 +132,72 @@ def page_for(site: Path, path: str) -> Path | None:
     return target if target.is_file() else None
 
 
+def is_funding_link(link: str) -> bool:
+    parts = urlsplit(link.strip())
+    host = (parts.hostname or "").lower().rstrip(".")
+    if not host:
+        return False
+    for funding_host in FUNDING_HOSTS:
+        if host == funding_host or host.endswith("." + funding_host):
+            return True
+    if host == "sponsors.github.com" or host.endswith(".sponsors.github.com"):
+        return True
+    if host in ("github.com", "www.github.com"):
+        segments = [seg for seg in parts.path.lower().split("/") if seg]
+        if segments and segments[0] == "sponsors":
+            return True
+    return False
+
+
+def is_self_site_url(parts) -> bool:
+    """Whether a parsed URL with scheme or netloc points at this GitHub Pages site."""
+    host = (parts.hostname or "").lower().rstrip(".")
+    if host != "salah-kit.github.io":
+        return False
+    path = "/" + unquote(parts.path).lstrip("/").lower()
+    return path == "/salah" or path.startswith("/salah/")
+
+
+def check_site_address(site: Path, name: str, address: str, problems: list[str]) -> None:
+    """Checks an absolute https://salah-kit.github.io/Salah/... address against the site."""
+    if not address.startswith(SITE_URL):
+        problems.append(f"{name}: {address} should start with {SITE_URL}")
+        return
+    relative = unquote(urlsplit(address).path)[len(BASE_PATH) :]
+    if page_for(site, relative) is None:
+        problems.append(f"{name}: {address} isn't a page on the site")
+
+
+def check_relative_ref(site: Path, name: str, folder: str, ref: str, problems: list[str]) -> bool:
+    """Checks one relative or self-site reference; returns True if checked against the site."""
+    stripped = ref.strip()
+    parts = urlsplit(stripped)
+    if parts.scheme or parts.netloc:
+        if is_self_site_url(parts):
+            check_site_address(site, name, stripped, problems)
+            return True
+        return False
+    path = unquote(parts.path)
+    if not path:
+        return True  # A fragment or a query on the page itself.
+    if path.startswith("/"):
+        if path == BASE_PATH.rstrip("/"):
+            relative = ""  # GitHub Pages redirects the base path to the home page.
+        elif path.startswith(BASE_PATH):
+            relative = path[len(BASE_PATH) :]
+        else:
+            problems.append(f"{name}: {ref} is outside {BASE_PATH}")
+            return True
+    else:
+        # posixpath.join keeps a final slash, which page_for needs.
+        relative = posixpath.join(folder, path)
+    if page_for(site, relative) is None:
+        problems.append(f"{name}: {ref} doesn't reach a file in the site")
+    return True
+
+
 def check_pages(site: Path, problems: list[str]) -> int:
-    """Checks the required files and each page's relative links; returns the links checked."""
+    """Checks required files, HTML/CSS internal references, and funding-link rules."""
     for required in REQUIRED:
         if page_for(site, required) is None:
             problems.append(f"{required}: missing from the site")
@@ -112,26 +209,22 @@ def check_pages(site: Path, problems: list[str]) -> int:
         name = page.relative_to(site).as_posix()
         folder = page.parent.relative_to(site).as_posix()
         for link in collector.links:
-            parts = urlsplit(link)
-            if parts.scheme or parts.netloc:
-                continue  # Another site: this check covers the links inside this one.
-            checked += 1
-            path = unquote(parts.path)
-            if not path:
-                continue  # A fragment or a query on the page itself.
-            if path.startswith("/"):
-                if path == BASE_PATH.rstrip("/"):
-                    relative = ""  # GitHub Pages redirects the base path to the home page.
-                elif path.startswith(BASE_PATH):
-                    relative = path[len(BASE_PATH) :]
-                else:
-                    problems.append(f"{name}: {link} is outside {BASE_PATH}")
-                    continue
-            else:
-                # posixpath.join keeps a final slash, which page_for needs.
-                relative = posixpath.join(folder, path)
-            if page_for(site, relative) is None:
-                problems.append(f"{name}: {link} doesn't reach a file in the site")
+            if name not in FUNDING_ALLOWED_PAGES and is_funding_link(link):
+                problems.append(f"{name}: funding link {link} is not allowed on this page")
+            if check_relative_ref(site, name, folder, link, problems):
+                checked += 1
+
+    for sheet in sorted(site.rglob("*.css")):
+        name = sheet.relative_to(site).as_posix()
+        folder = sheet.parent.relative_to(site).as_posix()
+        text = CSS_COMMENT.sub("", sheet.read_text(encoding="utf-8"))
+        for match in CSS_URL.finditer(text):
+            ref = (match.group(1) or match.group(2) or match.group(3) or "").strip()
+            if not ref or ref.startswith("data:"):
+                continue
+            if check_relative_ref(site, name, folder, ref, problems):
+                checked += 1
+
     return checked
 
 
@@ -159,12 +252,7 @@ def check_addresses(site: Path, sources: Path, problems: list[str]) -> int:
         for match in SITE_ADDRESS.finditer(text):
             address = match.group(0).rstrip(TRAILING_PUNCTUATION)
             checked += 1
-            if not address.startswith(SITE_URL):
-                problems.append(f"{name}: {address} should start with {SITE_URL}")
-                continue
-            relative = unquote(urlsplit(address).path)[len(BASE_PATH) :]
-            if page_for(site, relative) is None:
-                problems.append(f"{name}: {address} isn't a page on the site")
+            check_site_address(site, name, address, problems)
     return checked
 
 
