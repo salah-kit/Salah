@@ -55,15 +55,8 @@ final class WidgetMirror {
       .removeObject(forKey: SalahWidgetConstants.retiredSettingsKey)
     publish(preferences.mirroredSettings)
     guard observer == nil else { return }
-    // Permission replies can post off the main thread. Deliver synchronously on the
-    // main queue so the mirror reads the actor-isolated preferences before post returns.
-    observer = notificationCenter.addObserver(
-      forName: .salahPreferencesDidChange, object: nil, queue: .main
-    ) { [weak self] note in
-      let raw = note.userInfo?[PreferenceRefresh.userInfoKey] as? Int ?? 0
-      MainActor.assumeIsolated {
-        self?.preferencesChanged(PreferenceRefresh(rawValue: raw))
-      }
+    observer = PreferenceRefresh.observe(in: notificationCenter) { [weak self] effects in
+      self?.preferencesChanged(effects)
     }
   }
 

@@ -34,11 +34,13 @@ final class TVLocationService: NSObject, @preconcurrency CLLocationManagerDelega
     let status = Self.permission(manager.authorizationStatus)
     let changed = status != authorizationStatus
     authorizationStatus = status
-    if changed { onAuthorizationChanged?(status) }
-    if status == .denied || status == .restricted, wantsLocation {
+    if status.isDeniedOrRestricted, wantsLocation {
       cancelLocation()
       errorMessage = .accessOff
+    } else if !status.isDeniedOrRestricted, errorMessage == .accessOff {
+      errorMessage = nil
     }
+    if changed { onAuthorizationChanged?(status) }
   }
 
   /// Asks once for permission if needed, then for one fix, which is resolved to its city and

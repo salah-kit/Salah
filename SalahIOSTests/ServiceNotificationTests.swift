@@ -211,6 +211,10 @@ nonisolated final class ServiceNotificationCenter: IOSNotificationCenter, @unche
   private var pending: [String: UNNotificationRequest] = [:]
   private var storedDelegate: (any UNUserNotificationCenterDelegate)?
   private var shouldFailAdds = false
+  private let failsAuthorization: Bool
+
+  init(failsAuthorization: Bool = false) { self.failsAuthorization = failsAuthorization }
+
   var failAdds: Bool {
     get { lock.withLock { shouldFailAdds } }
     set { lock.withLock { shouldFailAdds = newValue } }
@@ -236,7 +240,8 @@ nonisolated final class ServiceNotificationCenter: IOSNotificationCenter, @unche
   func deliveredNotificationRecords() async -> [DeliveredNotificationRecord] { [] }
   func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async {}
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
-    await authorizationStatus() == .authorized
+    if failsAuthorization { throw CocoaError(.fileReadUnknown) }
+    return await authorizationStatus() == .authorized
   }
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {}
   func insertExternal(_ identifier: String) {

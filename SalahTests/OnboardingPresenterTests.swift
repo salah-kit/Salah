@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import UserNotifications
 
 /// What the welcome decides and changes, below its window: when it shows, that closing it
 /// early changes nothing, and that Choose a City… is kept at once.
@@ -41,6 +42,14 @@ struct OnboardingPresenterTests {
     #expect(!preferences.onboardingCompleted)
     #expect(await presenter.decide() == nil)
     #expect(preferences.onboardingCompleted)
+  }
+
+  @Test(arguments: [UNAuthorizationStatus.authorized, .denied, .notDetermined])
+  func theNotificationStepWaitsForASystemDecision(_ status: UNAuthorizationStatus) async {
+    let center = FakeNotificationCenter(status: .notDetermined, statusAfterRequest: status)
+    #expect(
+      await OnboardingPresenter.requestNotifications(using: center) == (status != .notDetermined))
+    #expect(center.calls == [.requestAuthorization, .authorizationStatus])
   }
 
   /// A finished welcome never shows again, whatever macOS says.

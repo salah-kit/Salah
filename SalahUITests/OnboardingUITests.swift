@@ -26,6 +26,9 @@ final class OnboardingUITests: XCTestCase {
     // Choose a City bypasses the location prompt. The quiet launch's notification
     // center answers the actual request without changing the Mac's permission.
     app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.showsOnboarding", "YES"]
+    if ProcessInfo.processInfo.environment["SALAH_TEST_SYSTEM_NOTIFICATION_REPLY"] == "1" {
+      app.launchArguments += ["-salah.debug.systemOnboardingNotifications", "YES"]
+    }
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
 

@@ -7,13 +7,29 @@ import Testing
 
 @Suite("iOS application state") @MainActor
 struct CoreStoreTests {
+  @Test func aFailedNotificationRequestBeforeConsentKeepsSetupRetryable() async {
+    let center = ServiceNotificationCenter(failsAuthorization: true)
+    center.setAuthorization(.notDetermined)
+    let notifications = IOSNotificationService(center: center)
+    let flow = IOSOnboardingFlow()
+    flow.path = [.step(.notifications)]
+    flow.requestingNotifications = true
+    flow.finishNotificationRequest(await notifications.requestAuthorization())
+    #expect(!flow.requestingNotifications && flow.notificationReply == .notDetermined)
+    #expect(flow.path == [.step(.notifications)])
+    flow.finishNotificationRequest(.denied)
+    #expect(flow.notificationDenied && flow.path == [.step(.notifications)])
+    flow.finishNotificationRequest(.authorized)
+    #expect(!flow.notificationDenied && flow.path.last == .step(.reminders))
+  }
+
   @Test func newSetupPresentationPicksUpNotificationPermissionGrantedBetweenDisplays() async throws
   {
     let store = IOSAppStore(repository: CoreMemoryPreferences())
     store.select(location: Self.makkah)
     let flow = IOSOnboardingFlow()
     flow.path = [.step(.location), .step(.notifications)]
-    flow.notificationDenied = true
+    flow.notificationReply = .denied
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
     let files = IOSAudioFiles(

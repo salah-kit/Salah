@@ -123,7 +123,8 @@ nonisolated final class StubLocationManager: CLLocationManager {
   /// The accuracy the person allowed: full unless a test chooses approximate location.
   var accuracy: CLAccuracyAuthorization = .fullAccuracy
 
-  override var authorizationStatus: CLAuthorizationStatus { .authorizedWhenInUse }
+  var permission: CLAuthorizationStatus = .authorizedWhenInUse
+  override var authorizationStatus: CLAuthorizationStatus { permission }
   override var accuracyAuthorization: CLAccuracyAuthorization { accuracy }
 
   override func requestLocation() { locationRequests += 1 }

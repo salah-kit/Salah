@@ -8,9 +8,9 @@ import SwiftUI
 struct OnboardingView: View {
   @State var flow: OnboardingFlow
   /// Asks macOS for the location, and returns once it has answered.
-  let allowLocation: () async -> Void
+  let allowLocation: @MainActor () async -> Void
   /// Asks macOS to alert, and returns once it has answered.
-  let allowNotifications: () async -> Void
+  let allowNotifications: @MainActor () async -> Bool
   /// Choose a City… on the location page.
   let chooseCity: () -> Void
   /// Not Now on the notifications page.
@@ -19,6 +19,7 @@ struct OnboardingView: View {
   let finish: (OnboardingFlow.Destination) -> Void
 
   @State private var isAsking = false
+  @State private var requestFailed = false
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -110,7 +111,10 @@ struct OnboardingView: View {
         }
         .buttonStyle(.bordered)
         prominent("onboarding.location.allow") {
-          ask(allowLocation)
+          ask {
+            await allowLocation()
+            return true
+          }
         }
       case .notifications:
         Button("onboarding.notifications.notNow") {
@@ -140,12 +144,13 @@ struct OnboardingView: View {
     .keyboardShortcut(.defaultAction)
   }
 
-  private func ask(_ request: @escaping () async -> Void) {
+  private func ask(_ request: @escaping @MainActor () async -> Bool) {
     isAsking = true
+    requestFailed = false
     Task {
-      await request()
+      let answered = await request()
       isAsking = false
-      advance()
+      if answered { advance() } else { requestFailed = true }
     }
   }
 
@@ -167,7 +172,8 @@ struct OnboardingView: View {
     switch flow.page {
     case .welcome: "onboarding.welcome.message"
     case .location: "onboarding.location.message"
-    case .notifications: "onboarding.notifications.message"
+    case .notifications:
+      requestFailed ? "settings.notif.permission.error" : "onboarding.notifications.message"
     }
   }
 }

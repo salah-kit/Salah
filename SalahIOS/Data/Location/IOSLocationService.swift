@@ -25,7 +25,11 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
   private(set) var authorizationStatus: IOSPermissionStatus = .notDetermined
   private(set) var location: PrayerLocation?
   private(set) var isLocating = false
-  private(set) var errorMessage: String?
+  private var fixErrorMessage: String?
+  var errorMessage: String? {
+    authorizationStatus.isDeniedOrRestricted
+      ? "Location access is off. Enable it in Settings or choose a city." : fixErrorMessage
+  }
   private(set) var heading: IOSHeadingState = .unavailable
   var onLocationChanged: ((PrayerLocation) -> Void)?
   var onAuthorizationChanged: ((IOSPermissionStatus) -> Void)?
@@ -54,7 +58,7 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
     let changed = status != authorizationStatus
     authorizationStatus = status
     if changed { onAuthorizationChanged?(status) }
-    if authorizationStatus == .denied || authorizationStatus == .restricted {
+    if authorizationStatus.isDeniedOrRestricted {
       cancelLocation()
       manager.stopUpdatingHeading()
       heading = .unavailable
@@ -69,14 +73,13 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
     resolveTask = nil
     wantsLocation = true
     isLocating = true
-    errorMessage = nil
+    fixErrorMessage = nil
     refreshAuthorization()
     switch authorizationStatus {
     case .notDetermined: manager.requestWhenInUseAuthorization()
     case .authorized: manager.requestLocation()
     case .denied, .restricted:
       isLocating = false
-      errorMessage = "Location access is off. Enable it in Settings or choose a city."
     }
   }
 
@@ -146,8 +149,6 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
     if authorizationStatus == .authorized {
       if wantsLocation { self.manager.requestLocation() }
       if wantsHeading { startHeading() }
-    } else if authorizationStatus == .denied || authorizationStatus == .restricted {
-      errorMessage = "Location access is off. Enable it in Settings or choose a city."
     }
   }
 
@@ -169,10 +170,10 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
     geocoding?.cancel()
     resolveTask?.cancel()
     isLocating = true
-    errorMessage = nil
+    fixErrorMessage = nil
     guard let request = MKReverseGeocodingRequest(location: fix) else {
       isLocating = false
-      errorMessage = "This location could not be resolved. Try again or choose a city."
+      fixErrorMessage = "This location could not be resolved. Try again or choose a city."
       return
     }
     geocoding = request
@@ -187,7 +188,7 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
         self.location = resolved
         self.isLocating = false
         self.wantsLocation = false
-        self.errorMessage = nil
+        self.fixErrorMessage = nil
         self.resolveTask = nil
         self.onLocationChanged?(resolved)
       } catch is CancellationError {
@@ -196,7 +197,7 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
         guard let self, !Task.isCancelled, self.requestGeneration == generation else { return }
         self.resolveTask = nil
         self.isLocating = false
-        self.errorMessage =
+        self.fixErrorMessage =
           "Could not find this location’s time zone. Check your connection or choose a city."
       }
     }
@@ -220,7 +221,7 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
   private func failLocation() {
     isLocating = false
     refreshAuthorization()
-    errorMessage = "Could not get your location. Try again outdoors or choose a city."
+    fixErrorMessage = "Could not get your location. Try again outdoors or choose a city."
   }
 
   /// Approximate location reports fixes about 5 km wide and up to 20 minutes old. Within 20 km,

@@ -19,9 +19,18 @@ final class IOSOnboardingFlow {
   var path: [Route] = []
   var waitingForLocation = false
   var requestingNotifications = false
-  var notificationDenied = false
+  var notificationReply: IOSPermissionStatus?
+  var notificationDenied: Bool { notificationReply?.isDeniedOrRestricted == true }
   var showCalculation = false
   var alertMode = IOSAlertMode.notification
+
+  func finishNotificationRequest(_ status: IOSPermissionStatus) {
+    requestingNotifications = false
+    notificationReply = status
+    if status == .authorized, path.last == .step(.notifications) {
+      path.append(.step(.reminders))
+    }
+  }
 }
 
 /// First-run decisions share the production settings and platform services.
@@ -80,8 +89,7 @@ struct IOSOnboardingView: View {
         .onChange(of: notifications.status, initial: true) { _, status in
           // Settings can finish granting access while a fold replaces this presentation.
           guard flow.notificationDenied, status == .authorized else { return }
-          flow.notificationDenied = false
-          if current == .notifications { advance(to: .reminders) }
+          flow.finishNotificationRequest(status)
         }
         .onChange(of: locationService.authorizationStatus, initial: true) { _, status in
           guard flow.waitingForLocation else { return }
@@ -219,6 +227,11 @@ struct IOSOnboardingView: View {
         "حُفظت تنبيهات الصلاة. فعّل الإشعارات من الإعدادات لتصلك. قد يؤخّر «التركيز» و«الملخص المجدول» وصولها."
       )
     }
+    if step == .notifications, flow.notificationReply == .notDetermined, flow.alertMode != .silent {
+      return text(
+        "The request didn’t finish. Try Allow Notifications again, or choose Silent.",
+        "لم يكتمل الطلب. حاول السماح بالإشعارات مرة أخرى أو اختر «صامت».")
+    }
     switch step {
     case .welcome:
       return text(
@@ -302,7 +315,7 @@ struct IOSOnboardingView: View {
           text("Continue without notifications", "المتابعة دون إشعارات"),
           id: "onboarding.notification.continueWithout"
         ) {
-          flow.notificationDenied = false
+          flow.notificationReply = nil
           advance(to: .reminders)
         }
       case .notifications where flow.alertMode == .silent:
@@ -397,12 +410,7 @@ struct IOSOnboardingView: View {
     store.updatePreferences { $0.apply(flow.alertMode) }
     Task {
       let status = await notifications.requestAuthorization()
-      flow.requestingNotifications = false
-      if status == .authorized {
-        if current == .notifications { advance(to: .reminders) }
-      } else {
-        flow.notificationDenied = true
-      }
+      flow.finishNotificationRequest(status)
     }
   }
 

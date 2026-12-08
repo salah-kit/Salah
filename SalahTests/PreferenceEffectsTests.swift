@@ -2,10 +2,7 @@ import Foundation
 import SalahCore
 import Testing
 
-/// Characterizes the refresh effects a preference change posts on
-/// `.salahPreferencesDidChange` (`Preferences.swift`), the signal the widget's settings
-/// mirror (`WidgetMirror`) publishes on: `display`, `prayerTimes` and `localization`,
-/// plus `audioRuntime`. `PrayerManager.applyPreferenceRefresh` is the one consumer.
+/// The effects that preference changes publish to the prayer manager and the widget mirror.
 @Suite("Preference effects")
 struct PreferenceEffectsTests {
   init() { TestEnvironment.configure() }
@@ -21,12 +18,7 @@ struct PreferenceEffectsTests {
     -> [PreferenceRefresh]
   {
     let recorder = Recorder()
-    let token = NotificationCenter.default.addObserver(
-      forName: .salahPreferencesDidChange, object: nil, queue: nil
-    ) { note in
-      let raw = note.userInfo?[PreferenceRefresh.userInfoKey] as? Int ?? -1
-      MainActor.assumeIsolated { recorder.effects.append(PreferenceRefresh(rawValue: raw)) }
-    }
+    let token = PreferenceRefresh.observe { recorder.effects.append($0) }
     change(preferences)
     NotificationCenter.default.removeObserver(token)
     return recorder.effects
@@ -170,22 +162,24 @@ struct PreferenceEffectsTests {
     #expect(preferences.displayIcon)
   }
 
-  /// The imperative helpers post through `Preferences.shared`.
-  @Test func imperativeRefreshes() {
-    #expect(Self.effects(of: { _ in notifyChange() }, on: Preferences.shared) == [.prayerTimes])
-    #expect(
-      Self.effects(of: { _ in notifyNotificationRuntimePreferenceChange() }, on: Preferences.shared)
-        == [.audioRuntime])
-  }
+  /// Permission replies and other external triggers use the same delivery as preference writes.
+  @Test func multipleObserversReceiveBackgroundRefreshes() async {
+    let center = NotificationCenter()
+    let first = Recorder()
+    let second = Recorder()
+    let a = PreferenceRefresh.observe(in: center) { first.effects.append($0) }
+    let b = PreferenceRefresh.observe(in: center) { second.effects.append($0) }
+    defer {
+      center.removeObserver(a)
+      center.removeObserver(b)
+    }
 
-  /// The wire format the consumer reads.
-  @Test func notificationCarriesTheRawEffects() {
-    #expect(
-      Notification.Name.salahPreferencesDidChange.rawValue == "salahPreferencesDidChange")
-    #expect(PreferenceRefresh.userInfoKey == "effects")
-    #expect(
-      [PreferenceRefresh.display, .prayerTimes, .audioRuntime, .localization].map(\.rawValue) == [
-        1, 2, 4, 8,
-      ])
+    await Task.detached { @Sendable in
+      PreferenceRefresh.prayerTimes.post(to: center)
+      PreferenceRefresh([.audioRuntime, .display]).post(to: center)
+    }.value
+
+    #expect(first.effects == [.prayerTimes, [.audioRuntime, .display]])
+    #expect(second.effects == first.effects)
   }
 }

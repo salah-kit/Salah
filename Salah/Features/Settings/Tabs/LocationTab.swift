@@ -36,18 +36,16 @@ struct LocationContent: View {
     }
     .onChange(of: prefs.useCurrentLocation) {
       if prefs.useCurrentLocation {
-        NotificationCenter.default.post(name: .startLocationUpdate, object: nil)
         locationSearch.cancel()
         isSearchFocused = false
-      } else {
-        NotificationCenter.default.post(name: .stopLocationUpdate, object: nil)
       }
+      NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
     }
     .onReceive(
       NotificationCenter.default.publisher(for: NSApplication.willBecomeActiveNotification)
     ) { _ in
       if prefs.useCurrentLocation {
-        NotificationCenter.default.post(name: .startLocationUpdate, object: nil)
+        NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
       }
     }
 
@@ -85,7 +83,7 @@ struct LocationContent: View {
 
         ForEach(locationSearch.completions.prefix(5), id: \.self) { completion in
           Button {
-            Task { await locationSearch.selectCompletion(completion) }
+            locationSearch.selectCompletion(completion)
           } label: {
             VStack(alignment: .leading, spacing: 2) {
               Text(completion.title)

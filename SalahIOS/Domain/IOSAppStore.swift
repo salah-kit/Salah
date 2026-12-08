@@ -16,6 +16,8 @@ nonisolated enum IOSOnboardingStep: Int, CaseIterable, Sendable {
 
 nonisolated enum IOSPermissionStatus: String, Sendable {
   case notDetermined, authorized, denied, restricted
+
+  var isDeniedOrRestricted: Bool { self == .denied || self == .restricted }
 }
 
 /// When Salah asks for notification permission outside setup.

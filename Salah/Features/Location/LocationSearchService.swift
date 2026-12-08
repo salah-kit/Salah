@@ -9,17 +9,33 @@ final class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
   var isResolving = false
   var errorMessage: String?
 
-  private let completer: MKLocalSearchCompleter
-  private let geocoder = CLGeocoder()
+  private let completer = MKLocalSearchCompleter()
+  private let preferences: Preferences
+  private let lookup: @MainActor (MKLocalSearchCompletion) async throws -> MKMapItem?
+  private let timeZoneAt: @MainActor (CLLocation) async throws -> TimeZone?
+  private var selection: Task<Void, Never>?
 
-  override init() {
-    completer = MKLocalSearchCompleter()
+  init(
+    preferences: Preferences = .shared,
+    lookup: @escaping @MainActor (MKLocalSearchCompletion) async throws -> MKMapItem? = {
+      let request = MKLocalSearch.Request(completion: $0)
+      request.resultTypes = .address
+      return try await MKLocalSearch(request: request).start().mapItems.first
+    },
+    timeZoneAt: @escaping @MainActor (CLLocation) async throws -> TimeZone? = {
+      try await CLGeocoder().reverseGeocodeLocation($0).first?.timeZone
+    }
+  ) {
+    self.preferences = preferences
+    self.lookup = lookup
+    self.timeZoneAt = timeZoneAt
     super.init()
     completer.resultTypes = .address
     completer.delegate = self
   }
 
   func updateCompleter() {
+    cancelSelection()
     errorMessage = nil
     if searchText.isEmpty {
       completions = []
@@ -31,16 +47,22 @@ final class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
     }
   }
 
-  func selectCompletion(_ completion: MKLocalSearchCompletion) async {
+  @discardableResult
+  func selectCompletion(_ completion: MKLocalSearchCompletion) -> Task<Void, Never> {
+    selection?.cancel()
     isResolving = true
-    defer { isResolving = false }
+    let task = Task { await resolve(completion) }
+    selection = task
+    return task
+  }
 
-    let request = MKLocalSearch.Request(completion: completion)
-    request.resultTypes = .address
-
+  private func resolve(_ completion: MKLocalSearchCompletion) async {
+    defer { if !Task.isCancelled { isResolving = false } }
     do {
-      let response = try await MKLocalSearch(request: request).start()
-      guard let item = response.mapItems.first else {
+      guard !Task.isCancelled, !preferences.useCurrentLocation else { return }
+      let item = try await lookup(completion)
+      guard !Task.isCancelled, !preferences.useCurrentLocation else { return }
+      guard let item else {
         errorMessage = localizedString("settings.location.searchError.resolve", locale: .app)
         return
       }
@@ -55,15 +77,15 @@ final class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
       let country = item.placemark.isoCountryCode ?? ""
       let countryName = item.placemark.country ?? ""
 
-      geocoder.cancelGeocode()
       let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-      let placemarks = try? await geocoder.reverseGeocodeLocation(location)
+      let zone = try? await timeZoneAt(location)
+      guard !Task.isCancelled, !preferences.useCurrentLocation else { return }
       let timeZone =
-        placemarks?.first?.timeZone?.identifier
+        zone?.identifier
         ?? item.placemark.timeZone?.identifier
         ?? TimeZone.current.identifier
 
-      Preferences.shared.updateLocation(
+      preferences.updateLocation(
         latitude: coordinate.latitude,
         longitude: coordinate.longitude,
         city: city,
@@ -77,6 +99,7 @@ final class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
       searchText = ""
       completions = []
     } catch {
+      guard !Task.isCancelled, !preferences.useCurrentLocation else { return }
       errorMessage = localizedString(
         "settings.location.searchError.resolveTryAnother", locale: .app)
     }
@@ -87,15 +110,22 @@ final class LocationSearchService: NSObject, MKLocalSearchCompleterDelegate {
     completions = []
     errorMessage = nil
     isSearching = false
-    isResolving = false
+    cancelSelection()
+    completer.cancel()
     completer.queryFragment = ""
-    geocoder.cancelGeocode()
+  }
+
+  private func cancelSelection() {
+    selection?.cancel()
+    selection = nil
+    isResolving = false
   }
 
   // MARK: - MKLocalSearchCompleterDelegate
 
   nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
     Task { @MainActor in
+      guard !self.searchText.isEmpty, !self.preferences.useCurrentLocation else { return }
       self.completions = self.completer.results
       self.isSearching = false
     }

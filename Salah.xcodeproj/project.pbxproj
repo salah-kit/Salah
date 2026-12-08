@@ -394,6 +394,7 @@
 		7CABA39040D245A2528423AA /* IOSLocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C497FF12B04A9BAF4380A287 /* IOSLocationService.swift */; };
 		7CCFBC35016AC6867A12718D /* LocationFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA8217C9C1A12C795295E91 /* LocationFailure.swift */; };
 		7D51AB15550B702608E0D29C /* PrayerKind+Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44AFAAA3EE69676FBDF48432 /* PrayerKind+Settings.swift */; };
+		7D73D938E036B6ED3529A243 /* LoginItemRegistrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EF510A345A7E2425563E8DA /* LoginItemRegistrationTests.swift */; };
 		7DFC50259498175E35535B60 /* SalahCalculation in Frameworks */ = {isa = PBXBuildFile; productRef = 7860D578F37E2DB0B5A63476 /* SalahCalculation */; };
 		7E6BE72C0EB3391B1046C70B /* ActivityPlaybackSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BAE9A2FDC3199BB51D5E014 /* ActivityPlaybackSession.swift */; };
 		7E8145A6AE27CCA48787794F /* LocationFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA8217C9C1A12C795295E91 /* LocationFailure.swift */; };
@@ -1002,6 +1003,7 @@
 		0DA4E51F88D694408BE9E0ED /* MenuDropdownFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuDropdownFooter.swift; sourceTree = "<group>"; };
 		0DE77D902BACEDD05A1ADC15 /* TVBoardCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVBoardCell.swift; sourceTree = "<group>"; };
 		0ED3CAA47D5949F1C67BDC47 /* TopShelfSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopShelfSnapshot.swift; sourceTree = "<group>"; };
+		0EF510A345A7E2425563E8DA /* LoginItemRegistrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemRegistrationTests.swift; sourceTree = "<group>"; };
 		0FD12B29808D2CFB3C0BF7C4 /* MenuBarItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarItem.swift; sourceTree = "<group>"; };
 		0FF80037BBCBE02A4697BF90 /* SalahTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SalahTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		108EA17E1820F8D1D8421F43 /* IOSFoldLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSFoldLayout.swift; sourceTree = "<group>"; };
@@ -1644,6 +1646,7 @@
 				FD969F5A2FFFD7F6BB7E5CD6 /* FailureCategoryTests.swift */,
 				A1C7C5BD7CAB7AE3AF1A0013 /* IdentityTests.swift */,
 				26919458978A22A9F5A66E14 /* LocationManagerTests.swift */,
+				0EF510A345A7E2425563E8DA /* LoginItemRegistrationTests.swift */,
 				EEFB430DFB6CB8E290607039 /* MenuBarItemTests.swift */,
 				88237719175D2390A2ABAA21 /* MenuBarLabelTests.swift */,
 				E3918035E64E88A8CEA2B5C3 /* MenuDropdownTextTests.swift */,
@@ -3593,6 +3596,7 @@
 				F5EE41E3AECFAB16C863B5A2 /* LocationNotifications.swift in Sources */,
 				4A5EBCA7451E9C1B4CC3E079 /* LocationSearchService.swift in Sources */,
 				34792BA3D102FDE809569DE5 /* LocationTab.swift in Sources */,
+				7D73D938E036B6ED3529A243 /* LoginItemRegistrationTests.swift in Sources */,
 				BC617A1806E357E5F51F6597 /* MenuBarChrome.swift in Sources */,
 				4597A2F317CF6F2976326FBC /* MenuBarDropdownPreviews.swift in Sources */,
 				26F0012FBF1EA1102A1B3C51 /* MenuBarDropdownView.swift in Sources */,

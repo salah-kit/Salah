@@ -1,12 +1,6 @@
 import Foundation
 
 extension Notification.Name {
-  /// One or more preferences changed. The `userInfo` carries the union of
-  /// `PreferenceRefresh` effects (raw `Int` under `PreferenceRefresh.userInfoKey`).
-  /// `PrayerManager` applies the minimum work each effect requires, and `WidgetMirror`
-  /// republishes the widget's settings. Emitted automatically from `Preferences` didSets.
-  static let salahPreferencesDidChange = Notification.Name("salahPreferencesDidChange")
-
   static let salahAudioPlaybackStateDidChange =
     Notification.Name("salahAudioPlaybackStateDidChange")
 }
@@ -16,7 +10,7 @@ extension Notification.Name {
 /// "does this need a refresh?" decision lives with the data instead of in
 /// whichever view happens to toggle it - adding a setting can no longer silently
 /// skip a refresh.
-struct PreferenceRefresh: OptionSet, Sendable {
+nonisolated struct PreferenceRefresh: OptionSet, Sendable {
   let rawValue: Int
 
   /// Re-render the widget snapshot + menu bar only (no recompute): menu-bar
@@ -31,18 +25,22 @@ struct PreferenceRefresh: OptionSet, Sendable {
   /// `display` (every widget/menu string is rebuilt from the new language).
   static let localization = PreferenceRefresh(rawValue: 1 << 3)
 
-  nonisolated static let userInfoKey = "effects"
-}
+  private static let name = Notification.Name("salahPreferencesDidChange")
+  private static let effectsKey = "effects"
 
-/// Imperative full refresh, for non-preference triggers (e.g. a notification
-/// authorization that was just granted). Preference *changes* emit automatically
-/// from `Preferences`, so prefer mutating the preference over calling this.
-func notifyChange() {
-  Preferences.shared.requestRefresh(.prayerTimes)
-}
+  /// A permission reply can request a refresh on any executor, without reading preferences.
+  func post(to center: NotificationCenter = .default) {
+    center.post(name: Self.name, object: nil, userInfo: [Self.effectsKey: rawValue])
+  }
 
-/// Imperative audio-runtime refresh. Kept for symmetry with `notifyChange()`;
-/// preference changes that affect audio emit `.audioRuntime` automatically.
-func notifyNotificationRuntimePreferenceChange() {
-  Preferences.shared.requestRefresh(.audioRuntime)
+  /// Every consumer receives the same effects synchronously on the main actor.
+  static func observe(
+    in center: NotificationCenter = .default,
+    _ receive: @escaping @MainActor @Sendable (Self) -> Void
+  ) -> NSObjectProtocol {
+    center.addObserver(forName: name, object: nil, queue: .main) { note in
+      guard let raw = note.userInfo?[effectsKey] as? Int else { return }
+      MainActor.assumeIsolated { receive(Self(rawValue: raw)) }
+    }
+  }
 }

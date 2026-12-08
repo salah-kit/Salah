@@ -196,28 +196,12 @@ final class PrayerManager {
     let nc = NotificationCenter.default
     notificationObservers.append(
       nc.addObserver(forName: .locationDidUpdate, object: nil, queue: .main) { [weak self] _ in
-        Task { @MainActor in
-          FailureReporter.shared.clearNotice(.location)
-          self?.calculatePrayerTimes()
-        }
+        MainActor.assumeIsolated { FailureReporter.shared.clearNotice(.location) }
+        Task { @MainActor in self?.calculatePrayerTimes() }
       })
     notificationObservers.append(
-      nc.addObserver(forName: .locationDidFail, object: nil, queue: .main) { note in
-        let failure = note.object as? LocationFailure ?? .unavailable
-        Task { @MainActor in
-          // Routes by the app-wide policy: transient/background stays silent and
-          // self-heals; terminal (denied/restricted) surfaces non-modally via the
-          // menu-bar badge, the popover, and the Location settings tab.
-          FailureReporter.shared.report(failure, waiting: false, domain: .location)
-        }
-      })
-    notificationObservers.append(
-      nc.addObserver(forName: .salahPreferencesDidChange, object: nil, queue: .main) {
-        [weak self] note in
-        let raw = note.userInfo?[PreferenceRefresh.userInfoKey] as? Int ?? 0
-        Task { @MainActor in
-          self?.applyPreferenceRefresh(PreferenceRefresh(rawValue: raw))
-        }
+      PreferenceRefresh.observe(in: nc) { [weak self] effects in
+        Task { @MainActor in self?.applyPreferenceRefresh(effects) }
       })
     notificationObservers.append(
       // Scope to this manager's own audio controller so previewing a sound in
@@ -232,16 +216,9 @@ final class PrayerManager {
         }
       })
     notificationObservers.append(
-      nc.addObserver(forName: .startLocationUpdate, object: nil, queue: .main) { [weak self] _ in
-        Task { @MainActor in
-          self?.locationManager.startUpdating()
-        }
-      })
-    notificationObservers.append(
-      nc.addObserver(forName: .stopLocationUpdate, object: nil, queue: .main) { [weak self] _ in
-        Task { @MainActor in
-          self?.locationManager.stopUpdating()
-        }
+      nc.addObserver(forName: .locationPreferenceDidChange, object: nil, queue: .main) {
+        [weak self] _ in
+        MainActor.assumeIsolated { self?.locationManager.reconcilePreference() }
       })
     // A clock or time-zone change, becoming active and waking from sleep can each
     // skip past an alert: everything is replanned, then the engine catches up.
@@ -252,6 +229,9 @@ final class PrayerManager {
       notificationObservers.append(
         nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
           Task { @MainActor in
+            if name == NSApplication.willBecomeActiveNotification {
+              self?.locationManager.refreshAuthorizationStatus()
+            }
             self?.refreshAfterPossibleMissedAlert(
               afterClockChange: name == .NSSystemClockDidChange)
           }
@@ -409,7 +389,7 @@ final class PrayerManager {
 
   // MARK: - Preference-driven refresh
 
-  /// The single consumer of `.salahPreferencesDidChange` in the app (the widget
+  /// Applies the effects published by the preferences (the widget
   /// mirror listens on its own). Each effect does the minimum work it needs, and the
   /// cheap effects are never gated behind the expensive ones - in particular the
   /// language re-geocode runs detached, so a slow / throttled / offline

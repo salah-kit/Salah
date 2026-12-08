@@ -373,7 +373,10 @@ To check the Open Salah at login switch against macOS, run
 `LifecycleUITests/testOpenAtLoginPersistsAcrossLaunches` with
 `TEST_RUNNER_SALAH_TEST_LOGIN_ITEM=1`. It starts with the login item off, checks the switch
 after relaunching, and removes the test app's registration. It skips an existing registration
-or a pending approval.
+or a pending approval. On a Mac where the permission is already decided, add
+`TEST_RUNNER_SALAH_TEST_SYSTEM_NOTIFICATION_REPLY=1` to check the welcome against the real
+notification permission. Scheduled test alerts still use the isolated notification center.
+
 Two of them change an alert in Settings → Notifications and wait for its minute: they
 move a prayer about two minutes ahead with Salah's own adjustments, turn its alert on
 (the built-in adhan then plays at that minute) or off (nothing plays). They read what the

@@ -90,13 +90,7 @@ struct SettingsMirrorTests {
 
     preferences.hijriOffset = 1
     #expect(group.settings.load() != preferences.mirroredSettings)
-    let name = Notification.Name.salahPreferencesDidChange
-    let effects = PreferenceRefresh.prayerTimes.rawValue
-    await Task.detached { @Sendable in
-      center.post(
-        name: name, object: nil,
-        userInfo: [PreferenceRefresh.userInfoKey: effects])
-    }.value
+    await Task.detached { @Sendable in PreferenceRefresh.prayerTimes.post(to: center) }.value
     #expect(group.settings.load() == preferences.mirroredSettings)
   }
 

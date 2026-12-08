@@ -81,6 +81,9 @@ import UserNotifications
     /// due and play in the app.
     static let withoutSystemNotificationsKey = "salah.debug.withoutSystemNotifications"
 
+    /// Ask the real notification center during onboarding while keeping test alerts detached.
+    static let systemOnboardingNotificationsKey = "salah.debug.systemOnboardingNotifications"
+
     /// The detached center when the launch asks for it; `nil` for the system's.
     static func notificationCenter(defaults: UserDefaults = .standard)
       -> (any PrayerNotificationCenter)?

@@ -23,6 +23,9 @@ extension CLLocationManager: LocationUpdating {}
 final class LocationManager: NSObject, CLLocationManagerDelegate {
   private let manager: any LocationUpdating
   private let preferences: Preferences
+  private let failures: FailureReporter
+  private var geocoding: Task<Void, Never>?
+  private var latestFixDate: Date?
   var authorizationStatus: CLAuthorizationStatus = .notDetermined
 
   // Reachability-retry state (approach B): once a reverse-geocode succeeds we
@@ -33,9 +36,13 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   private var pendingGeocode: CLLocation?
   private var pendingFirstRunFix = false
 
-  init(preferences: Preferences = .shared, manager: any LocationUpdating = CLLocationManager()) {
+  init(
+    preferences: Preferences = .shared, manager: any LocationUpdating = CLLocationManager(),
+    failures: FailureReporter = .shared
+  ) {
     self.preferences = preferences
     self.manager = manager
+    self.failures = failures
     super.init()
     manager.delegate = self
     manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
@@ -43,27 +50,30 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     authorizationStatus = manager.authorizationStatus
   }
 
+  func reconcilePreference() {
+    if preferences.useCurrentLocation { startUpdating() } else { stopUpdating() }
+  }
+
   func startUpdating() {
+    refreshAuthorizationStatus()
+    guard preferences.useCurrentLocation else { return }
     #if DEBUG
       if UserDefaults.standard.bool(forKey: DebugOptions.withoutLocationUpdatesKey) { return }
     #endif
-    refreshAuthorizationStatus()
-    switch manager.authorizationStatus {
-    case .notDetermined:
+    if authorizationStatus == .notDetermined {
       manager.requestWhenInUseAuthorization()
-    case .authorized, .authorizedAlways:
-      manager.startUpdatingLocation()
-      manager.startMonitoringSignificantLocationChanges()
-    case .denied:
-      disableCurrentLocation(failure: .denied)
-    case .restricted:
-      disableCurrentLocation(failure: .restricted)
-    @unknown default:
-      break
+    } else {
+      handleAuthorizationStatus(authorizationStatus)
     }
   }
 
   func stopUpdating() {
+    geocoding?.cancel()
+    geocoding = nil
+    latestFixDate = nil
+    pendingGeocode = nil
+    pendingFirstRunFix = false
+    hasRealFix = false
     manager.stopUpdatingLocation()
     manager.stopMonitoringSignificantLocationChanges()
   }
@@ -71,10 +81,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   // MARK: - CLLocationManagerDelegate
 
   nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-    let status = manager.authorizationStatus
-    Task { @MainActor in
-      self.handleAuthorizationStatus(status)
-    }
+    Task { @MainActor in self.handleAuthorizationStatus(self.manager.authorizationStatus) }
   }
 
   nonisolated func locationManager(
@@ -85,48 +92,47 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
       location.horizontalAccuracy <= kCLLocationAccuracyThreeKilometers
     else { return }
 
-    manager.stopUpdatingLocation()
-    geocodeAndApply(location)
+    Task { @MainActor in
+      guard self.preferences.useCurrentLocation else { return }
+      self.manager.stopUpdatingLocation()
+      self.geocodeAndApply(location)
+    }
   }
 
-  /// Reverse-geocodes a fix and applies the resolved location. On a transient
-  /// geocode failure it stashes the coordinates so `retryPendingGeocodeOnReconnect`
-  /// can re-run it once the network returns, then reports the failure.
-  nonisolated private func geocodeAndApply(_ location: CLLocation) {
-    let geocoder = CLGeocoder()
-    geocoder.reverseGeocodeLocation(location) { [weak self] placemarks, error in
-      let lat = location.coordinate.latitude
-      let lng = location.coordinate.longitude
-
-      guard let placemark = placemarks?.first else {
-        let failure = Self.locationFailure(for: error)
-        Task { @MainActor in
-          self?.pendingGeocode = CLLocation(latitude: lat, longitude: lng)
-          NotificationCenter.default.post(name: .locationDidFail, object: failure)
+  /// Only the newest automatic fix may update the place or queue a reconnect retry.
+  @discardableResult
+  func geocodeAndApply(
+    _ location: CLLocation,
+    geocode: @escaping @MainActor (CLLocation) async throws -> [CLPlacemark] = {
+      try await CLGeocoder().reverseGeocodeLocation($0)
+    }
+  ) -> Task<Void, Never>? {
+    guard preferences.useCurrentLocation, location.timestamp >= (latestFixDate ?? .distantPast)
+    else { return nil }
+    latestFixDate = location.timestamp
+    geocoding?.cancel()
+    pendingGeocode = nil
+    let task = Task { [weak self] in
+      do {
+        guard let placemark = try await geocode(location).first else {
+          throw CLError(.geocodeFoundNoResult)
         }
-        return
-      }
-
-      let city =
-        placemark.locality
-        ?? placemark.subLocality
-        ?? placemark.administrativeArea
-        ?? placemark.country
-        ?? ""
-      let state = placemark.administrativeArea ?? ""
-      let country = placemark.isoCountryCode ?? ""
-      let countryName = placemark.country ?? ""
-      let tz = placemark.timeZone?.identifier ?? TimeZone.current.identifier
-
-      Task { @MainActor in
-        self?.applyResolvedLocation(
-          latitude: lat, longitude: lng,
-          city: city, state: state,
-          country: country, countryName: countryName,
-          timeZone: tz
-        )
+        guard let self, !Task.isCancelled, self.preferences.useCurrentLocation else { return }
+        self.applyResolvedLocation(
+          latitude: location.coordinate.latitude, longitude: location.coordinate.longitude,
+          city: placemark.locality ?? placemark.subLocality ?? placemark.administrativeArea
+            ?? placemark.country ?? "",
+          state: placemark.administrativeArea ?? "", country: placemark.isoCountryCode ?? "",
+          countryName: placemark.country ?? "",
+          timeZone: placemark.timeZone?.identifier ?? TimeZone.current.identifier)
+      } catch {
+        guard let self, !Task.isCancelled, self.preferences.useCurrentLocation else { return }
+        self.pendingGeocode = location
+        self.failures.report(Self.locationFailure(for: error), waiting: false, domain: .location)
       }
     }
+    geocoding = task
+    return task
   }
 
   @MainActor
@@ -166,26 +172,27 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-    if let clError = error as? CLError, clError.code == .denied {
-      manager.stopUpdatingLocation()
-      manager.stopMonitoringSignificantLocationChanges()
-      Task { @MainActor in
-        self.preferences.useCurrentLocation = false
-        NotificationCenter.default.post(name: .locationDidFail, object: LocationFailure.denied)
-      }
-      return
-    }
     Task { @MainActor in
-      // Couldn't even acquire a fix. If we never had one, mark a first-run
-      // failure so a reconnect re-requests location rather than only re-geocoding.
+      guard self.preferences.useCurrentLocation else { return }
+      self.refreshAuthorizationStatus()
+      if self.authorizationStatus == .denied || self.authorizationStatus == .restricted {
+        self.handleAuthorizationStatus(self.authorizationStatus)
+        return
+      }
       if !self.hasRealFix { self.pendingFirstRunFix = true }
-      NotificationCenter.default.post(
-        name: .locationDidFail, object: Self.locationFailure(for: error))
+      self.failures.report(Self.locationFailure(for: error), waiting: false, domain: .location)
     }
   }
 
-  private func refreshAuthorizationStatus() {
-    authorizationStatus = manager.authorizationStatus
+  func refreshAuthorizationStatus() {
+    recordAuthorization(manager.authorizationStatus)
+  }
+
+  private func recordAuthorization(_ status: CLAuthorizationStatus) {
+    authorizationStatus = status
+    if status != .denied && status != .restricted, failures.currentNotice?.category == .terminal {
+      failures.clearNotice(.location)
+    }
   }
 
   /// Re-resolves the city/state/country labels for the currently stored
@@ -240,7 +247,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
 
   /// Records the permission, and acts on it only while "Use current location" is on.
   func handleAuthorizationStatus(_ status: CLAuthorizationStatus) {
-    authorizationStatus = status
+    recordAuthorization(status)
     guard preferences.useCurrentLocation else { return }
     #if DEBUG
       if UserDefaults.standard.bool(forKey: DebugOptions.withoutLocationUpdatesKey) { return }
@@ -256,10 +263,9 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   private func disableCurrentLocation(failure: LocationFailure) {
-    manager.stopUpdatingLocation()
-    manager.stopMonitoringSignificantLocationChanges()
+    stopUpdating()
     preferences.useCurrentLocation = false
-    NotificationCenter.default.post(name: .locationDidFail, object: failure)
+    failures.report(failure, waiting: false, domain: .location)
   }
 
   nonisolated private static func locationFailure(for error: Error?) -> LocationFailure {
@@ -267,8 +273,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     guard let clError = error as? CLError else { return .unavailable }
 
     switch clError.code {
-    case .denied:
-      return .denied
+    // Only the manager's current authorization can report access denied.
     case .network:
       return .network
     default:

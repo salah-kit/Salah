@@ -292,6 +292,20 @@ struct ServicePolicyTests {
       IOSHeadingState.reading(trueHeading: 369, accuracy: 5) == .ready(trueHeading: 9, accuracy: 5))
   }
 
+  @Test func grantingLocationAccessClearsTheWarningWithoutRequestingAFix() {
+    let manager = ServiceLocationManager(accuracy: .fullAccuracy)
+    manager.permission = .denied
+    let service = IOSLocationService(manager: manager)
+    service.requestLocation()
+    #expect(service.errorMessage != nil)
+
+    manager.permission = .authorizedWhenInUse
+    service.locationManagerDidChangeAuthorization(manager)
+    #expect(service.errorMessage == nil)
+    #expect(!service.isLocating)
+    #expect(manager.requests == 0)
+  }
+
   @Test func oldOrInvalidLocationFixesCannotBecomeCurrentLocation() {
     #expect(IOSLocationService.isUsableFix(accuracy: 1_500, age: 10))
     #expect(!IOSLocationService.isUsableFix(accuracy: -1, age: 0))
@@ -561,7 +575,8 @@ nonisolated private final class ServiceLocationManager: CLLocationManager {
     super.init()
   }
 
-  override var authorizationStatus: CLAuthorizationStatus { .authorizedWhenInUse }
+  var permission: CLAuthorizationStatus = .authorizedWhenInUse
+  override var authorizationStatus: CLAuthorizationStatus { permission }
   override var accuracyAuthorization: CLAccuracyAuthorization { accuracy }
   override func requestWhenInUseAuthorization() {}
   override func requestLocation() { requests += 1 }

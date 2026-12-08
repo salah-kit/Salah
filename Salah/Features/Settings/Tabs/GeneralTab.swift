@@ -58,43 +58,60 @@ struct GeneralContent: View {
 }
 
 struct LaunchAtLoginControl: View {
-  @State private var status = SMAppService.Status.notRegistered
-  @State private var updateFailed = false
+  @State private var registration = LoginItemRegistration()
 
   var body: some View {
     Toggle(
       "settings.general.launchAtLogin",
-      isOn: Binding(get: { status == .enabled }, set: setEnabled)
+      isOn: Binding(get: { registration.status == .enabled }, set: { registration.setEnabled($0) })
     )
     .accessibilityIdentifier("settings.general.launchAtLogin")
-    .settingsRow(last: status != .requiresApproval && !updateFailed)
-    .onAppear(perform: refresh)
+    .settingsRow(last: registration.status != .requiresApproval && !registration.updateFailed)
+    .onAppear { registration.refresh() }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     {
-      _ in refresh()
+      _ in registration.refresh()
     }
 
-    if status == .requiresApproval {
+    if registration.status == .requiresApproval {
       Button("settings.general.openLoginItems") {
         SMAppService.openSystemSettingsLoginItems()
       }
       .settingsPushButton()
-      .settingsRow(last: !updateFailed)
+      .settingsRow(last: !registration.updateFailed)
     }
 
-    if updateFailed {
+    if registration.updateFailed {
       Label("settings.general.loginItemError", systemImage: "exclamationmark.triangle")
         .font(.caption)
         .foregroundStyle(.red)
     }
   }
 
-  private func setEnabled(_ enabled: Bool) {
-    let service = SMAppService.mainApp
+}
+
+protocol LoginItemService {
+  var status: SMAppService.Status { get }
+  func register() throws
+  func unregister() throws
+}
+
+extension SMAppService: LoginItemService {}
+
+/// The switch and its approval prompt reflect the last status read from macOS.
+struct LoginItemRegistration {
+  private(set) var status = SMAppService.Status.notRegistered
+  private var outstandingRequest: Bool?
+  var updateFailed: Bool { outstandingRequest != nil }
+
+  mutating func setEnabled(
+    _ enabled: Bool, using service: any LoginItemService = SMAppService.mainApp,
+    openSettings: () -> Void = SMAppService.openSystemSettingsLoginItems
+  ) {
     do {
       switch (enabled, service.status) {
       case (true, .requiresApproval):
-        SMAppService.openSystemSettingsLoginItems()
+        openSettings()
       case (true, .enabled), (false, .notRegistered), (false, .notFound):
         break
       case (true, _):
@@ -103,18 +120,19 @@ struct LaunchAtLoginControl: View {
       case (false, _):
         try service.unregister()
       }
-      updateFailed = false
     } catch {
       AppLog.preferences.error("Could not update login item: \(error.localizedDescription)")
-      updateFailed = true
     }
-
-    refresh()
+    outstandingRequest = enabled
+    refresh(from: service)
   }
 
-  private func refresh() {
-    let current = SMAppService.mainApp.status
-    if current != status { updateFailed = false }
-    status = current
+  mutating func refresh(from service: any LoginItemService = SMAppService.mainApp) {
+    status = service.status
+    switch (outstandingRequest, status) {
+    case (true, .enabled), (true, .requiresApproval), (false, .notRegistered), (false, .notFound):
+      outstandingRequest = nil
+    default: break
+    }
   }
 }

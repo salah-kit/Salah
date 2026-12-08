@@ -85,6 +85,20 @@ struct TVServicesTests {
     }
   }
 
+  @Test func returningFromSettingsClearsOnlyTheLocationAccessWarning() {
+    let manager = StubLocationManager()
+    manager.permission = .denied
+    let service = TVLocationService(manager: manager)
+    service.requestLocation()
+    #expect(service.errorMessage == .accessOff)
+
+    manager.permission = .authorizedWhenInUse
+    service.refreshAuthorization()
+    #expect(service.errorMessage == nil)
+    #expect(!service.isLocating)
+    #expect(manager.locationRequests == 0)
+  }
+
   /// An approximate fix counts when approximate location is what the person allowed: it's
   /// enough for prayer times.
   @Test func anApproximateFixIsUsableOnlyWithApproximateLocation() {

@@ -39,9 +39,7 @@ final class Preferences {
       batchedEffects.formUnion(effects)
       return
     }
-    NotificationCenter.default.post(
-      name: .salahPreferencesDidChange, object: nil,
-      userInfo: [PreferenceRefresh.userInfoKey: effects.rawValue])
+    effects.post()
   }
 
   /// Groups several preference writes (e.g. applying a picked location's city,

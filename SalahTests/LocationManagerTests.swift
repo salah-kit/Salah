@@ -142,4 +142,85 @@ struct LocationManagerTests {
     #expect(on.useCurrentLocation == false)
     #expect(onUpdater.calls == ["stopUpdating", "stopMonitoring"])
   }
+  @Test(arguments: [CLAuthorizationStatus.authorized, .notDetermined])
+  func aQueuedStartRespectsTheCurrentOptIn(_ status: CLAuthorizationStatus) {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: false)
+    let updater = RecordingLocationUpdater()
+    updater.authorizationStatus = status
+    let manager = LocationManager(preferences: preferences, manager: updater)
+    manager.startUpdating()
+    #expect(updater.calls.isEmpty)
+    #expect(preferences.city == "Makkah")
+  }
+
+  @Test func aGrantInSettingsClearsTheDeniedNoticeWithoutSwitchingBackToGPS() {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: true)
+    let updater = RecordingLocationUpdater()
+    let failures = FailureReporter()
+    let manager = LocationManager(preferences: preferences, manager: updater, failures: failures)
+    updater.authorizationStatus = .denied
+    manager.handleAuthorizationStatus(.denied)
+    #expect(failures.currentNotice?.domain == .location && !preferences.useCurrentLocation)
+    let calls = updater.calls
+    updater.authorizationStatus = .authorized
+    manager.refreshAuthorizationStatus()
+    #expect(failures.currentNotice == nil && manager.authorizationStatus == .authorized)
+    #expect(
+      updater.calls == calls && !preferences.useCurrentLocation && preferences.city == "Makkah")
+  }
+
+  @Test(arguments: [false, true])
+  func anOlderGeocodeCannotReplaceANewerFixOrReportAStaleFailure(_ failsLate: Bool) async throws {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: true)
+    let failures = FailureReporter()
+    let manager = LocationManager(
+      preferences: preferences, manager: RecordingLocationUpdater(), failures: failures)
+    let old = CLLocation(latitude: 10, longitude: 20)
+    let new = CLLocation(latitude: 30, longitude: 40)
+    let first = try #require(
+      manager.geocodeAndApply(old) { location in
+        let next = manager.geocodeAndApply(new) { [new] _ in
+          [MKPlacemark(coordinate: new.coordinate)]
+        }
+        await next?.value
+        if failsLate { throw CLError(.denied) }
+        return [MKPlacemark(coordinate: location.coordinate)]
+      })
+    await first.value
+    #expect(preferences.latitude == 30 && preferences.longitude == 40)
+    #expect(failures.currentNotice == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func aCancelledCitySelectionCannotOverwriteTheCurrentPlace(_ returnsToGPS: Bool) async {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: false)
+    final class Selection {
+      weak var service: LocationSearchService?
+    }
+    let selection = Selection()
+    let service = LocationSearchService(
+      preferences: preferences,
+      lookup: { _ in
+        let address = CNMutablePostalAddress()
+        address.city = "Paris"
+        return MKMapItem(
+          placemark: MKPlacemark(
+            coordinate: CLLocationCoordinate2D(latitude: 48.86, longitude: 2.35),
+            postalAddress: address))
+      },
+      timeZoneAt: { _ in
+        if returnsToGPS { preferences.useCurrentLocation = true }
+        selection.service?.cancel()
+        return TimeZone(identifier: "Europe/Paris")
+      })
+    selection.service = service
+    await service.selectCompletion(MKLocalSearchCompletion()).value
+    #expect(preferences.city == "Makkah" && preferences.storedTimeZone == "Asia/Riyadh")
+    #expect(!service.isResolving && service.errorMessage == nil)
+  }
+
 }

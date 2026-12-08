@@ -23,14 +23,14 @@ final class OnboardingPresenter {
   /// Whether macOS hasn't asked for the location yet.
   private let locationUndetermined: () -> Bool
   /// Whether macOS hasn't asked to post notifications yet.
-  private let notificationsUndetermined: () async -> Bool
+  private let notificationsUndetermined: @MainActor () async -> Bool
 
   /// The defaults are the running app's; the tests pass their own.
   init(
     preferences: Preferences = .shared,
     coordinator: @escaping () -> AppWindowCoordinator = { .shared },
     locationUndetermined: (() -> Bool)? = nil,
-    notificationsUndetermined: (() async -> Bool)? = nil
+    notificationsUndetermined: (@MainActor () async -> Bool)? = nil
   ) {
     self.preferences = preferences
     self.coordinator = coordinator
@@ -82,7 +82,10 @@ final class OnboardingPresenter {
     let view = OnboardingView(
       flow: flow,
       allowLocation: { [weak self] in await self?.requestLocation() },
-      allowNotifications: { [weak self] in await self?.requestNotifications() },
+      allowNotifications: { [preferences] in
+        if Self.withoutPrompts(preferences) { return true }
+        return await Self.requestNotifications(using: Self.notificationCenter)
+      },
       chooseCity: { [weak self] in self?.choseCity() },
       deferNotifications: { [weak self] in self?.preferences.notificationPromptDeferred = true },
       finish: { [weak self] destination in self?.finish(at: destination) }
@@ -157,25 +160,28 @@ final class OnboardingPresenter {
     await LocationPermission().request()
     let status = CLLocationManager().authorizationStatus
     locationWasDenied = status == .denied || status == .restricted
-    NotificationCenter.default.post(name: .startLocationUpdate, object: nil)
+    NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
   }
 
-  private func requestNotifications() async {
-    if Self.withoutPrompts(preferences) { return }
+  static func requestNotifications(using center: any PrayerNotificationCenter) async -> Bool {
     do {
-      _ = try await Self.notificationCenter.requestAuthorization(options: [.alert, .sound])
+      _ = try await center.requestAuthorization(options: [.alert, .sound])
     } catch {
       AppLog.notifications.error(
         "Failed to request notification authorization: \(error.localizedDescription, privacy: .public)"
       )
     }
-    // Replan, so the alerts reach the system's center now that Salah may post them.
-    await MainActor.run { preferences.requestRefresh(.prayerTimes) }
+    guard await center.authorizationStatus() != .notDetermined else { return false }
+    PreferenceRefresh.prayerTimes.post()
+    return true
   }
 
   private static var notificationCenter: any PrayerNotificationCenter {
     #if DEBUG
-      DebugOptions.notificationCenter() ?? UNUserNotificationCenter.current()
+      if UserDefaults.standard.bool(forKey: DebugOptions.systemOnboardingNotificationsKey) {
+        return UNUserNotificationCenter.current()
+      }
+      return DebugOptions.notificationCenter() ?? UNUserNotificationCenter.current()
     #else
       UNUserNotificationCenter.current()
     #endif

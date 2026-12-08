@@ -396,7 +396,7 @@ struct NotificationsContent: View {
     applyNotificationSettings(updatedSettings)
 
     if !wasDelivering && notificationsCanDeliver(updatedSettings.authorizationStatus) {
-      notifyChange()
+      PreferenceRefresh.prayerTimes.post()
     }
   }
 
@@ -408,7 +408,7 @@ struct NotificationsContent: View {
 
     if rescheduleOnGrant && !wasDelivering && notificationsCanDeliver(settings.authorizationStatus)
     {
-      notifyChange()
+      PreferenceRefresh.prayerTimes.post()
     }
   }
 

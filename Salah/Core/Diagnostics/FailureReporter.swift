@@ -43,7 +43,6 @@ enum NoticeDomain: Sendable {
 @Observable
 final class FailureReporter {
   static let shared = FailureReporter()
-  private init() {}
 
   /// The single notice currently worth showing. `nil` = nothing to show.
   private(set) var currentNotice: FailureNotice?
