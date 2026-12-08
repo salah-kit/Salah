@@ -35,6 +35,33 @@ struct VisualBaselineTests {
     }
   }
 
+  /// The date and location header draws in a noninteractive render as it does in
+  /// the panel. An accessibility focus bridge can otherwise replace it with a blank.
+  @Test func menuHeaderDrawsBothDateLines() throws {
+    let display = BaselinePipeline.display(for: .dhuhr, language: .en)
+    let png = try BaselineRenderer.stablePNG {
+      MenuHeader(
+        display: display, colors: SalahColors(phase: .dhuhr, scheme: .light, contrast: .standard),
+        focusWhenOpened: true
+      )
+      .frame(width: MenuDropdownMetrics.contentWidth)
+      .background(Color.white)
+      .environment(\.colorScheme, .light)
+    }
+    let pixels = try #require(PixelComparison.rgba(png))
+    // The two date lines lead the English header; the location is in its trailing half.
+    let mid = pixels.height / 2
+    for lines in [0..<mid, mid..<pixels.height] {
+      let hasDateInk = lines.contains { y in
+        (0..<(pixels.width / 2)).filter { x in
+          let pixel = (y * pixels.width + x) * 4
+          return pixels.bytes[pixel] < 160 && pixels.bytes[pixel + 3] == 255
+        }.count >= 8
+      }
+      #expect(hasDateInk)
+    }
+  }
+
   /// Each run renders its own share (`Baseline.processLanguages`): the main run
   /// everything but the Arabic menu dropdown, the `-testLanguage ar` run only that.
   @Test(

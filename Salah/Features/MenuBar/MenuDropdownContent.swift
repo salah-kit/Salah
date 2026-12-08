@@ -144,7 +144,7 @@ struct MenuHeader: View {
   var body: some View {
     let header = display.header
     let palette = colors.palette
-    HStack(alignment: .top, spacing: 8) {
+    let content = HStack(alignment: .top, spacing: 8) {
       VStack(alignment: .leading, spacing: 1) {
         Text(verbatim: "\(header.hijriDay) \(header.hijriMonth) \(header.hijriYear)")
           .font(.headline)
@@ -188,10 +188,11 @@ struct MenuHeader: View {
     }
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("menu.header")
-    .accessibilityFocused($headerFocused)
-    .onAppear { if focusWhenOpened && voiceOverEnabled { headerFocused = true } }
-    .onChange(of: voiceOverEnabled) {
-      if focusWhenOpened && voiceOverEnabled { headerFocused = true }
+    if focusWhenOpened && voiceOverEnabled {
+      content.accessibilityFocused($headerFocused)
+        .onAppear { headerFocused = true }
+    } else {
+      content
     }
   }
 }
