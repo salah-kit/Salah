@@ -192,7 +192,7 @@ struct TVLocationSettingsPage: View {
           }
         }
         .accessibilityIdentifier("location.current")
-        NavigationLink(value: TVSettingsRoute.citySearch) {
+        Button(action: runtime.openCitySearch) {
           Label(copy.text("Choose a City", "اختيار مدينة"), systemImage: "magnifyingglass")
         }
         .accessibilityIdentifier("location.search")

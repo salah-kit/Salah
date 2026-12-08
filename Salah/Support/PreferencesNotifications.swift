@@ -25,6 +25,9 @@ nonisolated struct PreferenceRefresh: OptionSet, Sendable {
   /// `display` (every widget/menu string is rebuilt from the new language).
   static let localization = PreferenceRefresh(rawValue: 1 << 3)
 
+  /// Reconcile the location sensor with the current automatic-location setting.
+  static let locationMode = PreferenceRefresh(rawValue: 1 << 4)
+
   private static let name = Notification.Name("salahPreferencesDidChange")
   private static let effectsKey = "effects"
 

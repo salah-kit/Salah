@@ -81,6 +81,7 @@ struct TVServicesTests {
       #expect(manager.locationRequests == index + 1)
       location.locationManager(manager, didUpdateLocations: [fix])
       #expect(!location.isLocating)
+      location.refreshAuthorization()
       #expect(location.errorMessage == .noFix)
     }
   }
@@ -97,6 +98,24 @@ struct TVServicesTests {
     #expect(service.errorMessage == nil)
     #expect(!service.isLocating)
     #expect(manager.locationRequests == 0)
+  }
+
+  @Test func openingManualSearchDiscardsThePendingTVLocation() {
+    let suite = UUID().uuidString
+    let configuration = TVLaunchConfiguration(arguments: ["SalahTV", "-salah.tv.testSuite", suite])
+    defer {
+      configuration.defaults.removePersistentDomain(
+        forName: "com.omarkhaled.salah.tvOS.tests." + suite)
+    }
+    let manager = StubLocationManager()
+    let location = TVLocationService(manager: manager)
+    let runtime = TVAppRuntime(configuration: configuration, location: location)
+    runtime.useCurrentLocation()
+    #expect(location.isLocating)
+    runtime.openCitySearch()
+    location.locationManager(manager, didUpdateLocations: [CLLocation(latitude: 30, longitude: 31)])
+    #expect(!location.isLocating && runtime.store.preferences.location == nil)
+    #expect(runtime.navigation.onboardingPath == [.citySearch] && runtime.store.needsOnboarding)
   }
 
   /// An approximate fix counts when approximate location is what the person allowed: it's

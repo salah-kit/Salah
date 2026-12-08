@@ -10,7 +10,12 @@ struct CoreStoreTests {
   @Test func aFailedNotificationRequestBeforeConsentKeepsSetupRetryable() async {
     let center = ServiceNotificationCenter(failsAuthorization: true)
     center.setAuthorization(.notDetermined)
-    let notifications = IOSNotificationService(center: center)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let files = IOSAudioFiles(
+      audioDirectory: directory.appendingPathComponent("Audio"),
+      soundsDirectory: directory.appendingPathComponent("Sounds"))
+    let notifications = IOSNotificationService(center: center, files: files)
     let flow = IOSOnboardingFlow()
     flow.path = [.step(.notifications)]
     flow.requestingNotifications = true

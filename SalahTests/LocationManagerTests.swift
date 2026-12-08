@@ -1,7 +1,9 @@
+import AppKit
 import Contacts
 import CoreLocation
 import Foundation
 import MapKit
+import SwiftUI
 import Testing
 
 /// "Use current location" decides whether Salah follows the Mac's location: with it off,
@@ -192,6 +194,64 @@ struct LocationManagerTests {
     await first.value
     #expect(preferences.latitude == 30 && preferences.longitude == 40)
     #expect(failures.currentNotice == nil)
+  }
+
+  @Test func correctedClockAcceptsFreshLocationsAndRejectsOldClockReadings() async throws {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: true)
+    let manager = LocationManager(preferences: preferences, manager: RecordingLocationUpdater())
+    let corrected = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    let initial = corrected.addingTimeInterval(3_600)
+    func fix(_ latitude: Double, at timestamp: Date) -> CLLocation {
+      CLLocation(
+        coordinate: .init(latitude: latitude, longitude: 30), altitude: 0,
+        horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: timestamp)
+    }
+    for (latitude, now) in [(20.0, initial), (21.0, corrected)] {
+      let task = try #require(
+        manager.geocodeAndApply(fix(latitude, at: now), receivedAt: now) {
+          [MKPlacemark(coordinate: $0.coordinate)]
+        })
+      await task.value
+      #expect(preferences.latitude == latitude)
+    }
+    #expect(manager.geocodeAndApply(fix(20, at: initial), receivedAt: corrected) == nil)
+    #expect(
+      manager.geocodeAndApply(
+        fix(19, at: corrected.addingTimeInterval(-1)),
+        receivedAt: corrected) == nil)
+  }
+
+  @Test func leavingTheLocationPaneDiscardsItsUnfinishedCitySelection() async throws {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: false)
+    let host = NSHostingController(rootView: AnyView(EmptyView()))
+    let window = NSWindow(contentViewController: host)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    var appeared = false
+    var disappeared = false
+    let service = LocationSearchService(
+      preferences: preferences,
+      lookup: { _ in
+        MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: 48.86, longitude: 2.35)))
+      },
+      timeZoneAt: { _ in
+        host.rootView = AnyView(EmptyView())
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while !disappeared && ContinuousClock.now < deadline { await Task.yield() }
+        return TimeZone(identifier: "Europe/Paris")
+      })
+    host.rootView = AnyView(
+      Form { LocationContent(prefs: preferences, locationSearch: service) }
+        .onAppear { appeared = true }.onDisappear { disappeared = true })
+    window.orderFront(nil)
+    let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+    while !appeared && ContinuousClock.now < deadline { await Task.yield() }
+    try #require(appeared)
+    await service.selectCompletion(MKLocalSearchCompletion()).value
+    #expect(disappeared && !service.isResolving)
+    #expect(preferences.city == "Makkah" && preferences.storedTimeZone == "Asia/Riyadh")
   }
 
   @Test(arguments: [false, true])

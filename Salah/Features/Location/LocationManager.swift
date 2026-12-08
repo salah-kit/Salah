@@ -50,10 +50,6 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     authorizationStatus = manager.authorizationStatus
   }
 
-  func reconcilePreference() {
-    if preferences.useCurrentLocation { startUpdating() } else { stopUpdating() }
-  }
-
   func startUpdating() {
     refreshAuthorizationStatus()
     guard preferences.useCurrentLocation else { return }
@@ -93,22 +89,27 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     else { return }
 
     Task { @MainActor in
-      guard self.preferences.useCurrentLocation else { return }
-      self.manager.stopUpdatingLocation()
-      self.geocodeAndApply(location)
+      if self.geocodeAndApply(location) != nil { self.manager.stopUpdatingLocation() }
     }
   }
 
   /// Only the newest automatic fix may update the place or queue a reconnect retry.
   @discardableResult
   func geocodeAndApply(
-    _ location: CLLocation,
+    _ location: CLLocation, receivedAt now: Date = .now,
     geocode: @escaping @MainActor (CLLocation) async throws -> [CLPlacemark] = {
       try await CLGeocoder().reverseGeocodeLocation($0)
     }
   ) -> Task<Void, Never>? {
-    guard preferences.useCurrentLocation, location.timestamp >= (latestFixDate ?? .distantPast)
-    else { return nil }
+    // Core Location timestamps use wall time. A fix from the former clock cannot
+    // block fresh readings after the Mac corrects its clock backwards.
+    let latestPlausibleTime = now.addingTimeInterval(5)
+    guard preferences.useCurrentLocation, location.timestamp <= latestPlausibleTime else {
+      return nil
+    }
+    if let latestFixDate, latestFixDate <= latestPlausibleTime, location.timestamp < latestFixDate {
+      return nil
+    }
     latestFixDate = location.timestamp
     geocoding?.cancel()
     pendingGeocode = nil

@@ -221,6 +221,7 @@ final class IOSLocationService: NSObject, @preconcurrency CLLocationManagerDeleg
   private func failLocation() {
     isLocating = false
     refreshAuthorization()
+    guard !authorizationStatus.isDeniedOrRestricted else { return }
     fixErrorMessage = "Could not get your location. Try again outdoors or choose a city."
   }
 

@@ -49,7 +49,7 @@ struct PreferenceEffectsTests {
     case .nextPrayerDisplayType: ([.display], { $0.nextPrayerDisplayType = .timeOfPrayer })
     case .nextPrayerDisplayName: ([.display], { $0.nextPrayerDisplayName = .abbreviation })
     case .displayIcon: ([.display], { $0.displayIcon = false })
-    case .useCurrentLocation: ([.display], { $0.useCurrentLocation = false })
+    case .useCurrentLocation: ([[.display, .locationMode]], { $0.useCurrentLocation.toggle() })
     case .city: ([.display], { $0.city = "Madinah" })
     case .state: ([.display], { $0.state = "Madinah" })
     case .country: ([.display], { $0.country = "EG" })

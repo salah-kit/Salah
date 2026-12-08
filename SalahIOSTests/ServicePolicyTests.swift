@@ -306,6 +306,22 @@ struct ServicePolicyTests {
     #expect(manager.requests == 0)
   }
 
+  @Test(arguments: [true, false])
+  func aDeniedLocationCallbackIsDistinctFromAFailedFix(_ deniedBeforeCallback: Bool) {
+    let manager = ServiceLocationManager(accuracy: .fullAccuracy)
+    let service = IOSLocationService(manager: manager)
+    service.requestLocation()
+    if deniedBeforeCallback { manager.permission = .denied }
+    service.locationManager(
+      manager, didFailWithError: CLError(deniedBeforeCallback ? .denied : .locationUnknown))
+    manager.permission = .denied
+    service.refreshAuthorization()
+    manager.permission = .authorizedWhenInUse
+    service.refreshAuthorization()
+    #expect(service.errorMessage == (deniedBeforeCallback ? nil : couldNotLocate))
+    #expect(!service.isLocating && manager.requests == 1)
+  }
+
   @Test func oldOrInvalidLocationFixesCannotBecomeCurrentLocation() {
     #expect(IOSLocationService.isUsableFix(accuracy: 1_500, age: 10))
     #expect(!IOSLocationService.isUsableFix(accuracy: -1, age: 0))

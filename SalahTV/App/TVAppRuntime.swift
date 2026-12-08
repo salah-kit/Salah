@@ -25,13 +25,14 @@ final class TVAppRuntime {
 
   init(
     configuration: TVLaunchConfiguration = TVLaunchConfiguration(),
+    location: TVLocationService = TVLocationService(),
     idleTimer: any TVIdleTimerControlling = TVApplicationIdleTimer(),
     topShelf: TVTopShelfPublisher = TVTopShelfPublisher()
   ) {
     let clock = configuration.clock
     store = IOSAppStore(repository: configuration.repository, now: { clock.now() })
     navigation = TVNavigation()
-    location = TVLocationService()
+    self.location = location
     citySearch = IOSCitySearchService()
     audio = TVAudioService()
     adhan = TVAdhanCoordinator(clock: TVAlertClock(clock: clock), defaults: configuration.defaults)
@@ -112,6 +113,15 @@ final class TVAppRuntime {
   /// Asks for this Apple TV's location once, with When In Use permission.
   func useCurrentLocation() {
     location.requestLocation()
+  }
+
+  func openCitySearch() {
+    location.cancelLocation()
+    if store.needsOnboarding {
+      navigation.onboardingPath = [.citySearch]
+    } else {
+      navigation.settingsPath.append(.citySearch)
+    }
   }
 
   /// A city chosen from search: it stops following this Apple TV's location.

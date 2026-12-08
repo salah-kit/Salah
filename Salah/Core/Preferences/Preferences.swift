@@ -93,7 +93,7 @@ final class Preferences {
   var useCurrentLocation: Bool = true {
     didSet {
       defaults.set(useCurrentLocation, forKey: Key.autoLocation)
-      requestRefresh(.display)
+      if oldValue != useCurrentLocation { requestRefresh([.display, .locationMode]) }
     }
   }
 

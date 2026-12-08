@@ -41,6 +41,13 @@ struct LoginItemRegistrationTests {
     #expect(item.status == .notRegistered && !item.updateFailed)
   }
 
+  @Test func aPendingRequestCanBeWithdrawn() {
+    let service = Service(.requiresApproval)
+    var item = LoginItemRegistration()
+    item.setEnabled(false, using: service)
+    #expect(item.status == .notRegistered && service.removals == 1 && !item.updateFailed)
+  }
+
   @Test func externalApprovalAndRemovalRefreshTheSwitch() {
     let service = Service(.notFound)
     service.registeredStatus = .requiresApproval

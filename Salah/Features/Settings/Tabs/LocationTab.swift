@@ -3,8 +3,14 @@ import MapKit
 import SwiftUI
 
 struct LocationContent: View {
-  @Bindable var prefs = Preferences.shared
-  @State private var locationSearch = LocationSearchService()
+  @Bindable var prefs: Preferences
+  @State private var locationSearch: LocationSearchService
+
+  init(prefs: Preferences = .shared, locationSearch: LocationSearchService? = nil) {
+    self.prefs = prefs
+    _locationSearch = State(
+      initialValue: locationSearch ?? LocationSearchService(preferences: prefs))
+  }
   @FocusState private var isSearchFocused: Bool
 
   private let timeZoneChoices = TimeZone.knownTimeZoneIdentifiers
@@ -38,14 +44,6 @@ struct LocationContent: View {
       if prefs.useCurrentLocation {
         locationSearch.cancel()
         isSearchFocused = false
-      }
-      NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
-    }
-    .onReceive(
-      NotificationCenter.default.publisher(for: NSApplication.willBecomeActiveNotification)
-    ) { _ in
-      if prefs.useCurrentLocation {
-        NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
       }
     }
 
@@ -107,6 +105,7 @@ struct LocationContent: View {
       } header: {
         SettingsHeader("settings.location.search")
       }
+      .onDisappear { locationSearch.cancel() }
       .onChange(of: locationSearch.searchText) {
         locationSearch.updateCompleter()
       }

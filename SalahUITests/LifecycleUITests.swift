@@ -190,6 +190,7 @@ final class LifecycleUITests: XCTestCase {
     addTeardownBlock { @MainActor in app.terminate() }
 
     let toggle = app.salahWindow.switches["settings.general.launchAtLogin"]
+    let cancelRequest = app.salahWindow.buttons["settings.general.cancelLoginRequest"]
     func hasValue(_ value: Int) -> Bool {
       toggle.value.map { String(describing: $0) } == String(value)
     }
@@ -207,11 +208,14 @@ final class LifecycleUITests: XCTestCase {
         XCTFail("Could not find the login switch to remove the test app's registration.")
         return
       }
-      if hasValue(1) { toggle.click() }
-      XCTAssertTrue(self.wait { hasValue(0) }, "The test app must finish with Open at login off.")
+      if cancelRequest.exists { cancelRequest.click() } else if hasValue(1) { toggle.click() }
+      XCTAssertTrue(
+        self.wait { hasValue(0) && !cancelRequest.exists },
+        "The test app must finish with Open at login off.")
     }
 
     toggle.click()
+    try XCTSkipIf(cancelRequest.exists, "macOS requires approval to enable the new registration.")
     XCTAssertTrue(wait { hasValue(1) }, "Turning on Open Salah at login must register the app.")
     app.terminate()
     app.launch()

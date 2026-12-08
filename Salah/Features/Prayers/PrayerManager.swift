@@ -201,7 +201,20 @@ final class PrayerManager {
       })
     notificationObservers.append(
       PreferenceRefresh.observe(in: nc) { [weak self] effects in
-        Task { @MainActor in self?.applyPreferenceRefresh(effects) }
+        if let self, effects.contains(.locationMode), !self.preferences.useCurrentLocation {
+          self.locationManager.stopUpdating()
+        }
+        // Starting can discover a denial and write the preference back. Do that after
+        // its setter returns, and only if automatic location is still selected.
+        Task { @MainActor in
+          guard let self else { return }
+          if effects.contains(.locationMode), self.preferences.useCurrentLocation,
+            self.mayFollowLocation
+          {
+            self.locationManager.startUpdating()
+          }
+          self.applyPreferenceRefresh(effects)
+        }
       })
     notificationObservers.append(
       // Scope to this manager's own audio controller so previewing a sound in
@@ -214,11 +227,6 @@ final class PrayerManager {
           guard let self else { return }
           self.mirror.publish(playback: self.currentPlayback)
         }
-      })
-    notificationObservers.append(
-      nc.addObserver(forName: .locationPreferenceDidChange, object: nil, queue: .main) {
-        [weak self] _ in
-        MainActor.assumeIsolated { self?.locationManager.reconcilePreference() }
       })
     // A clock or time-zone change, becoming active and waking from sleep can each
     // skip past an alert: everything is replanned, then the engine catches up.

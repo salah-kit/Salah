@@ -8,9 +8,10 @@ struct TVRootView: View {
   @Environment(TVAppRuntime.self) private var runtime
 
   var body: some View {
+    @Bindable var navigation = navigation
     Group {
       if store.needsOnboarding {
-        NavigationStack { TVOnboardingView() }
+        NavigationStack(path: $navigation.onboardingPath) { TVOnboardingView() }
       } else {
         tabs
       }

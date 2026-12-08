@@ -78,7 +78,12 @@ struct LaunchAtLoginControl: View {
         SMAppService.openSystemSettingsLoginItems()
       }
       .settingsPushButton()
-      .settingsRow(last: !registration.updateFailed)
+      .settingsRow()
+
+      Button("settings.general.cancelLoginRequest") { registration.setEnabled(false) }
+        .accessibilityIdentifier("settings.general.cancelLoginRequest")
+        .settingsPushButton()
+        .settingsRow(last: !registration.updateFailed)
     }
 
     if registration.updateFailed {

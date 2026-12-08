@@ -48,7 +48,7 @@ struct TVOnboardingView: View {
           .focused($useLocationFocused)
           .disabled(location.isLocating)
           .accessibilityIdentifier("onboarding.useLocation")
-          NavigationLink(value: TVSettingsRoute.citySearch) {
+          Button(action: runtime.openCitySearch) {
             Text(verbatim: copy("Choose a City", "اختيار مدينة"))
           }
           .accessibilityIdentifier("onboarding.chooseCity")

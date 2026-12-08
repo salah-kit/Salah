@@ -85,7 +85,9 @@ struct IOSLocationSettingsView: View {
             .accessibilityIdentifier("location.progress")
           }
         } footer: {
-          if let error = locationService.errorMessage, !isDenied {
+          if store.preferences.useCurrentLocation, !isDenied,
+            let error = locationService.errorMessage
+          {
             Text(IOSL10n.text(error, locale: store.locale))
           }
         }

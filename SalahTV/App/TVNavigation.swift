@@ -27,6 +27,7 @@ nonisolated enum TVFullScreen: Hashable, Identifiable, Sendable {
 final class TVNavigation {
   var selectedTab: TVTab = .today
   var settingsPath: [TVSettingsRoute] = []
+  var onboardingPath: [TVSettingsRoute] = []
   private(set) var fullScreen: TVFullScreen?
   /// The room display the adhan took over, to return to when it ends.
   @ObservationIgnored private var resumesRoomDisplay = false

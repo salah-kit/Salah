@@ -160,7 +160,6 @@ final class OnboardingPresenter {
     await LocationPermission().request()
     let status = CLLocationManager().authorizationStatus
     locationWasDenied = status == .denied || status == .restricted
-    NotificationCenter.default.post(name: .locationPreferenceDidChange, object: nil)
   }
 
   static func requestNotifications(using center: any PrayerNotificationCenter) async -> Bool {
