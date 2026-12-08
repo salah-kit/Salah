@@ -139,7 +139,7 @@ struct MenuHeader: View {
 
   var focusWhenOpened = false
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-  @AccessibilityFocusState(for: .voiceOver) private var dateFocused: Bool
+  @AccessibilityFocusState(for: .voiceOver) private var headerFocused: Bool
 
   var body: some View {
     let header = display.header
@@ -147,11 +147,6 @@ struct MenuHeader: View {
     HStack(alignment: .top, spacing: 8) {
       VStack(alignment: .leading, spacing: 1) {
         Text(verbatim: "\(header.hijriDay) \(header.hijriMonth) \(header.hijriYear)")
-          .accessibilityFocused($dateFocused)
-          .onAppear { if focusWhenOpened && voiceOverEnabled { dateFocused = true } }
-          .onChange(of: voiceOverEnabled) {
-            if focusWhenOpened && voiceOverEnabled { dateFocused = true }
-          }
           .font(.headline)
           .foregroundStyle(palette.labelPrimary.color)
         Text(verbatim: header.gregorianDate)
@@ -192,6 +187,12 @@ struct MenuHeader: View {
       }
     }
     .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("menu.header")
+    .accessibilityFocused($headerFocused)
+    .onAppear { if focusWhenOpened && voiceOverEnabled { headerFocused = true } }
+    .onChange(of: voiceOverEnabled) {
+      if focusWhenOpened && voiceOverEnabled { headerFocused = true }
+    }
   }
 }
 

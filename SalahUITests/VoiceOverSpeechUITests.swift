@@ -216,18 +216,28 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertEqual(dropdown.title, language.code == "ar" ? "صلاة" : "Salah")
     statusItem.click()
     XCTAssertTrue(dropdown.waitForNonExistence(timeout: 10))
-    let focused = app.dialogs.matching(NSPredicate(format: "hasKeyboardFocus == true"))
-      .containing(.button, identifier: "menu.quit").firstMatch
-    let isOpen: @MainActor () -> Bool = { focused.exists && !app.salahWindow.exists }
+    let focus = NSPredicate(format: "hasKeyboardFocus == true")
+    let focused = app.dialogs.matching(focus).containing(.button, identifier: "menu.quit")
+      .firstMatch
+    let focusedChild = dropdown.descendants(matching: .any).matching(focus).firstMatch
+    let isOpen: @MainActor () -> Bool = {
+      dropdown.exists && !app.salahWindow.exists && (focused.exists || focusedChild.exists)
+    }
     let speech = try Speech.start(in: self, reading: "the dropdown", while: isOpen)
     statusItem.click()
-    XCTAssertTrue(focused.waitForExistence(timeout: 10), app.dialogs.debugDescription)
+    XCTAssertTrue(Self.eventually(timeout: 10, isOpen), app.dialogs.debugDescription)
     XCTAssertEqual(quit.label, language.quit)
     let contents = Set(
       dropdown.staticTexts.allElementsBoundByIndex.compactMap { element in
         (element.value as? String).map(Speech.spoken)
       })
-    try assertSpeechOfTheOpenDropdown(speech, in: language, contents: contents)
+    let header = try XCTUnwrap(dropdown.staticTexts["menu.header"].value as? String)
+    defer {
+      let tree = XCTAttachment(string: app.debugDescription)
+      tree.name = "Schedule window and keyboard focus"
+      add(tree)
+    }
+    try assertSpeechOfTheOpenDropdown(speech, in: language, contents: contents, header: header)
 
   }
 
@@ -235,7 +245,7 @@ final class VoiceOverSpeechUITests: XCTestCase {
   @available(macOS 27.0, *)
   @MainActor
   private func assertSpeechOfTheOpenDropdown(
-    _ speech: Speech, in language: Language, contents: Set<String>
+    _ speech: Speech, in language: Language, contents: Set<String>, header: String
   ) throws {
     let start = Date()
     let today = Self.events(on: CivilDay(containing: start, in: Self.makkah))
@@ -246,20 +256,29 @@ final class VoiceOverSpeechUITests: XCTestCase {
     // last item "Quit Salah".
     let openingDurations = Self.countdowns(
       from: start.addingTimeInterval(-120), to: Date(), in: language)
-    try speech.confirm(moves: 6) { said in
-      contents.contains(said) || names.contains(said) || openingDurations.contains(said)
-        || names.contains { said.contains(language.alertFor($0)) }
-        || said.contains(language.quit)
+    let datePrefix = header.split { !$0.isLetter && !$0.isNumber }.prefix(3)
+    XCTAssertEqual(datePrefix.count, 3, header)
+    func isHeader(_ said: String) -> Bool {
+      said.split { !$0.isLetter && !$0.isNumber }.starts(with: datePrefix)
     }
-    // Every item, from the dropdown's first to its last, the Quit button.
-    let first = try XCTUnwrap(
-      try speech.previousToTheStart(),
-      "VoiceOver's first move back, toward the dropdown's first item, failed.\n\(speech.log)")
-    let items = [first] + (try speech.rest(limit: 60))
+    func isQuit(_ said: String) -> Bool {
+      said.replacingOccurrences(of: "«", with: "").replacingOccurrences(of: "»", with: "")
+        == language.quitSpoken
+    }
+    var first = try speech.confirm(moves: 6) { said in
+      isHeader(said) || contents.contains(said) || names.contains(said)
+        || openingDurations.contains(said)
+        || names.contains { said.contains(language.alertFor($0)) } || isQuit(said)
+    }
+    // Reading past the first or last item can move VoiceOver into another app.
+    for _ in 0..<40 {
+      if isHeader(first) { break }
+      first = try speech.previous()
+    }
+    XCTAssertTrue(isHeader(first), speech.log)
+    let items = [first] + (try speech.rest(limit: 60, until: isQuit))
     let end = Date()
-    XCTAssertEqual(
-      items.last?.replacingOccurrences(of: "«", with: "").replacingOccurrences(of: "»", with: ""),
-      language.quitSpoken, speech.log)
+    XCTAssertTrue(items.last.map(isQuit) == true, speech.log)
 
     for event in today {
       let name = language.names.name(of: event)
@@ -720,7 +739,7 @@ final class Speech {
   /// Moves forward to the group's last item, and returns what VoiceOver said on the way:
   /// until it says the same thing three times in a row or has nothing to say, at most
   /// `limit` moves.
-  func rest(limit: Int = 40) throws -> [String] {
+  func rest(limit: Int = 40, until lastItem: (String) -> Bool = { _ in false }) throws -> [String] {
     var said: [String] = []
     var repeats = 0
     for _ in 0..<limit {
@@ -735,30 +754,9 @@ final class Speech {
       repeats = next == said.last ? repeats + 1 : 0
       if repeats == 2 { break }
       said.append(next)
+      if lastItem(next) { break }
     }
     return said
-  }
-
-  /// Moves back to the group's first item, the same way, at most `limit` moves, and returns
-  /// the last item kept on the way: the first item, unless a move fails before it; `nil`
-  /// when none was kept.
-  func previousToTheStart(limit: Int = 40) throws -> String? {
-    var last: String?
-    var repeats = 0
-    for _ in 0..<limit {
-      let said: String
-      do {
-        said = try previous()
-      } catch let left as Left {
-        throw left
-      } catch {
-        break
-      }
-      repeats = said == last ? repeats + 1 : 0
-      last = said
-      if repeats == 2 { break }
-    }
-    return last
   }
 
   /// Waits up to `timeout` seconds for VoiceOver to say something `match` accepts, and
