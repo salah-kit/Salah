@@ -170,7 +170,7 @@ final class OnboardingPresenter {
       )
     }
     // Replan, so the alerts reach the system's center now that Salah may post them.
-    notifyChange()
+    await MainActor.run { preferences.requestRefresh(.prayerTimes) }
   }
 
   private static var notificationCenter: any PrayerNotificationCenter {

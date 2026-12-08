@@ -21,6 +21,7 @@ final class WidgetMirror {
 
   let settings: SharedValue<SalahSettings>
   let playback: SharedValue<SalahPlayback>
+  private let notificationCenter: NotificationCenter
   private let reloadWidgetTimelines: () -> Void
   private var preferences: Preferences?
   /// Written once, on the main actor, in `start`; `deinit` reads it after the last
@@ -32,15 +33,17 @@ final class WidgetMirror {
   init(
     settings: SharedValue<SalahSettings> = .settings,
     playback: SharedValue<SalahPlayback> = .playback,
+    notificationCenter: NotificationCenter = .default,
     reloadWidgetTimelines: @escaping () -> Void = WidgetMirror.reloadPrayerTimesWidget
   ) {
     self.settings = settings
     self.playback = playback
+    self.notificationCenter = notificationCenter
     self.reloadWidgetTimelines = reloadWidgetTimelines
   }
 
   deinit {
-    if let observer { NotificationCenter.default.removeObserver(observer) }
+    if let observer { notificationCenter.removeObserver(observer) }
   }
 
   /// Publishes `preferences`' settings now, and again after every change with a
@@ -52,9 +55,10 @@ final class WidgetMirror {
       .removeObject(forKey: SalahWidgetConstants.retiredSettingsKey)
     publish(preferences.mirroredSettings)
     guard observer == nil else { return }
-    // Preferences post on the main thread, synchronously from their didSets.
-    observer = NotificationCenter.default.addObserver(
-      forName: .salahPreferencesDidChange, object: nil, queue: nil
+    // Permission replies can post off the main thread. Deliver synchronously on the
+    // main queue so the mirror reads the actor-isolated preferences before post returns.
+    observer = notificationCenter.addObserver(
+      forName: .salahPreferencesDidChange, object: nil, queue: .main
     ) { [weak self] note in
       let raw = note.userInfo?[PreferenceRefresh.userInfoKey] as? Int ?? 0
       MainActor.assumeIsolated {

@@ -78,6 +78,28 @@ struct SettingsMirrorTests {
     #expect(after.labels == .arabic)
   }
 
+  /// A notification permission reply can post the refresh from a background executor.
+  @Test func aRefreshPostedFromABackgroundTaskPublishesTheCurrentSettings() async {
+    let center = NotificationCenter()
+    let group = MirrorGroup()
+    let scratch = ScratchDefaults()
+    let preferences = Preferences(defaults: scratch.defaults)
+    let mirror = group.mirror(notificationCenter: center)
+    mirror.start(preferences: preferences)
+    defer { withExtendedLifetime(mirror) {} }
+
+    preferences.hijriOffset = 1
+    #expect(group.settings.load() != preferences.mirroredSettings)
+    let name = Notification.Name.salahPreferencesDidChange
+    let effects = PreferenceRefresh.prayerTimes.rawValue
+    await Task.detached { @Sendable in
+      center.post(
+        name: name, object: nil,
+        userInfo: [PreferenceRefresh.userInfoKey: effects])
+    }.value
+    #expect(group.settings.load() == preferences.mirroredSettings)
+  }
+
   /// Changes without a mirrored effect publish nothing.
   @Test func audioOnlyChangesPublishNothing() throws {
     let group = MirrorGroup()
@@ -399,10 +421,10 @@ final class MirrorGroup {
   }
 
   /// A mirror over this group, whose explicit reloads are recorded too.
-  func mirror() -> WidgetMirror {
+  func mirror(notificationCenter: NotificationCenter = .default) -> WidgetMirror {
     let reloads = reloads
     return WidgetMirror(
-      settings: settings, playback: playback,
+      settings: settings, playback: playback, notificationCenter: notificationCenter,
       reloadWidgetTimelines: { reloads.record(["all"]) })
   }
 }

@@ -178,6 +178,43 @@ final class LifecycleUITests: XCTestCase {
       NSWorkspace.shared.frontmostApplication?.processIdentifier, frontmost, "Focus moved")
   }
 
+  /// Registers the app with macOS, reads the registration in a new process and removes it.
+  @MainActor
+  func testOpenAtLoginPersistsAcrossLaunches() throws {
+    try XCTSkipUnless(
+      ProcessInfo.processInfo.environment["SALAH_TEST_LOGIN_ITEM"] == "1",
+      "Run on a Mac where the test app may temporarily register as a login item.")
+    let app = XCUIApplication()
+    app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.pane", "general"]
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+
+    let toggle = app.salahWindow.switches["settings.general.launchAtLogin"]
+    func hasValue(_ value: Int) -> Bool {
+      toggle.value.map { String(describing: $0) } == String(value)
+    }
+    XCTAssertTrue(toggle.waitForExistence(timeout: 30), app.debugDescription)
+    try XCTSkipUnless(
+      hasValue(0) && !app.salahWindow.buttons["Open Login Items Settings"].exists,
+      "The login item is already registered or needs the user's approval.")
+    addTeardownBlock { @MainActor in
+      if toggle.exists && hasValue(1) { toggle.click() }
+    }
+
+    toggle.click()
+    XCTAssertTrue(wait { hasValue(1) }, "Turning on Open Salah at login must register the app.")
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(toggle.waitForExistence(timeout: 30), app.debugDescription)
+    XCTAssertTrue(hasValue(1), "A fresh launch must read the registration from macOS.")
+    toggle.click()
+    XCTAssertTrue(wait { hasValue(0) })
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(toggle.waitForExistence(timeout: 30), app.debugDescription)
+    XCTAssertTrue(hasValue(0), "The registration must stay off after quitting.")
+  }
+
   // MARK: - Helpers
 
   /// The bundle identifier of the app under test, which the build writes into the test

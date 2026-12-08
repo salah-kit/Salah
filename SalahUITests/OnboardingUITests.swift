@@ -12,13 +12,20 @@ final class OnboardingUITests: XCTestCase {
   /// welcome on the Location pane, and the welcome's window is gone.
   @MainActor
   func testTheWelcomeWalksThroughItsPagesAndOpensSalah() throws {
+    finishWelcome(notificationButton: "Not Now")
+  }
+
+  @MainActor
+  func testAnsweringTheNotificationRequestFinishesSetup() {
+    finishWelcome(notificationButton: "Allow Notifications")
+  }
+
+  @MainActor
+  private func finishWelcome(notificationButton: String) {
     let app = XCUIApplication()
-    // The quiet launch, with the welcome shown and its Allow buttons kept from asking.
-    app.launchArguments =
-      SalahUITests.quietLaunch + [
-        "-salah.debug.withoutSystemPrompts", "YES",
-        "-salah.debug.showsOnboarding", "YES",
-      ]
+    // Choose a City bypasses the location prompt. The quiet launch's notification
+    // center answers the actual request without changing the Mac's permission.
+    app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.showsOnboarding", "YES"]
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
 
@@ -35,7 +42,7 @@ final class OnboardingUITests: XCTestCase {
     XCTAssertTrue(
       text("Hear the adhan at each prayer", in: welcome).waitForExistence(timeout: 5),
       welcome.debugDescription)
-    welcome.buttons["Not Now"].click()
+    welcome.buttons[notificationButton].click()
 
     let window = app.salahWindow
     XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)

@@ -369,6 +369,11 @@ the `salah://settings` link a widget tap opens, Salah's window and the About pan
 `LifecycleUITests` checks how the window opens, closes and quits: the Dock icon while it's
 open (hidden or minimized included), ⌘Q closing it to the menu bar, the one-time note,
 Quit Salah, and a login launch staying quiet.
+To check the Open Salah at login switch against macOS, run
+`LifecycleUITests/testOpenAtLoginPersistsAcrossLaunches` with
+`TEST_RUNNER_SALAH_TEST_LOGIN_ITEM=1`. It starts with the login item off, checks the switch
+after relaunching, and removes the test app's registration. It skips an existing registration
+or a pending approval.
 Two of them change an alert in Settings → Notifications and wait for its minute: they
 move a prayer about two minutes ahead with Salah's own adjustments, turn its alert on
 (the built-in adhan then plays at that minute) or off (nothing plays). They read what the

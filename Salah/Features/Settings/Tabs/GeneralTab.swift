@@ -1,3 +1,5 @@
+import AppKit
+import OSLog
 import ServiceManagement
 import SwiftUI
 
@@ -56,64 +58,63 @@ struct GeneralContent: View {
 }
 
 struct LaunchAtLoginControl: View {
-  @Bindable private var prefs = Preferences.shared
-  @State private var isEnabled = SMAppService.mainApp.status == .enabled
-  @State private var requiresApproval = SMAppService.mainApp.status == .requiresApproval
-  @State private var errorMessage: String?
+  @State private var status = SMAppService.Status.notRegistered
+  @State private var updateFailed = false
 
   var body: some View {
     Toggle(
       "settings.general.launchAtLogin",
-      isOn: Binding(
-        get: { isEnabled },
-        set: { newValue in
-          setEnabled(newValue)
-        }
-      )
+      isOn: Binding(get: { status == .enabled }, set: setEnabled)
     )
-    .settingsRow(last: !requiresApproval && errorMessage == nil)
-    // Stale `errorMessage` is frozen in the language it was built in - drop
-    // it when the user switches languages so the next attempt rebuilds fresh.
-    .onChange(of: prefs.appLanguage) { errorMessage = nil }
-
-    if requiresApproval {
-      Button("settings.general.openLoginItems") {
-        SMAppService.openSystemSettingsLoginItems()
-        refresh()
-      }
-      .settingsPushButton()
-      .settingsRow(last: errorMessage == nil)
+    .accessibilityIdentifier("settings.general.launchAtLogin")
+    .settingsRow(last: status != .requiresApproval && !updateFailed)
+    .onAppear(perform: refresh)
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    {
+      _ in refresh()
     }
 
-    if let errorMessage {
-      Label(errorMessage, systemImage: "exclamationmark.triangle")
+    if status == .requiresApproval {
+      Button("settings.general.openLoginItems") {
+        SMAppService.openSystemSettingsLoginItems()
+      }
+      .settingsPushButton()
+      .settingsRow(last: !updateFailed)
+    }
+
+    if updateFailed {
+      Label("settings.general.loginItemError", systemImage: "exclamationmark.triangle")
         .font(.caption)
         .foregroundStyle(.red)
     }
   }
 
-  private func setEnabled(_ newValue: Bool) {
+  private func setEnabled(_ enabled: Bool) {
+    let service = SMAppService.mainApp
     do {
-      if newValue {
-        if SMAppService.mainApp.status == .notRegistered {
-          try SMAppService.mainApp.register()
-        } else if SMAppService.mainApp.status == .requiresApproval {
-          SMAppService.openSystemSettingsLoginItems()
-        }
-      } else if SMAppService.mainApp.status != .notRegistered {
-        try SMAppService.mainApp.unregister()
+      switch (enabled, service.status) {
+      case (true, .requiresApproval):
+        SMAppService.openSystemSettingsLoginItems()
+      case (true, .enabled), (false, .notRegistered), (false, .notFound):
+        break
+      case (true, _):
+        // A fresh installation can have no login-item record (.notFound).
+        try service.register()
+      case (false, _):
+        try service.unregister()
       }
-      errorMessage = nil
+      updateFailed = false
     } catch {
-      errorMessage = localizedString("settings.general.loginItemError", locale: .app)
+      AppLog.preferences.error("Could not update login item: \(error.localizedDescription)")
+      updateFailed = true
     }
 
     refresh()
   }
 
   private func refresh() {
-    let status = SMAppService.mainApp.status
-    isEnabled = status == .enabled
-    requiresApproval = status == .requiresApproval
+    let current = SMAppService.mainApp.status
+    if current != status { updateFailed = false }
+    status = current
   }
 }
