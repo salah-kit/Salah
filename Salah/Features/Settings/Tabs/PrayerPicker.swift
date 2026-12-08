@@ -12,6 +12,7 @@ struct PrayerPicker: NSViewRepresentable {
   /// Each segment's target, name and whether it's muted, in order.
   let segments: [(target: NotificationTarget, name: String, isMuted: Bool)]
 
+  @Environment(\.locale) private var locale
   @Environment(\.layoutDirection) private var layoutDirection
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
@@ -30,7 +31,7 @@ struct PrayerPicker: NSViewRepresentable {
 
   func updateNSView(_ control: NSSegmentedControl, context: Context) {
     context.coordinator.parent = self
-    control.setAccessibilityLabel(localizedString("settings.notif.prayer", locale: .app))
+    control.setAccessibilityLabel(localizedString("settings.notif.prayer", locale: locale))
     control.segmentCount = segments.count
     for (index, segment) in segments.enumerated() {
       control.setLabel(segment.name, forSegment: index)

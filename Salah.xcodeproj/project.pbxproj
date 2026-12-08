@@ -432,6 +432,7 @@
 		86EE3C5A4C60E303FAD9A423 /* SalahUI in Frameworks */ = {isa = PBXBuildFile; productRef = FCB93A599C375D0547B48138 /* SalahUI */; };
 		8723CE1FB3D027982535B4E3 /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63237FED10F83014FFD16D0D /* WatchTheme.swift */; };
 		87C1048CBB493C5723893A8C /* adhan-ahmed-khalaf.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 15BE085C64CC175B39273781 /* adhan-ahmed-khalaf.mp3 */; };
+		87D89F51E2B6A175BC3E46E7 /* PrayerPickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6A2ECEB1C2D9E2F282C36A0 /* PrayerPickerTests.swift */; };
 		880050901BBE1AC0B59B9BCF /* IOSActivityCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A72EA0B97BF157349C048B /* IOSActivityCoordinator.swift */; };
 		884F3AD26A1C17BD07B3F735 /* SalahPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91709727D4888850F7EFB668 /* SalahPalette.swift */; };
 		88843CC38937167BF6FB9C17 /* WatchQiblaDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3213E98E4FEAD0D5A26FC0D8 /* WatchQiblaDial.swift */; };
@@ -1259,6 +1260,7 @@
 		D3A61B56AAC43F94A7A72972 /* PrayerAlertCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerAlertCoordinatorTests.swift; sourceTree = "<group>"; };
 		D40582EBF81AEEC0977B96F7 /* AppWindowCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppWindowCoordinator.swift; sourceTree = "<group>"; };
 		D4311CC4D483159F1A0A2F5F /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		D6A2ECEB1C2D9E2F282C36A0 /* PrayerPickerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerPickerTests.swift; sourceTree = "<group>"; };
 		D7D235C0F5404B9134344BF3 /* TVSystemServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSystemServices.swift; sourceTree = "<group>"; };
 		D804655C1276DDAEED582204 /* IOSPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPreferences.swift; sourceTree = "<group>"; };
 		D842884EBE881A9578224615 /* WatchQiblaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchQiblaTests.swift; sourceTree = "<group>"; };
@@ -1659,6 +1661,7 @@
 				B65442263194D4BF2AE0B016 /* OnboardingPresenterTests.swift */,
 				80DD5264ACADB60FA57577BD /* PaletteContrastTests.swift */,
 				D3A61B56AAC43F94A7A72972 /* PrayerAlertCoordinatorTests.swift */,
+				D6A2ECEB1C2D9E2F282C36A0 /* PrayerPickerTests.swift */,
 				65ED69414083ED778314A8E0 /* PreferenceEffectsTests.swift */,
 				4D9FF051711D26787B8D5BE4 /* PreferenceStorageTests.swift */,
 				5FC3447D11C3C2A7C95591D7 /* SalahDisplayTests.swift */,
@@ -3633,6 +3636,7 @@
 				E313E873D22E117142CB64AD /* PrayerKind+Settings.swift in Sources */,
 				0B49448DDC43B4F7173BF173 /* PrayerManager.swift in Sources */,
 				8F30A9FDC3D2DA279F1FF5FF /* PrayerPicker.swift in Sources */,
+				87D89F51E2B6A175BC3E46E7 /* PrayerPickerTests.swift in Sources */,
 				265DD7F82C046058B7528A00 /* PreferenceEffectsTests.swift in Sources */,
 				8A2D554ACE146BBE8A8BD248 /* PreferenceEnums.swift in Sources */,
 				38282006C00E5F58947A6CB0 /* PreferenceKeys.swift in Sources */,

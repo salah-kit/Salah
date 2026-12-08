@@ -54,7 +54,14 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertEqual(pane.settings.popUpButtons["Time zone"].value as? String, "Riyadh")
     // VoiceOver stays on the pop-up, which reads the same zone.
     XCTAssertEqual(try speech.previous(), "Time zone", speech.log)
-    XCTAssertEqual(try speech.next(), "Riyadh Time zone pop up button", speech.log)
+    var restored = try speech.next()
+    if restored == "application Automation Running" {
+      // XCTest's own status can briefly replace the utterance for this move.
+      // Re-read the same adjacent label and control in Salah's focused window.
+      XCTAssertEqual(try speech.previous(), "Time zone", speech.log)
+      restored = try speech.next()
+    }
+    XCTAssertEqual(restored, "Riyadh Time zone pop up button", speech.log)
   }
 
   /// Settings → General: VoiceOver reads each row's name, then its pop-up as the choice,
@@ -217,7 +224,9 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertTrue(focused.waitForExistence(timeout: 10), app.dialogs.debugDescription)
     XCTAssertEqual(quit.label, language.quit)
     let contents = Set(
-      dropdown.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String })
+      dropdown.staticTexts.allElementsBoundByIndex.compactMap { element in
+        (element.value as? String).map(Speech.spoken)
+      })
     try assertSpeechOfTheOpenDropdown(speech, in: language, contents: contents)
 
   }

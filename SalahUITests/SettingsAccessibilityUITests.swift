@@ -171,7 +171,16 @@ final class SettingsAccessibilityUITests: XCTestCase {
     let idle = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
     let position = name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     position.hover()
-    let hover = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
+    func sample(after previous: RenderedContrast.Sample) throws -> RenderedContrast.Sample {
+      var sample: RenderedContrast.Sample?
+      XCTAssertTrue(
+        VoiceOverSpeechUITests.eventually {
+          sample = RenderedContrast(dropdown)?.sample(in: frame)
+          return (sample?.background ?? 0) > previous.background
+        }, "The pointer must change the painted row background")
+      return try XCTUnwrap(sample)
+    }
+    let hover = try sample(after: idle)
     XCTAssertGreaterThan(hover.background, idle.background)
     XCTAssertGreaterThanOrEqual(hover.ratio, 4.5)
 
@@ -186,7 +195,7 @@ final class SettingsAccessibilityUITests: XCTestCase {
         mouseCursorPosition: point, mouseButton: .left))
     down.post(tap: .cghidEventTap)
     defer { up.post(tap: .cghidEventTap) }
-    let pressed = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
+    let pressed = try sample(after: hover)
     XCTAssertGreaterThan(pressed.background, hover.background)
     XCTAssertGreaterThanOrEqual(pressed.ratio, 4.5)
   }
@@ -194,8 +203,14 @@ final class SettingsAccessibilityUITests: XCTestCase {
   @MainActor
   func testRenderedContrastRejectsFaintTextAndIsolatedPixels() throws {
     let background = Array(repeating: 1.0, count: 800)
-    let faint = background + Array(repeating: 0.4, count: 198) + [0, 0]
-    XCTAssertLessThan(try XCTUnwrap(RenderedContrast.sample(faint)).ratio, 4.5)
+    for outliers in [2, 25] {
+      let faint =
+        background + Array(repeating: 0.4, count: 200 - outliers)
+        + Array(repeating: 0.0, count: outliers)
+      XCTAssertLessThan(try XCTUnwrap(RenderedContrast.sample(faint)).ratio, 4.5)
+    }
+    XCTAssertFalse(RenderedContrast.canMeasure("menu.row.asr.current.detail"))
+    XCTAssertTrue(RenderedContrast.canMeasure("menu.row.asr.next.detail"))
     let readable = background + Array(repeating: 0.1, count: 200)
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(RenderedContrast.sample(readable)).ratio, 4.5)
   }
@@ -315,7 +330,8 @@ final class SettingsAccessibilityUITests: XCTestCase {
       // XCTest can flag a small, antialiased time even when its actual ink and
       // background contrast by 9:1. Measure the same visible text in the panel.
       if issue.auditType == .contrast, let element = issue.element,
-        element.elementType == .staticText, let sample = rendering?.sample(in: element.frame)
+        element.elementType == .staticText, RenderedContrast.canMeasure(element.identifier),
+        let sample = rendering?.sample(in: element.frame)
       {
         measurements.append("\(element.value ?? element.label)  \(sample.ratio):1")
         if sample.ratio >= 4.5 { return true }

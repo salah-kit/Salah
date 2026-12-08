@@ -54,16 +54,26 @@ struct RenderedContrast {
     return Self.sample(luminances)
   }
 
-  /// Most of a line's box is its backdrop. Require repeated ink over at least 2.5%
-  /// of the box so an isolated pixel cannot qualify low-contrast antialiasing.
+  /// Most pixels in a single line show its backdrop. Sample the core of its strokes
+  /// only when they cover both 2.5% of the crop and a quarter of the visible ink.
   static func sample(_ luminances: [Double]) -> Sample? {
     guard luminances.count >= 32 else { return nil }
-    let sorted = luminances.sorted()
-    let background = sorted[sorted.count / 2]
-    let margin = max(8, sorted.count / 40) - 1
-    let darkInk = sorted[margin]
-    let lightInk = sorted[sorted.count - 1 - margin]
-    let ratio = max((background + 0.05) / (darkInk + 0.05), (lightInk + 0.05) / (background + 0.05))
-    return Sample(background: background, ratio: ratio)
+    let background = luminances.sorted()[luminances.count / 2]
+    let ink = luminances.map {
+      (max($0, background) + 0.05) / (min($0, background) + 0.05)
+    }.filter { $0 >= 1.15 }.sorted(by: >)
+    let required = max(8, (luminances.count + 39) / 40, (ink.count + 3) / 4)
+    guard ink.count >= required else { return nil }
+    return Sample(background: background, ratio: ink[required - 1])
+  }
+
+  /// The hero's time and footer, and schedule labels whose frames have no badge or
+  /// icon over them. A current row can cover the end of its name or detail with Now.
+  static func canMeasure(_ id: String) -> Bool {
+    if id == "menu.hero.time" || id == "menu.hero.footer" { return true }
+    let parts = id.split(separator: ".")
+    guard parts.count == 5, parts[0] == "menu", parts[1] == "row" else { return false }
+    return parts[4] == "time"
+      || (parts[3] != "current" && (parts[4] == "name" || parts[4] == "detail"))
   }
 }

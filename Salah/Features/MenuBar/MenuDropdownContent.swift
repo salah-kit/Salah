@@ -361,6 +361,7 @@ struct MenuHero: View {
         .minimumScaleFactor(0.6)
       Spacer(minLength: 6)
       Text(verbatim: when)
+        .accessibilityIdentifier("menu.hero.time")
         .font(.callout)
         .foregroundStyle(palette.smallText.color)
         .lineLimit(1)
@@ -376,6 +377,7 @@ struct MenuHero: View {
         .frame(width: 12, height: 12)
         .accessibilityHidden(true)
       Text(verbatim: text)
+        .accessibilityIdentifier("menu.hero.footer")
         .font(.footnote)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -582,7 +584,7 @@ enum MenuGlyphMetrics {
 }
 
 /// A prayer's role in the list, which sets its look.
-enum MenuRowRole { case passed, current, next, upcoming }
+enum MenuRowRole: String { case passed, current, next, upcoming }
 
 /// Salah's dropdown row for SalahUI's `PrayerTimesList`.
 struct MenuRowStyle: PrayerRowStyle {
@@ -643,12 +645,14 @@ struct MenuPrayerRow: View {
         .accessibilityHidden(true)
       HStack(spacing: 6) {
         name
+          .accessibilityIdentifier(identifier("name"))
           .font(.body.weight(isStrong ? .semibold : .regular))
           .foregroundStyle((role == .passed ? palette.labelSecondary : palette.labelPrimary).color)
           .lineLimit(1)
           .fixedSize()
         if let detail {
           Text(verbatim: detail)
+            .accessibilityIdentifier(identifier("detail"))
             .font(.subheadline)
             .foregroundStyle(detailColor.color)
             .lineLimit(1)
@@ -665,6 +669,7 @@ struct MenuPrayerRow: View {
         }
       }
       time
+        .accessibilityIdentifier(identifier("time"))
         .font(.body.weight(isStrong ? .semibold : .regular).monospacedDigit())
         .foregroundStyle((role == .passed ? palette.labelSecondary : palette.labelPrimary).color)
         .lineLimit(1)
@@ -680,6 +685,10 @@ struct MenuPrayerRow: View {
     .onChange(of: bellFocused) { _, focused in
       keyboardFocused = focused && NSApp.currentEvent?.type == .keyDown
     }
+  }
+
+  private func identifier(_ part: String) -> String {
+    "menu.row.\(event.kind.rawValue).\(role.rawValue).\(part)"
   }
 
   private var isStrong: Bool { role == .current || role == .next }
