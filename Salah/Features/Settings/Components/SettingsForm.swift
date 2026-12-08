@@ -98,6 +98,6 @@ struct SettingsFooter: View {
   init(_ key: LocalizedStringKey) { self.key = key }
 
   var body: some View {
-    Text(key).font(.footnote).foregroundStyle(.secondary)
+    Text(key).font(.footnote).foregroundStyle(WindowPalette.smallText)
   }
 }

@@ -14,6 +14,6 @@ struct InlineNoticeLabel: View {
       Image(systemName: "exclamationmark.triangle.fill")
     }
     .font(.caption)
-    .foregroundStyle(.secondary)
+    .foregroundStyle(WindowPalette.smallText)
   }
 }

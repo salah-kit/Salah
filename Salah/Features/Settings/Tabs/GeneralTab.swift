@@ -34,6 +34,7 @@ struct GeneralContent: View {
             .disabled(prefs.nextPrayerDisplayType == .none)
         }
         .settingsPopUp()
+        .accessibilityIdentifier("settings.general.nameStyle")
         .settingsRow()
         Picker("settings.general.timeStyle", selection: $prefs.nextPrayerDisplayType) {
           Text("settings.general.timeStyle.countdown").tag(NextPrayerDisplayType.timeUntil)
@@ -89,7 +90,7 @@ struct LaunchAtLoginControl: View {
     if registration.updateFailed {
       Label("settings.general.loginItemError", systemImage: "exclamationmark.triangle")
         .font(.caption)
-        .foregroundStyle(.red)
+        .foregroundStyle(WindowPalette.warning)
     }
   }
 

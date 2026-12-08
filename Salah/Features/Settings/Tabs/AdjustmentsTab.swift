@@ -38,6 +38,7 @@ struct AdjustmentsContent: View {
         Toggle(isOn: $prefs.delayedIshaInRamadan) {
           Text("settings.adj.delayedIsha")
           Text(verbatim: Self.delayedIshaDetail(method: prefs.methodPreference, locale: .app))
+            .foregroundStyle(WindowPalette.smallText)
         }
         .settingsRow(detail: true, last: true)
       } header: {

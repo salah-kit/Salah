@@ -11,6 +11,7 @@ struct CalculationContent: View {
           prefs.suggestedMethod, country: prefs.placeCountry(locale: .app), locale: .app)
         {
           Text(verbatim: suggestion)
+            .foregroundStyle(WindowPalette.smallText)
         }
       }
       .settingsRow(detail: true)
@@ -43,7 +44,8 @@ struct CalculationContent: View {
         HStack {
           Text("settings.calc.fajrAngle")
           Spacer()
-          TextField("", value: $prefs.customFajrAngle, format: .number)
+          TextField("settings.calc.fajrAngle", value: $prefs.customFajrAngle, format: .number)
+            .labelsHidden()
             .frame(width: 60)
             .multilineTextAlignment(.trailing)
         }
@@ -51,7 +53,8 @@ struct CalculationContent: View {
         HStack {
           Text("settings.calc.ishaAngle")
           Spacer()
-          TextField("", value: $prefs.customIshaAngle, format: .number)
+          TextField("settings.calc.ishaAngle", value: $prefs.customIshaAngle, format: .number)
+            .labelsHidden()
             .frame(width: 60)
             .multilineTextAlignment(.trailing)
         }
@@ -76,7 +79,9 @@ struct CalculationContent: View {
       Toggle(isOn: $prefs.autoDetectHighLatitudeRule) {
         Text("settings.calc.highLat.autoDetect")
         Text(
-          verbatim: CalculationText.ruleSuggestion(prefs.suggestedHighLatitudeRule, locale: .app))
+          verbatim: CalculationText.ruleSuggestion(prefs.suggestedHighLatitudeRule, locale: .app)
+        )
+        .foregroundStyle(WindowPalette.smallText)
       }
       .settingsRow(detail: true)
 
@@ -93,6 +98,7 @@ struct CalculationContent: View {
         }
       }
       .settingsPopUp()
+      .accessibilityIdentifier("settings.calc.highLat.rule")
       .settingsRow(last: true)
     } header: {
       SettingsHeader("settings.calc.highLat")

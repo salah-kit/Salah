@@ -24,6 +24,7 @@ struct LocationContent: View {
       Toggle(isOn: $prefs.useCurrentLocation) {
         Text("settings.location.useCurrent")
         Text("settings.location.useCurrent.detail")
+          .foregroundStyle(WindowPalette.smallText)
       }
       .settingsRow(detail: true, last: FailureReporter.shared.currentNotice?.domain != .location)
 
@@ -53,6 +54,7 @@ struct LocationContent: View {
           Image(systemName: "magnifyingglass")
             .foregroundStyle(.tertiary)
             .font(.system(size: 12))
+            .accessibilityHidden(true)
 
           TextField(
             localizedString("settings.location.searchPlaceholder", locale: .app),
@@ -65,7 +67,8 @@ struct LocationContent: View {
           if locationSearch.isSearching || locationSearch.isResolving {
             ProgressView()
               .controlSize(.small)
-          } else if !locationSearch.searchText.isEmpty {
+          }
+          if !locationSearch.searchText.isEmpty {
             Button {
               locationSearch.cancel()
               isSearchFocused = true
@@ -74,6 +77,7 @@ struct LocationContent: View {
                 .foregroundStyle(.tertiary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("settings.location.clearSearch"))
           }
         }
         .contentShape(Rectangle())
@@ -88,7 +92,7 @@ struct LocationContent: View {
               if !completion.subtitle.isEmpty {
                 Text(completion.subtitle)
                   .font(.caption)
-                  .foregroundStyle(.secondary)
+                  .foregroundStyle(WindowPalette.smallText)
               }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +104,7 @@ struct LocationContent: View {
         if let error = locationSearch.errorMessage {
           Label(error, systemImage: "exclamationmark.triangle")
             .font(.caption)
-            .foregroundStyle(.red)
+            .foregroundStyle(WindowPalette.warning)
         }
       } header: {
         SettingsHeader("settings.location.search")
@@ -115,23 +119,30 @@ struct LocationContent: View {
     }
 
     Section {
-      LabeledContent("settings.location.city", value: prefs.placeCity(locale: .app))
-        .settingsRow()
-      LabeledContent(
-        "settings.location.region",
-        value: LocationText.pair(
-          prefs.placeRegion(locale: .app), prefs.placeCountry(locale: .app), locale: .app)
-      )
+      LabeledContent("settings.location.city") {
+        Text(verbatim: prefs.placeCity(locale: .app)).foregroundStyle(WindowPalette.smallText)
+      }
       .settingsRow()
-      LabeledContent(
-        "settings.location.coordinates",
-        value: LocationText.coordinates(
-          latitude: prefs.latitude, longitude: prefs.longitude, locale: .app)
-      )
+      LabeledContent("settings.location.region") {
+        Text(
+          verbatim: LocationText.pair(
+            prefs.placeRegion(locale: .app), prefs.placeCountry(locale: .app), locale: .app)
+        )
+        .foregroundStyle(WindowPalette.smallText)
+      }
+      .settingsRow()
+      LabeledContent("settings.location.coordinates") {
+        Text(
+          verbatim: LocationText.coordinates(
+            latitude: prefs.latitude, longitude: prefs.longitude, locale: .app)
+        )
+        .foregroundStyle(WindowPalette.smallText)
+      }
       .settingsRow()
       LabeledContent("settings.location.timeZone") {
         if prefs.useCurrentLocation {
           Text(verbatim: LocationText.timeZone(prefs.storedTimeZone, locale: .app))
+            .foregroundStyle(WindowPalette.smallText)
         } else {
           // Labelled for VoiceOver; the row's own label shows it.
           Picker("settings.location.timeZone", selection: $prefs.storedTimeZone) {

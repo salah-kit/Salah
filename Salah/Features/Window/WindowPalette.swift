@@ -13,6 +13,9 @@ enum WindowPalette {
   static let onAccent = dynamic(\.labelOnAccent)
   /// `label/secondary`: the note's body.
   static let labelSecondary = dynamic(\.labelSecondary)
+  /// Opaque text on settings rows, including their secondary lines and values.
+  static let smallText = dynamic(\.smallText)
+  static let warning = dynamic(\.warning)
   /// `bg/elevated`: the note's card.
   static let elevated = dynamic(\.elevated)
 

@@ -10,6 +10,10 @@ nonisolated struct SalahPalette: Equatable, Sendable {
   var labelPrimary: ThemeColor
   /// `label/secondary`: secondary text, 4.5:1 on every surface and sky.
   var labelSecondary: ThemeColor
+  /// Opaque secondary ink for small Mac text on cards, gradients and grouped forms.
+  var smallText: ThemeColor {
+    ThemeColor(red: labelSecondary.red, green: labelSecondary.green, blue: labelSecondary.blue)
+  }
   /// `label/tertiary`: passed rows, large text and marks only (3:1).
   var labelTertiary: ThemeColor
   /// `label/quaternary`: the quietest marks, such as the sun arc's path still to come.
@@ -248,14 +252,6 @@ nonisolated struct SalahColors {
     let increased = contrast == .increased
     palette = SalahPalette(isDark: isDark, increasedContrast: increased)
     self.phase = phase.colors(isDark: isDark, increasedContrast: increased)
-  }
-
-  /// Secondary text on the sky, as one opaque color: `labelSecondary` composited over the
-  /// sky's end it sits nearest. It's close to the translucent label over the sky, and the
-  /// accessibility audit measures it as drawn, where it reported the translucent label's
-  /// small text on some skies.
-  func secondaryOnSky(atTop: Bool) -> ThemeColor {
-    palette.labelSecondary.composited(over: atTop ? phase.skyTop : phase.skyBottom)
   }
 
   /// The sky gradient, top to bottom.

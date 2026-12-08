@@ -104,5 +104,6 @@ struct MenuDropdownFooter: View {
     .menuPointerCursor()
     .help(Text(verbatim: title))
     .accessibilityLabel(Text(verbatim: title))
+    .accessibilityIdentifier("menu.quit")
   }
 }

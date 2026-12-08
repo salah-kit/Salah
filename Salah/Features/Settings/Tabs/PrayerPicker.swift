@@ -25,12 +25,12 @@ struct PrayerPicker: NSViewRepresentable {
     control.segmentDistribution = .fillEqually
     control.target = context.coordinator
     control.action = #selector(Coordinator.selectionChanged(_:))
-    control.setAccessibilityLabel(localizedString("settings.notif.prayer", locale: .app))
     return control
   }
 
   func updateNSView(_ control: NSSegmentedControl, context: Context) {
     context.coordinator.parent = self
+    control.setAccessibilityLabel(localizedString("settings.notif.prayer", locale: .app))
     control.segmentCount = segments.count
     for (index, segment) in segments.enumerated() {
       control.setLabel(segment.name, forSegment: index)

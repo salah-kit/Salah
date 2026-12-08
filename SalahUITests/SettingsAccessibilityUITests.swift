@@ -36,16 +36,37 @@ final class SettingsAccessibilityUITests: XCTestCase {
   /// test doesn't hold the panes to.
   @MainActor
   func testEveryPanePassesTheAccessibilityAudit() throws {
+    try assertEveryPanePassesTheAudit(appearance: "light")
+  }
+
+  @MainActor
+  func testEveryPanePassesTheAccessibilityAuditInDarkAppearance() throws {
+    try assertEveryPanePassesTheAudit(appearance: "dark")
+  }
+
+  @MainActor
+  private func assertEveryPanePassesTheAudit(appearance: String) throws {
     let app = XCUIApplication()
-    app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.withoutSystemPrompts", "YES"]
+    app.launchArguments = VoiceOverSpeechUITests.launch([
+      "-salah.debug.now": "2026-06-02T15:39:00+03:00", "-salah.appearance": appearance,
+      "-salah.followsTimeOfDay": "YES",
+    ])
     app.open(try XCTUnwrap(URL(string: "salah://settings")))
     addTeardownBlock { @MainActor in app.terminate() }
 
     let settings = app.salahWindow
     XCTAssertTrue(settings.waitForExistence(timeout: 30), app.windows.debugDescription)
+    app.activate()
     var issues: [String] = []
     for pane in ["Today"] + Self.panes {
       settings.selectPane(pane)
+      XCTAssertTrue(
+        VoiceOverSpeechUITests.eventually { settings.title == pane }, settings.debugDescription)
+      if pane == "Today" {
+        XCTAssertTrue(
+          settings.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "Next: Maghrib"))
+            .firstMatch.waitForExistence(timeout: 5), settings.debugDescription)
+      }
       let preview = settings.descendants(matching: .any)["appearance.preview"]
       let previewFrame =
         pane == "Appearance" && preview.waitForExistence(timeout: 5)
@@ -53,6 +74,38 @@ final class SettingsAccessibilityUITests: XCTestCase {
       issues += try audit(app, in: pane, window: settings, preview: previewFrame)
     }
     report(issues)
+  }
+
+  @MainActor
+  func testCustomCalculationFieldsHaveNames() {
+    let app = XCUIApplication()
+    app.launchArguments = VoiceOverSpeechUITests.launch([
+      "-salah.debug.pane": "calculation", "-salah.method": "7",
+    ])
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+    for prayer in ["Fajr angle", "Isha angle"] {
+      XCTAssertTrue(
+        app.salahWindow.textFields[prayer].waitForExistence(timeout: 10), app.debugDescription)
+    }
+  }
+
+  @MainActor
+  func testLocationSearchCanBeClearedByItsNamedButton() {
+    let app = XCUIApplication()
+    app.launchArguments = VoiceOverSpeechUITests.launch(["-salah.debug.pane": "location"])
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+    app.activate()
+    let field = app.salahWindow.textFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.click()
+    field.typeText("Makkah")
+    let clear = app.salahWindow.buttons["Clear search"]
+    XCTAssertTrue(clear.waitForExistence(timeout: 5), app.salahWindow.debugDescription)
+    clear.click()
+    XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+    XCTAssertNotEqual(field.value as? String, "Makkah")
   }
 
   /// The time zone's pop-up, which shows only the zone, has its name for VoiceOver.
@@ -75,10 +128,16 @@ final class SettingsAccessibilityUITests: XCTestCase {
   @MainActor
   func testMenuBarDropdownPassesTheAccessibilityAudit() throws {
     let app = XCUIApplication()
-    app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.withoutSystemPrompts", "YES"]
+    app.launchArguments =
+      SalahUITests.quietLaunch + [
+        "-salah.debug.withoutSystemPrompts", "YES", "-salah.closeNoteShown", "YES",
+        "-salah.appearance", "dark",
+      ]
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
 
+    app.activate()
+    app.closeWindowToMenuBar()
     let statusItem = app.statusItems.firstMatch
     XCTAssertTrue(statusItem.waitForExistence(timeout: 30))
     try XCTSkipUnless(
@@ -89,9 +148,9 @@ final class SettingsAccessibilityUITests: XCTestCase {
       "The menu bar is full: macOS put Salah's status item in its overflow.")
     statusItem.click()
     XCTAssertTrue(
-      app.buttons["Quit Salah"].waitForExistence(timeout: 10), app.windows.debugDescription)
+      app.buttons["menu.quit"].waitForExistence(timeout: 10), app.windows.debugDescription)
     // SwiftUI exposes the MenuBarExtra's panel as a dialog, without a Window node.
-    let dropdown = app.dialogs.containing(.button, identifier: "Quit Salah").firstMatch
+    let dropdown = app.dialogs.containing(.button, identifier: "menu.quit").firstMatch
     XCTAssertTrue(dropdown.waitForExistence(timeout: 10), app.dialogs.debugDescription)
     XCTAssertEqual(dropdown.title, "Salah")
     report(try audit(app, in: "the menu-bar dropdown", window: dropdown, preview: nil))
@@ -99,26 +158,34 @@ final class SettingsAccessibilityUITests: XCTestCase {
 
   @MainActor
   func testDropdownDurationHasEnglishTextSemantics() throws {
-    try assertDurationTextSemantics(language: VoiceOverSpeechUITests.english)
+    try assertDurationTextSemantics(
+      language: VoiceOverSpeechUITests.english, at: "2026-06-02T15:20:00+03:00")
   }
 
   @MainActor
   func testDropdownDurationHasArabicTextSemantics() throws {
-    try assertDurationTextSemantics(language: VoiceOverSpeechUITests.arabic)
+    try assertDurationTextSemantics(
+      language: VoiceOverSpeechUITests.arabic, at: "2026-06-02T15:39:00+03:00")
   }
 
   /// Uses only the existing pure schedule/language fixtures. It never creates a
   /// speech service or changes screen-reader state.
   @MainActor
-  private func assertDurationTextSemantics(language: VoiceOverSpeechUITests.Language) throws {
+  private func assertDurationTextSemantics(
+    language: VoiceOverSpeechUITests.Language, at clock: String
+  ) throws {
     let app = XCUIApplication()
     app.launchArguments = VoiceOverSpeechUITests.launch([
+      "-salah.closeNoteShown": "YES", "-salah.debug.now": clock,
       "-salah.appLanguage": language.setting,
       "-AppleLanguages": "(\(language.code))",
     ])
-    let start = Date()
+    let start = try XCTUnwrap(ISO8601DateFormatter().date(from: clock))
+    let launched = Date()
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
+    app.activate()
+    app.closeWindowToMenuBar()
     let status = app.statusItems.firstMatch
     XCTAssertTrue(status.waitForExistence(timeout: 30))
     try XCTSkipUnless(
@@ -128,8 +195,9 @@ final class SettingsAccessibilityUITests: XCTestCase {
     var issues: [String] = []
     for opening in 1...2 {
       status.click()
-      let dropdown = app.dialogs.containing(.button, identifier: language.quit).firstMatch
+      let dropdown = app.dialogs.containing(.button, identifier: "menu.quit").firstMatch
       XCTAssertTrue(dropdown.waitForExistence(timeout: 10), app.debugDescription)
+      XCTAssertEqual(dropdown.buttons["menu.quit"].label, language.quit)
       let query = dropdown.descendants(matching: .any).matching(identifier: "menu.hero.duration")
       XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 10), dropdown.debugDescription)
       XCTAssertEqual(query.count, 1, dropdown.debugDescription)
@@ -140,18 +208,19 @@ final class SettingsAccessibilityUITests: XCTestCase {
       // AppKit exposes a static text element's content as AXValue.
       let text = try XCTUnwrap(duration.value as? String, duration.debugDescription)
       let expected = VoiceOverSpeechUITests.countdowns(
-        from: start.addingTimeInterval(-60), to: Date(), in: language)
+        from: start, to: start.addingTimeInterval(Date().timeIntervalSince(launched) + 60),
+        in: language)
       XCTAssertTrue(expected.contains(text), "\(text)\nExpected: \(expected)")
       // The duration still follows the focus name visually; its element remains
       // in the hero rather than moving to the bottom of the dialog.
-      let prayer = try XCTUnwrap(text.components(separatedBy: " · ").first)
-      let name = dropdown.staticTexts[prayer].firstMatch
-      XCTAssertTrue(name.exists, dropdown.debugDescription)
+      let name = dropdown.staticTexts["menu.hero.name"]
+      let prayer = try XCTUnwrap(name.value as? String, dropdown.debugDescription)
+      XCTAssertTrue(text.contains(prayer), text)
       XCTAssertGreaterThanOrEqual(duration.frame.minY, name.frame.maxY - 1)
-      XCTAssertLessThan(duration.frame.maxY, dropdown.buttons[language.quit].frame.minY)
+      XCTAssertLessThan(duration.frame.maxY, dropdown.buttons["menu.quit"].frame.minY)
       let elements = dropdown.descendants(matching: .any).allElementsBoundByAccessibilityElement
       let nameIndex = try XCTUnwrap(
-        elements.firstIndex { $0.elementType == .staticText && $0.value as? String == prayer })
+        elements.firstIndex { $0.identifier == "menu.hero.name" })
       let durationIndex = try XCTUnwrap(
         elements.firstIndex { $0.identifier == "menu.hero.duration" })
       let quitIndex = try XCTUnwrap(

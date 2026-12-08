@@ -339,12 +339,13 @@ struct MenuHero: View {
   private func eyebrowText(_ text: String) -> some View {
     Text(verbatim: text)
       .font(.subheadline.weight(.semibold))
-      .foregroundStyle(colors.secondaryOnSky(atTop: true).color)
+      .foregroundStyle(palette.smallText.color)
   }
 
   private func nameLine(_ name: String, when: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
       Text(verbatim: name)
+        .accessibilityIdentifier("menu.hero.name")
         .font(.title)
         .foregroundStyle(palette.labelPrimary.color)
         .lineLimit(1)
@@ -352,7 +353,7 @@ struct MenuHero: View {
       Spacer(minLength: 6)
       Text(verbatim: when)
         .font(.callout)
-        .foregroundStyle(colors.secondaryOnSky(atTop: true).color)
+        .foregroundStyle(palette.smallText.color)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .layoutPriority(-1)
@@ -371,7 +372,7 @@ struct MenuHero: View {
         .minimumScaleFactor(0.7)
       Spacer(minLength: 0)
     }
-    .foregroundStyle(colors.secondaryOnSky(atTop: false).color)
+    .foregroundStyle(palette.smallText.color)
     .padding(.top, 4)
   }
 
@@ -663,10 +664,10 @@ struct MenuPrayerRow: View {
     .padding(.horizontal, 8)
     .padding(.vertical, 5)
     .frame(minHeight: 28)
+    .modifier(MenuRowInteraction(palette: palette, focused: keyboardFocused))
     .background {
       RoundedRectangle(cornerRadius: 8, style: .continuous).fill(background)
     }
-    .modifier(MenuRowInteraction(palette: palette, focused: keyboardFocused))
     .onChange(of: bellFocused) { _, focused in
       keyboardFocused = focused && NSApp.currentEvent?.type == .keyDown
     }
@@ -792,7 +793,7 @@ private struct MenuRowInteraction: ViewModifier {
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     content
-      .overlay {
+      .background {
         shape.fill(
           pressed
             ? palette.fillTertiary.color : hovering ? palette.fillQuaternary.color : .clear

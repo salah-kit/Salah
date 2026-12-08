@@ -63,10 +63,10 @@ final class VoiceOverSpeechUITests: XCTestCase {
   func testGeneralPopUpsSayTheirChoiceThenTheirName() throws {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
     let speech = try openPane("General", heading: "Language").speech
-    try speech.next { $0 == "Name style" }
-    XCTAssertEqual(try speech.next(), "Full name Name style pop up button", speech.log)
-    try speech.next { $0 == "Time style" }
-    XCTAssertEqual(try speech.next(), "Countdown Time style pop up button", speech.log)
+    try speech.next { $0 == "Name" }
+    XCTAssertEqual(try speech.next(), "Full name Name pop up button", speech.log)
+    try speech.next { $0 == "Time" }
+    XCTAssertEqual(try speech.next(), "Countdown Time pop up button", speech.log)
   }
 
   /// VoiceOver changes a pop-up's choice and changes it back, as #17 asks a person to try:
@@ -77,9 +77,8 @@ final class VoiceOverSpeechUITests: XCTestCase {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
     let pane = try openPane("General", heading: "Language")
     let (app, speech) = (pane.app, pane.speech)
-    try speech.next { $0 == "Full name Name style pop up button" }
-    // The pane's first pop-up; it has no name of its own, as the row's label names it.
-    let nameStyle = pane.settings.popUpButtons.element(boundBy: 0)
+    try speech.next { $0 == "Full name Name pop up button" }
+    let nameStyle = pane.settings.popUpButtons["settings.general.nameStyle"]
     XCTAssertEqual(nameStyle.value as? String, "Full name", speech.log)
 
     app.typeKey(" ", modifierFlags: [.control, .option])
@@ -100,25 +99,22 @@ final class VoiceOverSpeechUITests: XCTestCase {
   }
 
   /// Settings → Calculation: VoiceOver reads each pop-up as its choice, its name and its
-  /// role, and says "dimmed" for the high-latitude rule while it's detected from the
-  /// location.
+  /// role. A suggested rule still permits a manual choice.
   @MainActor
   func testCalculationPopUpsSayTheirChoiceThenTheirName() throws {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let speech = try openPane(
+    let pane = try openPane(
       "Calculation", heading: "Method",
       arguments: Self.launch(["-salah.autoDetectHighLatitudeRule": "YES"])
-    ).speech
-    try speech.next { $0 == "Calculation method" }
-    XCTAssertEqual(
-      try speech.next(), "Umm Al-Qura, Makkah Calculation method pop up button", speech.log)
-    try speech.next { $0 == "Asr calculation" }
-    XCTAssertEqual(
-      try speech.next(), "Shafi / Maliki / Hanbali Asr calculation pop up button", speech.log)
-    try speech.next { $0 == "High latitude rule dimmed" }
-    XCTAssertEqual(
-      try speech.next(), "Middle of the night High latitude rule dimmed pop up button",
-      speech.log)
+    )
+    let speech = pane.speech
+    try speech.next { $0 == "Method" }
+    XCTAssertEqual(try speech.next(), "Umm al-Qura Method pop up button", speech.log)
+    try speech.next { $0 == "Madhab" }
+    XCTAssertEqual(try speech.next(), "Shafi’i, Maliki, Hanbali Madhab pop up button", speech.log)
+    try speech.next { $0 == "Rule" }
+    XCTAssertEqual(try speech.next(), "Middle of the night Rule pop up button", speech.log)
+    XCTAssertTrue(pane.settings.popUpButtons["settings.calc.highLat.rule"].isEnabled)
   }
 
   /// Settings → Notifications, with Fajr's alert on: the prayer picker is a group named
@@ -127,18 +123,23 @@ final class VoiceOverSpeechUITests: XCTestCase {
   @MainActor
   func testNotificationsPickersSayTheirChoiceAndName() throws {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let speech = try openPane(
+    let pane = try openPane(
       "Notifications", heading: "Sound",
       arguments: Launch.arguments(alerts: [.fajr: ["alertEnabled": true]])
-    ).speech
-    // The picker is macOS's segmented control, named "Prayer", with seven segments.
-    try speech.next { $0.hasPrefix("Prayer") }
+    )
+    let speech = pane.speech
+    try speech.next { $0.contains("Prayer 7 items") }
     let opening = try speech.enter()
     XCTAssertTrue(opening.contains("Fajr selected radio button"), speech.log)
     XCTAssertTrue(try speech.next().hasPrefix("Sunrise radio button"), speech.log)
+    pane.app.typeKey(" ", modifierFlags: [.control, .option])
+    XCTAssertTrue(Self.eventually { pane.settings.radioButtons["Sunrise"].value as? NSNumber == 1 })
+    try speech.previous()
+    pane.app.typeKey(" ", modifierFlags: [.control, .option])
+    XCTAssertTrue(Self.eventually { pane.settings.radioButtons["Fajr"].value as? NSNumber == 1 })
     try speech.leave()
     try speech.next { $0 == "Sound" }
-    XCTAssertEqual(try speech.next(), "System Default Sound pop up button", speech.log)
+    XCTAssertEqual(try speech.next(), "System default Sound pop up button", speech.log)
   }
 
   /// Settings → Appearance: the preview is one group named "Preview", in which VoiceOver
@@ -146,8 +147,8 @@ final class VoiceOverSpeechUITests: XCTestCase {
   @MainActor
   func testAppearancePreviewIsOneGroupNamedPreview() throws {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let speech = try openPane("Appearance", heading: "Preview").speech
-    XCTAssertEqual(try speech.next(), "Preview group", speech.log)
+    let speech = try openPane("Appearance", heading: "Appearance").speech
+    try speech.next { $0 == "Preview group" }
     let opening = try speech.enter()
     XCTAssertTrue(opening.hasPrefix("In Preview group "), speech.log)
     let items = [opening] + (try speech.rest())
@@ -185,9 +186,12 @@ final class VoiceOverSpeechUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = Self.launch([
       "-salah.appLanguage": language.setting, "-AppleLanguages": "(\(language.code))",
+      "-salah.closeNoteShown": "YES",
     ])
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
+    app.activate()
+    app.closeWindowToMenuBar()
     let statusItem = app.statusItems.firstMatch
     XCTAssertTrue(statusItem.waitForExistence(timeout: 30))
     try XCTSkipUnless(
@@ -198,19 +202,17 @@ final class VoiceOverSpeechUITests: XCTestCase {
       "The menu bar is full: macOS put Salah's status item in its overflow.")
 
     statusItem.click()
-    let quit = app.buttons[language.quit]
-    XCTAssertTrue(quit.waitForExistence(timeout: 10), app.windows.debugDescription)
-    let dropdown = app.dialogs.containing(.button, identifier: language.quit).firstMatch
+    let dropdown = app.dialogs.containing(.button, identifier: "menu.quit").firstMatch
     XCTAssertTrue(dropdown.waitForExistence(timeout: 10), app.dialogs.debugDescription)
+    let quit = dropdown.buttons["menu.quit"]
+    XCTAssertEqual(quit.label, language.quit)
     XCTAssertEqual(dropdown.title, language.code == "ar" ? "صلاة" : "Salah")
-    app.typeKey(.escape, modifierFlags: [])
-    XCTAssertTrue(quit.waitForNonExistence(timeout: 10))
     statusItem.click()
-    XCTAssertTrue(quit.waitForExistence(timeout: 10))
-    XCTAssertEqual(dropdown.title, language.code == "ar" ? "صلاة" : "Salah")
-    app.activate()
-    let isOpen: @MainActor () -> Bool = { app.state == .runningForeground && quit.exists }
-    XCTAssertTrue(isOpen(), "The dropdown closed, or Salah isn't in front.")
+    XCTAssertTrue(dropdown.waitForNonExistence(timeout: 10))
+    statusItem.click()
+    XCTAssertTrue(dropdown.waitForExistence(timeout: 10))
+    XCTAssertEqual(quit.label, language.quit)
+    let isOpen: @MainActor () -> Bool = { dropdown.exists && !app.salahWindow.exists }
     try assertSpeechOfTheOpenDropdown(in: language, while: isOpen)
   }
 
@@ -230,8 +232,10 @@ final class VoiceOverSpeechUITests: XCTestCase {
     let names = today.map { language.names.name(of: $0) }
     // A row reads "Fajr", a toggle "… Alert for Fajr …", the countdown "Fajr · …", and the
     // last item "Quit Salah".
+    let openingDurations = Self.countdowns(
+      from: start.addingTimeInterval(-120), to: Date(), in: language)
     try speech.confirm { said in
-      names.contains(said) || names.contains { said.contains("\($0) · ") }
+      names.contains(said) || openingDurations.contains(said)
         || names.contains { said.contains(language.alertFor($0)) }
         || said.contains(language.quit)
     }
@@ -241,23 +245,19 @@ final class VoiceOverSpeechUITests: XCTestCase {
       "VoiceOver's first move back, toward the dropdown's first item, failed.\n\(speech.log)")
     let items = [first] + (try speech.rest(limit: 60))
     let end = Date()
-    XCTAssertEqual(items.last, language.quitSpoken, speech.log)
+    XCTAssertEqual(
+      items.last?.replacingOccurrences(of: "«", with: "").replacingOccurrences(of: "»", with: ""),
+      language.quitSpoken, speech.log)
 
     for event in today {
       let name = language.names.name(of: event)
       let time = Self.time(event.time, in: language)
-      let index = items.firstIndex(of: name)
-      XCTAssertNotNil(index, "\(name)\n\(speech.log)")
-      if let index {
-        // The time follows the name, after the count-up of the prayer that passed last.
-        XCTAssertTrue(
-          items[index...].prefix(4).contains(time), "\(name) at \(time)\n\(speech.log)")
-      }
+      XCTAssertTrue(
+        items.indices.contains { items[$0] == name && items[$0...].prefix(4).contains(time) },
+        "\(name) at \(time)\n\(speech.log)")
     }
-    // Each prayer's alert toggle says the prayer and the alert's state; every alert is off.
-    // The next event's row shows its state instead while a prayer counts up.
-    let stateRows = Self.nextWhileCountingUp(from: start.addingTimeInterval(-120), to: end)
-    for event in today where event.kind.isPrayer && !stateRows.contains(event.time) {
+    // Every prayer row, including the one after a prayer that just started, has a bell.
+    for event in today where event.kind.isPrayer {
       let toggle = language.alertOff(language.alertFor(language.names.name(of: event)))
       XCTAssertTrue(items.contains(toggle), "\(toggle)\n\(speech.log)")
     }
@@ -301,12 +301,13 @@ extension VoiceOverSpeechUITests {
     _ pane: String, heading: String, arguments: [String] = VoiceOverSpeechUITests.launch()
   ) throws -> Pane {
     let app = XCUIApplication()
-    app.launchArguments = arguments
-    app.open(try XCTUnwrap(URL(string: "salah://settings")))
+    app.launchArguments =
+      arguments + ["-salah.debug.pane", pane.lowercased(), "-salah.debug.windowSize", "888x640"]
+    app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
     let settings = app.salahWindow
     XCTAssertTrue(settings.waitForExistence(timeout: 30), app.windows.debugDescription)
-    settings.selectPane(pane)
+    XCTAssertTrue(Self.eventually { settings.title == pane }, settings.debugDescription)
     app.activate()
     let isOpen: @MainActor () -> Bool = {
       app.state == .runningForeground && settings.exists
@@ -316,10 +317,10 @@ extension VoiceOverSpeechUITests {
     let speech = try Speech.start(in: self, reading: "Settings", while: isOpen)
     // The window's title, or the sidebar's selected row: Today or the pane's name.
     let sidebar = ["Today"] + SettingsAccessibilityUITests.panes
-    try speech.confirm(timeout: 3) { said in
-      sidebar.contains { said.contains($0) }
+    let initial = try speech.confirm(timeout: 3) { said in
+      said == "scroll area" || sidebar.contains { said.contains($0) }
     }
-    try speech.next(within: 12) { $0 == "scroll area" }
+    if initial != "scroll area" { try speech.next(within: 12) { $0 == "scroll area" } }
     let opening = try speech.enter()
     XCTAssertTrue(
       opening.hasPrefix("In scroll area ") && opening.hasSuffix(" heading \(heading)"),
@@ -386,7 +387,7 @@ extension VoiceOverSpeechUITests {
     var components = Locale.Components(languageCode: .arabic)
     components.numberingSystem = Locale.NumberingSystem("arab")
     return Language(
-      setting: "arabic", code: "ar", locale: Locale(components: components), quit: "إنهاء صلاة",
+      setting: "arabic", code: "ar", locale: Locale(components: components), quit: "إنهاء «صلاة»",
       quitSpoken: "إنهاء صلاة زر", remaining: "حتى دخول الوقت",
       since: { "دخل وقت \($0) منذ \($1)" },
       alertOff: { "إيقاف \($0) زر" }, alertFor: { "تنبيه \($0)" },
@@ -454,12 +455,6 @@ extension VoiceOverSpeechUITests {
       }
     }
     return said
-  }
-
-  /// The times of the events whose dropdown row shows its state instead of its alert toggle
-  /// at any minute from `start` to `end`: the next event, while a prayer counts up.
-  static func nextWhileCountingUp(from start: Date, to end: Date) -> Set<Date> {
-    Set(minutes(from: start, to: end).compactMap { $0.started == nil ? nil : $0.next?.time })
   }
 
   /// Each minute from `start` to `end`, with the prayer counting up in its first 15 minutes
@@ -625,21 +620,22 @@ final class Speech {
   /// says for the item it starts on, and the items after that one may say nothing of the
   /// place's, as in Salah's window, whose sidebar is one item followed by the splitter and the
   /// pane. Moving back reaches the item it started on again.
-  func confirm(timeout: TimeInterval = 10, moves: Int = 2, _ match: (String) -> Bool) throws {
+  @discardableResult
+  func confirm(timeout: TimeInterval = 10, moves: Int = 2, _ match: (String) -> Bool) throws
+    -> String
+  {
     let deadline = Date().addingTimeInterval(timeout)
     repeat {
-      if match(Self.spoken((try? service.currentSpeech())?.utterance ?? "")), isInPlace() {
-        return
-      }
+      let said = Self.spoken((try? service.currentSpeech())?.utterance ?? "")
+      if match(said), isInPlace() { return said }
       Thread.sleep(forTimeInterval: 0.25)
     } while Date() < deadline
     let steps: [() throws -> XCUIVoiceOverService.Output] =
       Array(repeating: { try self.service.moveForward() }, count: moves)
       + Array(repeating: { try self.service.moveBackward() }, count: moves)
     for step in steps {
-      if match(Self.spoken((try? step())?.utterance ?? "")), isInPlace() {
-        return
-      }
+      let said = Self.spoken((try? step())?.utterance ?? "")
+      if match(said), isInPlace() { return said }
     }
     transcript.append("(VoiceOver isn't in \(place).)")
     throw Missing(what: "anything in \(place)", transcript: transcript)

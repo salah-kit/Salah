@@ -94,27 +94,32 @@ struct PaletteContrastTests {
       SalahPhase.dhuhr.colors(isDark: false).skyTop != SalahPhase.asr.colors(isDark: false).skyTop)
   }
 
-  /// The next-prayer card's secondary text is one opaque color: `labelSecondary` over the
-  /// sky's nearer end, the top for the eyebrow and time, the bottom for the footer, holding
-  /// 4.5:1 there. Dhuhr's dark sky pins the values themselves.
+  /// Small text must remain legible even at the darker end of a gradient or while
+  /// a pointer holds down a schedule row.
   @Test(arguments: SalahPhase.allCases)
-  func theCardsSecondaryTextIsOpaqueAndHoldsItsContrast(_ phase: SalahPhase) {
-    for (isDark, increased) in Self.appearances {
-      let colors = SalahColors(
-        phase: phase, scheme: isDark ? .dark : .light,
-        contrast: increased ? .increased : .standard)
-      for atTop in [true, false] {
-        let label = "\(phase) dark=\(isDark) increased=\(increased) top=\(atTop)"
-        let sky = atTop ? colors.phase.skyTop : colors.phase.skyBottom
-        let ink = colors.secondaryOnSky(atTop: atTop)
-        #expect(ink.opacity == 1, "\(label)")
-        #expect(ThemeColor.contrastRatio(ink, sky) >= 4.5, "\(label)")
+  func smallTextOnGradientsAndInteractiveRows(_ phase: SalahPhase) {
+    for (dark, increased) in Self.appearances {
+      let palette = SalahPalette(isDark: dark, increasedContrast: increased)
+      let colors = phase.colors(isDark: dark, increasedContrast: increased)
+      for sky in [colors.skyTop, colors.skyBottom] {
+        #expect(palette.smallText.opacity == 1)
+        #expect(Self.ratio(palette.smallText, on: sky) >= 7)
+      }
+      for surface in [palette.elevated, Self.over(palette.formGroup, palette.groupedSecondary)] {
+        #expect(Self.ratio(palette.smallText, on: surface) >= 7)
+        for (base, ink) in [
+          (surface, palette.labelSecondary),
+          (Self.over(colors.tintSubtle, surface), colors.text),
+          (Self.over(palette.accentSubtle, surface), palette.accentText),
+        ] {
+          for background in [
+            base, Self.over(palette.fillQuaternary, base),
+            Self.over(palette.fillTertiary, base),
+          ] {
+            #expect(Self.ratio(ink, on: background) >= 4.5)
+          }
+        }
       }
     }
-    let dhuhrDark = SalahColors(phase: .dhuhr, scheme: .dark, contrast: .standard)
-    let top = dhuhrDark.secondaryOnSky(atTop: true)
-    // #EBEBF5 at 0xA3/255 over #011F2E.
-    #expect(abs(top.red - 0.5905) < 0.001 && abs(top.green - 0.6329) < 0.001)
-    #expect(abs(top.blue - 0.6792) < 0.001)
   }
 }

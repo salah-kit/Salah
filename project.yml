@@ -244,7 +244,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: Salah/Salah.entitlements
         COMBINE_HIDPI_IMAGES: YES
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_APP_SANDBOX: YES
         ENABLE_PREVIEWS: YES
         ENABLE_USER_SELECTED_FILES: readonly
@@ -290,7 +290,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
         CODE_SIGN_ENTITLEMENTS: SalahWidgetsExtension/SalahWidgetsExtension.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_APP_SANDBOX: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWidgetsExtension/Info.plist
@@ -356,7 +356,7 @@ targets:
     settings:
       base:
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         # The @objc name of the class in SalahTests/Support/TestEnvironment.swift.
         INFOPLIST_KEY_NSPrincipalClass: SalahTestEnvironment
@@ -398,7 +398,7 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: SalahUITests/SalahUITests.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the tests drive and the App Group they read.
         INFOPLIST_FILE: SalahUITests/Info.plist
@@ -435,7 +435,7 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: SalahStopHarness/SalahStopHarness.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_APP_SANDBOX: YES
         GENERATE_INFOPLIST_FILE: YES
         # Names the App Group, where the shared code reads it.
@@ -478,7 +478,7 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the tests run.
         INFOPLIST_FILE: SalahRoundTripTests/Info.plist
@@ -529,7 +529,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: Salah
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: SalahIOS/SalahIOS.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahIOS/Info.plist
@@ -565,7 +565,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
         CODE_SIGN_ENTITLEMENTS: SalahIOSWidgets/SalahIOSWidgets.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahIOSWidgets/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
@@ -605,7 +605,7 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
@@ -628,7 +628,7 @@ targets:
       - target: SalahIOS
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         # Names the app the journeys find in the Settings app.
         INFOPLIST_FILE: SalahIOSUITests/Info.plist
@@ -693,7 +693,7 @@ targets:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
         CODE_SIGN_ENTITLEMENTS: SalahTV/SalahTV.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahTV/Info.plist
@@ -730,7 +730,7 @@ targets:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_ENTITLEMENTS: SalahTVTopShelf/SalahTVTopShelf.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahTVTopShelf/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
@@ -781,7 +781,7 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
@@ -802,7 +802,7 @@ targets:
       - target: SalahTV
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
@@ -870,7 +870,7 @@ targets:
         # The app's tint, which the navigation titles take: the dark accent text color.
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: SalahWatch/SalahWatch.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWatch/Info.plist
@@ -915,7 +915,7 @@ targets:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_ENTITLEMENTS: SalahWatchWidgets/SalahWatchWidgets.entitlements
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: SalahWatchWidgets/Info.plist
         LD_RUNPATH_SEARCH_PATHS:
@@ -967,7 +967,7 @@ targets:
       base:
         BUNDLE_LOADER: ""
         CODE_SIGN_IDENTITY: "-"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
@@ -988,7 +988,7 @@ targets:
       - target: SalahWatch
     settings:
       base:
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         LD_RUNPATH_SEARCH_PATHS:
           ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]

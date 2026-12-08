@@ -26,6 +26,7 @@ struct AppearanceContent: View {
       Toggle(isOn: $prefs.followsTimeOfDay) {
         Text("settings.appearance.followsTimeOfDay")
         Text("settings.appearance.followsTimeOfDay.detail")
+          .foregroundStyle(WindowPalette.smallText)
       }
       .settingsRow(detail: true, last: true)
     } header: {
@@ -43,7 +44,7 @@ struct AppearanceContent: View {
           .accessibilityIdentifier("appearance.preview")
         Text("settings.appearance.preview.caption")
           .font(.footnote)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(WindowPalette.smallText)
           .multilineTextAlignment(.center)
       }
       .frame(maxWidth: .infinity)
