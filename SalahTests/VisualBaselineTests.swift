@@ -49,17 +49,15 @@ struct VisualBaselineTests {
       .environment(\.colorScheme, .light)
     }
     let pixels = try #require(PixelComparison.rgba(png))
-    // The two date lines lead the English header; the location is in its trailing half.
-    let mid = pixels.height / 2
-    for lines in [0..<mid, mid..<pixels.height] {
-      let hasDateInk = lines.contains { y in
-        (0..<(pixels.width / 2)).filter { x in
-          let pixel = (y * pixels.width + x) * 4
-          return pixels.bytes[pixel] < 160 && pixels.bytes[pixel + 3] == 255
-        }.count >= 8
-      }
-      #expect(hasDateInk)
+    // The dates form two separate bands of text in the leading half of the English header.
+    let inkRows = (0..<pixels.height).map { y in
+      (0..<(pixels.width / 2)).filter { x in
+        let pixel = (y * pixels.width + x) * 4
+        return pixels.bytes[pixel] < 160 && pixels.bytes[pixel + 3] == 255
+      }.count >= 8
     }
+    let dateLines = inkRows.split(separator: false).filter { $0.count >= 3 }
+    #expect(dateLines.count == 2)
   }
 
   /// Each run renders its own share (`Baseline.processLanguages`): the main run
