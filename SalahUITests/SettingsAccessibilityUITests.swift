@@ -49,9 +49,10 @@ final class SettingsAccessibilityUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = VoiceOverSpeechUITests.launch([
       "-salah.debug.now": "2026-06-02T15:39:00+03:00", "-salah.appearance": appearance,
-      "-salah.followsTimeOfDay": "YES",
+      "-salah.followsTimeOfDay": "YES", "-salah.debug.withoutLocationUpdates": "YES",
+      "-salah.debug.pane": "today",
     ])
-    app.open(try XCTUnwrap(URL(string: "salah://settings")))
+    app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
 
     let settings = app.salahWindow
@@ -165,37 +166,47 @@ final class SettingsAccessibilityUITests: XCTestCase {
   /// text stays readable. Release the mouse even if the screenshot cannot be taken.
   @MainActor
   private func assertPressedRowContrast(in dropdown: XCUIElement) throws {
-    let name = dropdown.staticTexts["Fajr"].firstMatch
+    let name = dropdown.staticTexts["menu.row.fajr.passed.name"]
     XCTAssertTrue(name.exists)
     let frame = name.frame
+    let header = dropdown.staticTexts["menu.header"]
+    header.hover()
     let idle = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
     let position = name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     position.hover()
-    func sample(after previous: RenderedContrast.Sample) throws -> RenderedContrast.Sample {
+    func sample(_ state: String, after previous: RenderedContrast.Sample) throws
+      -> RenderedContrast.Sample
+    {
       var sample: RenderedContrast.Sample?
-      XCTAssertTrue(
-        VoiceOverSpeechUITests.eventually {
-          sample = RenderedContrast(dropdown)?.sample(in: frame)
-          return (sample?.background ?? 0) > previous.background
-        }, "The pointer must change the painted row background")
+      let changed = VoiceOverSpeechUITests.eventually {
+        sample = RenderedContrast(dropdown)?.sample(in: frame)
+        return (sample?.background ?? 0) > previous.background
+      }
+      XCTAssertTrue(changed, "\(state) background \(String(describing: sample)) after \(previous)")
       return try XCTUnwrap(sample)
     }
-    let hover = try sample(after: idle)
+    let hover = try sample("Hovered", after: idle)
     XCTAssertGreaterThan(hover.background, idle.background)
     XCTAssertGreaterThanOrEqual(hover.ratio, 4.5)
 
-    let point = position.screenPoint
+    let point = try XCTUnwrap(CGEvent(source: nil)).location
+    XCTAssertTrue(frame.contains(point), "The pointer at \(point) must be over Fajr at \(frame)")
     let down = try XCTUnwrap(
       CGEvent(
         mouseEventSource: nil, mouseType: .leftMouseDown,
         mouseCursorPosition: point, mouseButton: .left))
+    let drag = try XCTUnwrap(
+      CGEvent(
+        mouseEventSource: nil, mouseType: .leftMouseDragged,
+        mouseCursorPosition: CGPoint(x: point.x + 2, y: point.y), mouseButton: .left))
     let up = try XCTUnwrap(
       CGEvent(
         mouseEventSource: nil, mouseType: .leftMouseUp,
         mouseCursorPosition: point, mouseButton: .left))
     down.post(tap: .cghidEventTap)
     defer { up.post(tap: .cghidEventTap) }
-    let pressed = try sample(after: hover)
+    drag.post(tap: .cghidEventTap)
+    let pressed = try sample("Pressed", after: hover)
     XCTAssertGreaterThan(pressed.background, hover.background)
     XCTAssertGreaterThanOrEqual(pressed.ratio, 4.5)
   }
