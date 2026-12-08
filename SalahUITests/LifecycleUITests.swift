@@ -198,7 +198,17 @@ final class LifecycleUITests: XCTestCase {
       hasValue(0) && !app.salahWindow.buttons["Open Login Items Settings"].exists,
       "The login item is already registered or needs the user's approval.")
     addTeardownBlock { @MainActor in
-      if toggle.exists && hasValue(1) { toggle.click() }
+      if app.state == .notRunning { app.launch() }
+      if !toggle.exists {
+        app.activate()
+        app.typeKey(",", modifierFlags: .command)
+      }
+      guard toggle.waitForExistence(timeout: 10) else {
+        XCTFail("Could not find the login switch to remove the test app's registration.")
+        return
+      }
+      if hasValue(1) { toggle.click() }
+      XCTAssertTrue(self.wait { hasValue(0) }, "The test app must finish with Open at login off.")
     }
 
     toggle.click()
