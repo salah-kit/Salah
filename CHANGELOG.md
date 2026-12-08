@@ -152,9 +152,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Improve small-text contrast in Mac settings, the Today card and highlighted schedule rows.
-  VoiceOver now names the custom prayer-angle fields and follows the selected language in
-  the notification prayer picker.
+- Improve small-text contrast in Mac settings and Today, and keep prayer text and alert
+  buttons legible when a schedule row is hovered or pressed.
+- VoiceOver starts at the menu-bar schedule header, names both custom prayer-angle fields,
+  and follows language changes in the notification prayer picker. The named Clear search
+  button stays available during a city lookup.
 - On Mac, finishing the notification step in the welcome window opens Salah without crashing.
 - Open Salah at login can now register a fresh Mac installation and reflects changes made
   in Login Items when you return to Salah.
