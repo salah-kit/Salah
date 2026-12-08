@@ -30,6 +30,7 @@ struct MenuBarDropdownView: View {
         onOpenSettings: { openWindow(.general) },
         onQuit: { prayerManager.quitSalah() })
     }
+    .onExitCommand { dismiss() }
     .background(WindowOpenerBridge())
   }
 

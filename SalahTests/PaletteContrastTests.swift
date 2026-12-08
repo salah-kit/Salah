@@ -117,6 +117,8 @@ struct PaletteContrastTests {
             Self.over(palette.fillTertiary, base),
           ] {
             #expect(Self.ratio(ink, on: background) >= 4.5)
+            let offBell = base == surface ? palette.labelTertiary : palette.labelSecondary
+            #expect(Self.ratio(offBell, on: background) >= 3)
           }
         }
       }

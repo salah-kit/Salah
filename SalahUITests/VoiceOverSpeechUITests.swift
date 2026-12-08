@@ -209,33 +209,36 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertEqual(dropdown.title, language.code == "ar" ? "صلاة" : "Salah")
     statusItem.click()
     XCTAssertTrue(dropdown.waitForNonExistence(timeout: 10))
+    let focused = app.dialogs.matching(NSPredicate(format: "hasKeyboardFocus == true"))
+      .containing(.button, identifier: "menu.quit").firstMatch
+    let isOpen: @MainActor () -> Bool = { focused.exists && !app.salahWindow.exists }
+    let speech = try Speech.start(in: self, reading: "the dropdown", while: isOpen)
     statusItem.click()
-    XCTAssertTrue(dropdown.waitForExistence(timeout: 10))
+    XCTAssertTrue(focused.waitForExistence(timeout: 10), app.dialogs.debugDescription)
     XCTAssertEqual(quit.label, language.quit)
-    let isOpen: @MainActor () -> Bool = { dropdown.exists && !app.salahWindow.exists }
-    try assertSpeechOfTheOpenDropdown(in: language, while: isOpen)
+    let contents = Set(
+      dropdown.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String })
+    try assertSpeechOfTheOpenDropdown(speech, in: language, contents: contents)
+
   }
 
-  /// Turns VoiceOver on in the dropdown, which is open and in front while `isOpen` holds,
-  /// reads it from its first item to its last, and compares what VoiceOver said with what
-  /// Salah shows.
+  /// Reads the focused menu with VoiceOver from its first item through Quit.
   @available(macOS 27.0, *)
   @MainActor
   private func assertSpeechOfTheOpenDropdown(
-    in language: Language, while isOpen: @escaping @MainActor () -> Bool
+    _ speech: Speech, in language: Language, contents: Set<String>
   ) throws {
     let start = Date()
     let today = Self.events(on: CivilDay(containing: start, in: Self.makkah))
     XCTAssertEqual(today.count, 6, "Today's events in Makkah")
 
-    let speech = try Speech.start(in: self, reading: "the dropdown", while: isOpen)
     let names = today.map { language.names.name(of: $0) }
     // A row reads "Fajr", a toggle "… Alert for Fajr …", the countdown "Fajr · …", and the
     // last item "Quit Salah".
     let openingDurations = Self.countdowns(
       from: start.addingTimeInterval(-120), to: Date(), in: language)
-    try speech.confirm { said in
-      names.contains(said) || openingDurations.contains(said)
+    try speech.confirm(moves: 6) { said in
+      contents.contains(said) || names.contains(said) || openingDurations.contains(said)
         || names.contains { said.contains(language.alertFor($0)) }
         || said.contains(language.quit)
     }

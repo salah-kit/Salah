@@ -395,6 +395,8 @@ targets:
         product: SalahCore
       - package: SalahKit
         product: SalahCalculation
+      - package: SalahKit
+        product: SalahUI
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: SalahUITests/SalahUITests.entitlements

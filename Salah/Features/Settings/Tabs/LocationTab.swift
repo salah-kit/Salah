@@ -74,7 +74,7 @@ struct LocationContent: View {
               isSearchFocused = true
             } label: {
               Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(WindowPalette.labelSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("settings.location.clearSearch"))

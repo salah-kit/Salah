@@ -47,7 +47,7 @@ struct MenuDropdownContent: View {
   var body: some View {
     let colors = SalahColors(phase: display.phase, scheme: scheme, contrast: contrast)
     VStack(alignment: .leading, spacing: 10) {
-      MenuHeader(display: display, colors: colors)
+      MenuHeader(display: display, colors: colors, focusWhenOpened: true)
       if let attention {
         MenuAttentionBanner(title: attention, locale: display.locale, colors: colors)
       }
@@ -137,12 +137,21 @@ struct MenuHeader: View {
   let display: SalahDisplay
   let colors: SalahColors
 
+  var focusWhenOpened = false
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+  @AccessibilityFocusState(for: .voiceOver) private var dateFocused: Bool
+
   var body: some View {
     let header = display.header
     let palette = colors.palette
     HStack(alignment: .top, spacing: 8) {
       VStack(alignment: .leading, spacing: 1) {
         Text(verbatim: "\(header.hijriDay) \(header.hijriMonth) \(header.hijriYear)")
+          .accessibilityFocused($dateFocused)
+          .onAppear { if focusWhenOpened && voiceOverEnabled { dateFocused = true } }
+          .onChange(of: voiceOverEnabled) {
+            if focusWhenOpened && voiceOverEnabled { dateFocused = true }
+          }
           .font(.headline)
           .foregroundStyle(palette.labelPrimary.color)
         Text(verbatim: header.gregorianDate)
@@ -758,7 +767,7 @@ struct MenuPrayerRow: View {
   }
 
   private func bellColor(isOn: Bool) -> ThemeColor {
-    guard isOn else { return palette.labelTertiary }
+    guard isOn else { return isStrong ? palette.labelSecondary : palette.labelTertiary }
     return isStrong ? palette.accent : palette.labelSecondary
   }
 }

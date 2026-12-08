@@ -91,7 +91,7 @@ final class SettingsAccessibilityUITests: XCTestCase {
   }
 
   @MainActor
-  func testLocationSearchCanBeClearedByItsNamedButton() {
+  func testLocationSearchCanBeClearedByItsNamedButton() throws {
     let app = XCUIApplication()
     app.launchArguments = VoiceOverSpeechUITests.launch(["-salah.debug.pane": "location"])
     app.launch()
@@ -101,11 +101,14 @@ final class SettingsAccessibilityUITests: XCTestCase {
     XCTAssertTrue(field.waitForExistence(timeout: 10))
     field.click()
     field.typeText("Makkah")
+    XCTAssertEqual(field.value as? String, "Makkah")
     let clear = app.salahWindow.buttons["Clear search"]
     XCTAssertTrue(clear.waitForExistence(timeout: 5), app.salahWindow.debugDescription)
     clear.click()
     XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
-    XCTAssertNotEqual(field.value as? String, "Makkah")
+    XCTAssertTrue(field.exists)
+    let cleared = try XCTUnwrap(field.value as? String, field.debugDescription)
+    XCTAssertTrue(cleared.isEmpty || cleared == field.placeholderValue, field.debugDescription)
   }
 
   /// The time zone's pop-up, which shows only the zone, has its name for VoiceOver.
@@ -128,11 +131,10 @@ final class SettingsAccessibilityUITests: XCTestCase {
   @MainActor
   func testMenuBarDropdownPassesTheAccessibilityAudit() throws {
     let app = XCUIApplication()
-    app.launchArguments =
-      SalahUITests.quietLaunch + [
-        "-salah.debug.withoutSystemPrompts", "YES", "-salah.closeNoteShown", "YES",
-        "-salah.appearance", "dark",
-      ]
+    app.launchArguments = VoiceOverSpeechUITests.launch([
+      "-salah.closeNoteShown": "YES", "-salah.appearance": "dark",
+      "-salah.debug.now": "2026-06-02T15:20:00+03:00",
+    ])
     app.launch()
     addTeardownBlock { @MainActor in app.terminate() }
 
@@ -154,6 +156,48 @@ final class SettingsAccessibilityUITests: XCTestCase {
     XCTAssertTrue(dropdown.waitForExistence(timeout: 10), app.dialogs.debugDescription)
     XCTAssertEqual(dropdown.title, "Salah")
     report(try audit(app, in: "the menu-bar dropdown", window: dropdown, preview: nil))
+    try assertPressedRowContrast(in: dropdown)
+    dropdown.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(dropdown.waitForNonExistence(timeout: 10), "Escape closes the focused schedule")
+  }
+
+  /// Hover and hold the passed row itself. Its real backdrop must change while its
+  /// text stays readable. Release the mouse even if the screenshot cannot be taken.
+  @MainActor
+  private func assertPressedRowContrast(in dropdown: XCUIElement) throws {
+    let name = dropdown.staticTexts["Fajr"].firstMatch
+    XCTAssertTrue(name.exists)
+    let frame = name.frame
+    let idle = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
+    let position = name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    position.hover()
+    let hover = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
+    XCTAssertGreaterThan(hover.background, idle.background)
+    XCTAssertGreaterThanOrEqual(hover.ratio, 4.5)
+
+    let point = position.screenPoint
+    let down = try XCTUnwrap(
+      CGEvent(
+        mouseEventSource: nil, mouseType: .leftMouseDown,
+        mouseCursorPosition: point, mouseButton: .left))
+    let up = try XCTUnwrap(
+      CGEvent(
+        mouseEventSource: nil, mouseType: .leftMouseUp,
+        mouseCursorPosition: point, mouseButton: .left))
+    down.post(tap: .cghidEventTap)
+    defer { up.post(tap: .cghidEventTap) }
+    let pressed = try XCTUnwrap(RenderedContrast(dropdown)?.sample(in: frame))
+    XCTAssertGreaterThan(pressed.background, hover.background)
+    XCTAssertGreaterThanOrEqual(pressed.ratio, 4.5)
+  }
+
+  @MainActor
+  func testRenderedContrastRejectsFaintTextAndIsolatedPixels() throws {
+    let background = Array(repeating: 1.0, count: 800)
+    let faint = background + Array(repeating: 0.4, count: 198) + [0, 0]
+    XCTAssertLessThan(try XCTUnwrap(RenderedContrast.sample(faint)).ratio, 4.5)
+    let readable = background + Array(repeating: 0.1, count: 200)
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(RenderedContrast.sample(readable)).ratio, 4.5)
   }
 
   @MainActor
@@ -177,8 +221,7 @@ final class SettingsAccessibilityUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = VoiceOverSpeechUITests.launch([
       "-salah.closeNoteShown": "YES", "-salah.debug.now": clock,
-      "-salah.appLanguage": language.setting,
-      "-AppleLanguages": "(\(language.code))",
+      "-salah.appLanguage": language.setting, "-AppleLanguages": "(\(language.code))",
     ])
     let start = try XCTUnwrap(ISO8601DateFormatter().date(from: clock))
     let launched = Date()
@@ -257,6 +300,9 @@ final class SettingsAccessibilityUITests: XCTestCase {
     var issues: [String] = []
     let windowFrame = window?.frame
     let windowTitle = window?.title
+    let checksSchedule = window?.elementType == .dialog || place == "Today"
+    let rendering = checksSchedule ? window.flatMap(RenderedContrast.init) : nil
+    var measurements: [String] = []
     let sidebar = window?.outlines["Sidebar"]
     let sidebarFrame = sidebar?.exists == true ? sidebar?.frame : nil
     try app.performAccessibilityAudit { issue in
@@ -266,10 +312,28 @@ final class SettingsAccessibilityUITests: XCTestCase {
       {
         return true
       }
+      // XCTest can flag a small, antialiased time even when its actual ink and
+      // background contrast by 9:1. Measure the same visible text in the panel.
+      if issue.auditType == .contrast, let element = issue.element,
+        element.elementType == .staticText, let sample = rendering?.sample(in: element.frame)
+      {
+        measurements.append("\(element.value ?? element.label)  \(sample.ratio):1")
+        if sample.ratio >= 4.5 { return true }
+      }
       issues.append(
         "\(place): \(issue.compactDescription). \(issue.detailedDescription)\n"
           + (issue.element?.debugDescription ?? "no element"))
       return true
+    }
+    if !measurements.isEmpty, let rendering {
+      let receipt = XCTAttachment(string: measurements.joined(separator: "\n"))
+      receipt.name = "Measured text contrast in \(place)"
+      receipt.lifetime = .keepAlways
+      add(receipt)
+      let image = XCTAttachment(screenshot: rendering.screenshot)
+      image.name = "Rendered text in \(place)"
+      image.lifetime = .keepAlways
+      add(image)
     }
     return issues
   }
