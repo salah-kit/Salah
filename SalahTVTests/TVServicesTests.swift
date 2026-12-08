@@ -113,8 +113,14 @@ struct TVServicesTests {
     runtime.useCurrentLocation()
     #expect(location.isLocating)
     runtime.openCitySearch()
-    location.locationManager(manager, didUpdateLocations: [CLLocation(latitude: 30, longitude: 31)])
-    #expect(!location.isLocating && runtime.store.preferences.location == nil)
+    #expect(!location.isLocating)
+    let lateFix = CLLocation(
+      coordinate: .init(latitude: 30, longitude: 31), altitude: 0,
+      horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: Date())
+    location.locationManager(manager, didUpdateLocations: [lateFix])
+    #expect(
+      !location.isLocating && location.errorMessage == nil
+        && runtime.store.preferences.location == nil)
     #expect(runtime.navigation.onboardingPath == [.citySearch] && runtime.store.needsOnboarding)
   }
 

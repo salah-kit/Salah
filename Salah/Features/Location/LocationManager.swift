@@ -160,7 +160,7 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
   /// pending label geocode. A repeat failure simply re-arms `pendingGeocode` for
   /// the next reconnect - no polling, no hot loop.
   @MainActor
-  func retryPendingGeocodeOnReconnect() {
+  func retryPendingGeocodeOnReconnect(at now: Date = .now) {
     guard preferences.useCurrentLocation else { return }
 
     if pendingFirstRunFix || !hasRealFix {
@@ -169,7 +169,11 @@ final class LocationManager: NSObject, CLLocationManagerDelegate {
     }
 
     guard let location = pendingGeocode else { return }
-    geocodeAndApply(location)
+    if geocodeAndApply(location, receivedAt: now) == nil {
+      // A clock correction can make the saved fix unusable. Ask Core Location again.
+      pendingGeocode = nil
+      startUpdating()
+    }
   }
 
   nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

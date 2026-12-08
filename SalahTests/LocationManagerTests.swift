@@ -222,6 +222,27 @@ struct LocationManagerTests {
         receivedAt: corrected) == nil)
   }
 
+  @Test func reconnectWithAPreviousClockReadingRequestsAFreshFix() async throws {
+    let scratch = ScratchDefaults()
+    let preferences = Self.preferences(scratch, useCurrentLocation: true)
+    let updater = RecordingLocationUpdater()
+    let manager = LocationManager(
+      preferences: preferences, manager: updater, failures: FailureReporter())
+    Self.applyFix(to: manager)
+    let oldClock = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    let saved = CLLocation(
+      coordinate: .init(latitude: 20, longitude: 30), altitude: 0,
+      horizontalAccuracy: 10, verticalAccuracy: 10, timestamp: oldClock)
+    let offline = try #require(
+      manager.geocodeAndApply(saved, receivedAt: oldClock) { _ in
+        throw CLError(.network)
+      })
+    await offline.value
+    manager.retryPendingGeocodeOnReconnect(at: oldClock.addingTimeInterval(-3_600))
+    #expect(updater.calls == ["startUpdating", "startMonitoring"])
+    #expect(preferences.city == "Sheikh Zayed")
+  }
+
   @Test func leavingTheLocationPaneDiscardsItsUnfinishedCitySelection() async throws {
     let scratch = ScratchDefaults()
     let preferences = Self.preferences(scratch, useCurrentLocation: false)
