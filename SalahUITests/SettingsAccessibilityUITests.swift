@@ -21,13 +21,15 @@ final class SettingsAccessibilityUITests: XCTestCase {
   @MainActor
   func testAppearancePreviewShowsTheMediumWidgetInEnglish() throws {
     try assertAppearancePreview(
-      language: "english", code: "en", pane: "Appearance", system: "System")
+      language: "english", code: "en", pane: "Appearance", system: "System",
+      switchTitle: "Follow the time of day", switchDetail: "The sky follows the prayer you’re in.")
   }
 
   @MainActor
   func testAppearancePreviewShowsTheMediumWidgetInArabic() throws {
     try assertAppearancePreview(
-      language: "arabic", code: "ar", pane: "المظهر", system: "النظام")
+      language: "arabic", code: "ar", pane: "المظهر", system: "النظام",
+      switchTitle: "اتباع وقت اليوم", switchDetail: "يتغيّر لون السماء بحسب وقت الصلاة الحالية.")
   }
 
   /// Xcode's accessibility audit finds nothing in what each pane of the window, Today and the
@@ -435,7 +437,8 @@ final class SettingsAccessibilityUITests: XCTestCase {
   /// the form's width; the rendered baselines check the widget's exact width and colors.
   @MainActor
   private func assertAppearancePreview(
-    language: String, code: String, pane: String, system: String
+    language: String, code: String, pane: String, system: String, switchTitle: String,
+    switchDetail: String
   ) throws {
     let app = XCUIApplication()
     var arguments = SalahUITests.quietLaunch
@@ -464,6 +467,10 @@ final class SettingsAccessibilityUITests: XCTestCase {
     XCTAssertEqual(settings.popUpButtons.firstMatch.value as? String, system)
     XCTAssertEqual(settings.switches.count, 1, settings.debugDescription)
     let followsTimeOfDay = settings.switches.firstMatch
+    let title = settings.staticTexts[switchTitle]
+    let detail = settings.staticTexts[switchDetail]
+    XCTAssertTrue(title.exists && detail.exists, settings.debugDescription)
+    XCTAssertEqual(followsTimeOfDay.frame.midY, title.frame.union(detail.frame).midY, accuracy: 2)
 
     for step in ["on", "off", "on again"] {
       if step != "on" {

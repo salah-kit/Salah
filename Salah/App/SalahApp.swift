@@ -72,6 +72,7 @@ struct SalahApp: App {
       .environment(\.locale, appLocale)
       .environment(\.layoutDirection, appLayoutDirection)
     }
+    .windowToolbarStyle(.unified(showsTitle: false))
     .defaultSize(width: 888, height: 411)
     .windowResizability(.contentMinSize)
     .commands { SalahCommands(locale: appLocale) }

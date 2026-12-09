@@ -35,12 +35,11 @@ struct AdjustmentsContent: View {
 
     if prefs.calculationChoices.offersDelayedIsha {
       Section {
-        Toggle(isOn: $prefs.delayedIshaInRamadan) {
-          Text("settings.adj.delayedIsha")
-          Text(verbatim: Self.delayedIshaDetail(method: prefs.methodPreference, locale: .app))
-            .foregroundStyle(WindowPalette.smallText)
-        }
-        .settingsRow(detail: true, last: true)
+        SettingsDetailToggle(
+          title: "settings.adj.delayedIsha",
+          detail: Text(
+            verbatim: Self.delayedIshaDetail(method: prefs.methodPreference, locale: .app)),
+          isOn: $prefs.delayedIshaInRamadan, last: true)
       } header: {
         SettingsHeader("settings.adj.ramadan")
       }

@@ -76,6 +76,31 @@ extension View {
   }
 }
 
+/// A native switch centered beside its entire label, including a wrapping description.
+struct SettingsDetailToggle: View {
+  let title: LocalizedStringKey
+  let detail: Text?
+  @Binding var isOn: Bool
+  var last = false
+
+  var body: some View {
+    Toggle(isOn: $isOn) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+        detail?.font(.subheadline).foregroundStyle(WindowPalette.smallText)
+      }
+      // The grouped form aligns its switch to this baseline. Use the middle of all
+      // the label's lines, including a wrapped description.
+      .alignmentGuide(.firstTextBaseline) { label in
+        (label[.firstTextBaseline] + label[.lastTextBaseline]) / 2
+      }
+    }
+    // Keep five points of the native form inset above and below the label.
+    .padding(.vertical, -5)
+    .settingsRow(detail: true, last: last, grows: true)
+  }
+}
+
 /// A section's header: the design's title, at its distance from the groups.
 struct SettingsHeader: View {
   private let key: LocalizedStringKey

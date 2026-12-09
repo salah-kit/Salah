@@ -5,16 +5,11 @@ struct CalculationContent: View {
 
   var body: some View {
     Section {
-      Toggle(isOn: $prefs.autoDetectMethod) {
-        Text("settings.calc.autoDetect")
-        if let suggestion = CalculationText.methodSuggestion(
-          prefs.suggestedMethod, country: prefs.placeCountry(locale: .app), locale: .app)
-        {
-          Text(verbatim: suggestion)
-            .foregroundStyle(WindowPalette.smallText)
-        }
-      }
-      .settingsRow(detail: true)
+      let suggestion = CalculationText.methodSuggestion(
+        prefs.suggestedMethod, country: prefs.placeCountry(locale: .app), locale: .app)
+      SettingsDetailToggle(
+        title: "settings.calc.autoDetect", detail: suggestion.map { Text(verbatim: $0) },
+        isOn: $prefs.autoDetectMethod)
 
       // Enabled while the method is suggested: choosing one by hand turns suggestions off.
       Picker(
@@ -76,14 +71,11 @@ struct CalculationContent: View {
     }
 
     Section {
-      Toggle(isOn: $prefs.autoDetectHighLatitudeRule) {
-        Text("settings.calc.highLat.autoDetect")
-        Text(
-          verbatim: CalculationText.ruleSuggestion(prefs.suggestedHighLatitudeRule, locale: .app)
-        )
-        .foregroundStyle(WindowPalette.smallText)
-      }
-      .settingsRow(detail: true)
+      SettingsDetailToggle(
+        title: "settings.calc.highLat.autoDetect",
+        detail: Text(
+          verbatim: CalculationText.ruleSuggestion(prefs.suggestedHighLatitudeRule, locale: .app)),
+        isOn: $prefs.autoDetectHighLatitudeRule)
 
       Picker(
         "settings.calc.highLat.rule",

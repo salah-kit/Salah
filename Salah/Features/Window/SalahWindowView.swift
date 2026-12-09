@@ -12,6 +12,10 @@ struct SalahWindowView: View {
 
   private var locale: Locale { prefs.appLanguage.locale }
 
+  private var paneTitle: String {
+    localizedString(dynamicKey: navigation.pane.titleKey, locale: locale)
+  }
+
   var body: some View {
     NavigationSplitView {
       List(selection: selection) {
@@ -27,10 +31,24 @@ struct SalahWindowView: View {
         // AppKit can still reserve the sidebar inset on the old trailing edge after a
         // language change. The split already assigns that space to the sidebar.
         .ignoresSafeArea(.container, edges: .trailing)
-        .navigationTitle(localizedString(dynamicKey: navigation.pane.titleKey, locale: locale))
-        // An empty toolbar gives the window macOS's full title row, as in Finder: the
-        // pane's title, with the traffic lights in line. Without one, macOS draws a slim
-        // title bar.
+        // The native toolbar follows the system writing direction. Place the visible title
+        // within the detail's toolbar inset so it follows Salah's language immediately.
+        .overlay {
+          GeometryReader { geometry in
+            Text(verbatim: paneTitle)
+              .font(.title3.weight(.semibold))
+              .accessibilityAddTraits(.isHeader)
+              .accessibilityIdentifier("window.paneTitle")
+              .padding(.horizontal, 20)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .frame(height: geometry.safeAreaInsets.top)
+              .clipped()
+              .ignoresSafeArea(.container, edges: .top)
+          }
+          .allowsHitTesting(false)
+        }
+        .navigationTitle(paneTitle)
+        // Keep the standard toolbar height and window drag area.
         .toolbar {
           if #available(macOS 26.0, *) {
             ToolbarSpacer(.flexible)

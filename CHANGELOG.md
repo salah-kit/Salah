@@ -152,6 +152,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The Mac window title follows the selected language immediately. Settings switches with
+  descriptions are centered beside both lines of text.
 - On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.
 
 - Improve small-text contrast in Mac settings and Today, and keep prayer text and alert

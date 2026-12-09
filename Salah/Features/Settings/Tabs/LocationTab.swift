@@ -21,12 +21,10 @@ struct LocationContent: View {
     @Bindable var search = locationSearch
 
     Section {
-      Toggle(isOn: $prefs.useCurrentLocation) {
-        Text("settings.location.useCurrent")
-        Text("settings.location.useCurrent.detail")
-          .foregroundStyle(WindowPalette.smallText)
-      }
-      .settingsRow(detail: true, last: FailureReporter.shared.currentNotice?.domain != .location)
+      SettingsDetailToggle(
+        title: "settings.location.useCurrent", detail: Text("settings.location.useCurrent.detail"),
+        isOn: $prefs.useCurrentLocation,
+        last: FailureReporter.shared.currentNotice?.domain != .location)
 
       if let notice = FailureReporter.shared.currentNotice, notice.domain == .location {
         InlineNoticeLabel(message: notice.message)

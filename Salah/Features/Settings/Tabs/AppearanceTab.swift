@@ -23,12 +23,10 @@ struct AppearanceContent: View {
     }
 
     Section {
-      Toggle(isOn: $prefs.followsTimeOfDay) {
-        Text("settings.appearance.followsTimeOfDay")
-        Text("settings.appearance.followsTimeOfDay.detail")
-          .foregroundStyle(WindowPalette.smallText)
-      }
-      .settingsRow(detail: true, last: true)
+      SettingsDetailToggle(
+        title: "settings.appearance.followsTimeOfDay",
+        detail: Text("settings.appearance.followsTimeOfDay.detail"),
+        isOn: $prefs.followsTimeOfDay, last: true)
     } header: {
       SettingsHeader("settings.appearance.colors")
     }

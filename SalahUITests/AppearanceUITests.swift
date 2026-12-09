@@ -23,6 +23,8 @@ final class AppearanceUITests: XCTestCase {
     XCTAssertTrue(window.waitForExistence(timeout: 20))
     let picker = window.popUpButtons.firstMatch
     let sidebar = window.outlines.firstMatch
+    let paneTitle = window.descendants(matching: .any)["window.paneTitle"]
+    let closeButton = window.buttons[XCUIIdentifierCloseWindow]
     let form = window.scrollViews.containing(.popUpButton, identifier: nil).firstMatch
 
     func checkLayout(rightToLeft: Bool) {
@@ -30,6 +32,13 @@ final class AppearanceUITests: XCTestCase {
       let column = sidebar.frame
       let detail = form.frame
       let control = picker.frame
+      XCTAssertTrue(paneTitle.waitForExistence(timeout: 5))
+      XCTAssertEqual(window.title, rightToLeft ? "عام" : "General")
+      let title = paneTitle.frame
+      let titleInset = rightToLeft ? detail.maxX - title.maxX : title.minX - detail.minX
+      XCTAssertGreaterThan(title.width, 0)
+      XCTAssertTrue((0...32).contains(titleInset), "Title \(title), detail \(detail)")
+      XCTAssertEqual(title.midY, closeButton.frame.midY, accuracy: 4, "Title in toolbar")
       XCTAssertGreaterThan(column.width, 0)
       XCTAssertEqual(
         rightToLeft ? column.maxX : column.minX, rightToLeft ? bounds.maxX : bounds.minX,
