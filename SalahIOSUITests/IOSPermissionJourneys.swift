@@ -192,9 +192,12 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
 
     XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 5 of 6")
     tap("onboarding.calculation.all", in: app)
-    require("onboarding.calculation.done", in: app)
+    // Done is in the sheet's navigation bar. A list-reveal swipe can dismiss the sheet.
+    let done = app.navigationBars.buttons["onboarding.calculation.done"]
+    XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 10))
     capture("iPhone-English-Onboarding-All-Methods", in: app)
-    tap("onboarding.calculation.done", in: app)
+    done.tap()
+    XCTAssertTrue(done.waitForNonExistence(timeout: 10), "Done dismisses the calculation sheet")
     tap("onboarding.calculation.continue", in: app)
     XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 6 of 6")
     tap("onboarding.ready.start", in: app)
