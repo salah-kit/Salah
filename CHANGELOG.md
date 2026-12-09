@@ -152,6 +152,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.
+
 - Improve small-text contrast in Mac settings and Today, and keep prayer text and alert
   buttons legible when a schedule row is hovered or pressed.
 - VoiceOver reads the dates and location in the menu-bar schedule, names both custom prayer-angle fields,

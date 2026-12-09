@@ -1,11 +1,73 @@
 import AppKit
 import XCTest
 
-/// The Appearance setting in the real app: Light and Dark draw Salah's window that way, and
-/// going back to System follows macOS again.
+/// Changes to the open Mac window’s appearance and reading direction.
 final class AppearanceUITests: XCTestCase {
   override func setUpWithError() throws {
     continueAfterFailure = false
+  }
+
+  @MainActor
+  func testSwitchingLanguageAndResizingKeepsBothColumnsInTheWindow() {
+    let app = XCUIApplication()
+    app.launchArguments =
+      SalahUITests.quietLaunch + [
+        "-AppleTextDirection", "NO",
+        "-salah.debug.withoutSystemPrompts", "YES", "-salah.debug.windowSize", "1000x620",
+      ]
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+    app.activate()
+    app.typeKey(",", modifierFlags: .command)
+    let window = app.salahWindow
+    XCTAssertTrue(window.waitForExistence(timeout: 20))
+    let picker = window.popUpButtons.firstMatch
+    let sidebar = window.outlines.firstMatch
+    let form = window.scrollViews.containing(.popUpButton, identifier: nil).firstMatch
+
+    func checkLayout(rightToLeft: Bool) {
+      let bounds = window.frame
+      let column = sidebar.frame
+      let detail = form.frame
+      let control = picker.frame
+      XCTAssertGreaterThan(column.width, 0)
+      XCTAssertEqual(
+        rightToLeft ? column.maxX : column.minX, rightToLeft ? bounds.maxX : bounds.minX,
+        accuracy: 20, "Sidebar \(column), window \(bounds)")
+      XCTAssertEqual(
+        rightToLeft ? detail.minX : detail.maxX, rightToLeft ? bounds.minX : bounds.maxX,
+        accuracy: 20, "The form fills the opposite edge of the window")
+      XCTAssertEqual(
+        rightToLeft ? detail.maxX : detail.minX, rightToLeft ? column.minX : column.maxX,
+        accuracy: 20, "The form meets the sidebar")
+      XCTAssertTrue(
+        detail.contains(control) && !column.intersects(control) && picker.isHittable,
+        "Language control \(control), sidebar \(column), window \(bounds)")
+    }
+
+    func selectLanguage(_ name: String) {
+      picker.click()
+      let choice = app.menuItems[name]
+      XCTAssertTrue(choice.waitForExistence(timeout: 5))
+      choice.click()
+    }
+
+    func resize(by delta: CGFloat) {
+      let width = window.frame.width
+      let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+        .withOffset(CGVector(dx: -1, dy: 0))
+      edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: delta, dy: 0)))
+      XCTAssertGreaterThan(abs(window.frame.width - width), 40, "The window must actually resize")
+    }
+
+    checkLayout(rightToLeft: false)
+    selectLanguage("العربية")
+    checkLayout(rightToLeft: true)
+    resize(by: -150)
+    checkLayout(rightToLeft: true)
+    selectLanguage("English")
+    resize(by: 150)
+    checkLayout(rightToLeft: false)
   }
 
   @MainActor

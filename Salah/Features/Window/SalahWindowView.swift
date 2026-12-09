@@ -8,6 +8,8 @@ struct SalahWindowView: View {
   @Bindable var navigation: WindowNavigation
   @Bindable var prefs = Preferences.shared
 
+  @Environment(\.layoutDirection) private var layoutDirection
+
   private var locale: Locale { prefs.appLanguage.locale }
 
   var body: some View {
@@ -22,9 +24,8 @@ struct SalahWindowView: View {
       .toolbar(removing: .sidebarToggle)
     } detail: {
       detail
-        // Right to left before AppKit is (a language changed until the next launch), the
-        // sidebar's inset lands on both sides of the pane: it belongs on the leading side
-        // only, so the trailing side has none.
+        // AppKit can still reserve the sidebar inset on the old trailing edge after a
+        // language change. The split already assigns that space to the sidebar.
         .ignoresSafeArea(.container, edges: .trailing)
         .navigationTitle(localizedString(dynamicKey: navigation.pane.titleKey, locale: locale))
         // An empty toolbar gives the window macOS's full title row, as in Finder: the
@@ -36,8 +37,11 @@ struct SalahWindowView: View {
           }
         }
     }
-    // Low enough for the window's default size, which fits Today.
-    .frame(minWidth: 780, minHeight: 300)
+    // The native split controller owns direction-specific column constraints. Replace it
+    // when the reading direction changes, keeping the selected pane in WindowNavigation.
+    .id(layoutDirection)
+    // Fill the current window even when the new split has a smaller ideal size.
+    .frame(minWidth: 780, maxWidth: .infinity, minHeight: 300, maxHeight: .infinity)
     .background(WindowAttacher { AppWindowCoordinator.shared.attach($0) })
   }
 
