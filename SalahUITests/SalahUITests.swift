@@ -234,7 +234,7 @@ final class SalahUITests: XCTestCase {
 
     let name = app.staticTexts["Salah"].firstMatch
     XCTAssertTrue(name.waitForExistence(timeout: 10), app.windows.debugDescription)
-    XCTAssertTrue(app.staticTexts["Version 1.0.0 (8)"].exists, app.windows.debugDescription)
+    XCTAssertTrue(app.staticTexts["Version 1.0.0 (9)"].exists, app.windows.debugDescription)
     let credits = app.textViews.firstMatch
     XCTAssertTrue(credits.exists, app.windows.debugDescription)
     let text = credits.value as? String ?? ""

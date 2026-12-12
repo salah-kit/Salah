@@ -14,7 +14,7 @@ import UserNotifications
     ///   it only reads and shows the current status.
     /// - `AudioPlaybackController` doesn't send Music the Apple Event that pauses it while
     ///   an alert plays.
-    /// - The welcome's Allow buttons move on without asking.
+    /// - The welcome's Continue button moves on without asking.
     ///
     /// Nothing else changes: the app still installs the plan, posts due alerts and plays
     /// their sounds. Without permission, macOS just doesn't schedule or show those
@@ -30,7 +30,7 @@ import UserNotifications
 
     /// `-salah.debug.showsOnboarding YES`: show the welcome with all its
     /// pages, whatever was asked before, so a test can walk through it. With
-    /// `withoutSystemPromptsKey` its Allow buttons move on without asking.
+    /// `withoutSystemPromptsKey` its Continue button moves on without asking.
     static let showsOnboardingKey = "salah.debug.showsOnboarding"
 
     /// `-salah.debug.now 2026-06-02T13:19:00+03:00`: the minute Salah shows at launch,

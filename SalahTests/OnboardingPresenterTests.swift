@@ -21,14 +21,16 @@ struct OnboardingPresenterTests {
       notificationsUndetermined: { notificationsUndetermined })
   }
 
-  /// An unfinished welcome shows a page for each permission macOS hasn't asked for.
+  /// An unfinished welcome offers each feature macOS hasn't asked for.
   @Test func anUnfinishedWelcomeShowsWhatIsLeftToAsk() async {
     let preferences = Preferences(defaults: scratch.defaults)
     preferences.useCurrentLocation = true
     let presenter = makePresenter(
       preferences, locationUndetermined: true, notificationsUndetermined: true)
     let flow = await presenter.decide()
-    #expect(flow?.pages == [.welcome, .location, .notifications])
+    #expect(flow?.offersLocation == true)
+    #expect(flow?.offersNotifications == true)
+    #expect(flow?.requestsLocation == false)
     #expect(!preferences.onboardingCompleted, "Showing it doesn't finish it")
   }
 
@@ -111,7 +113,20 @@ struct OnboardingPresenterTests {
     presenter.choseCity()
     welcome.close()
     #expect(!preferences.useCurrentLocation)
-    #expect(await presenter.decide()?.pages == [.welcome, .notifications])
+    let resumed = await presenter.decide()
+    #expect(resumed?.offersLocation == false)
+    #expect(resumed?.offersNotifications == true)
+  }
+
+  @Test func resumingAfterNotNowStillSkipsNotifications() async {
+    let preferences = Preferences(defaults: scratch.defaults)
+    preferences.useCurrentLocation = true
+    preferences.notificationPromptDeferred = true
+    let presenter = makePresenter(
+      preferences, locationUndetermined: true, notificationsUndetermined: true)
+    let resumed = await presenter.decide()
+    #expect(resumed?.offersLocation == true)
+    #expect(resumed?.offersNotifications == false)
   }
 
   /// Salah follows the location on its own only once the welcome is done or macOS has

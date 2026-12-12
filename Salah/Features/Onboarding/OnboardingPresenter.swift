@@ -64,7 +64,9 @@ final class OnboardingPresenter {
     let forced = Self.isForced(preferences)
     guard forced || !preferences.onboardingCompleted else { return nil }
     let asksForLocation = forced || (preferences.useCurrentLocation && locationUndetermined())
-    let asksForNotifications = await notificationsUndetermined() || forced
+    let notificationsPending = await notificationsUndetermined()
+    let asksForNotifications =
+      forced || (notificationsPending && !preferences.notificationPromptDeferred)
     guard
       OnboardingFlow.isNeeded(
         asksForLocation: asksForLocation, asksForNotifications: asksForNotifications)
@@ -110,7 +112,7 @@ final class OnboardingPresenter {
     adopt(window)
     NSApp.activate()
     window.makeKeyAndOrderFront(nil)
-    AppLog.lifecycle.notice("onboarding shown pages=\(flow.pages.count, privacy: .public)")
+    AppLog.lifecycle.notice("onboarding shown")
   }
 
   /// Makes `window` the welcome's: Salah's window waits for it, and closing it ends it early.

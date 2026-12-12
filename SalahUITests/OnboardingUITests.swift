@@ -8,25 +8,48 @@ final class OnboardingUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  /// Welcome, location and notifications in turn; Choose a City… then Not Now end the
-  /// welcome on the Location pane, and the welcome's window is gone.
+  /// Current location goes directly to macOS. There is no custom location prompt.
   @MainActor
-  func testTheWelcomeWalksThroughItsPagesAndOpensSalah() throws {
-    finishWelcome(notificationButton: "Not Now")
+  func testTheWelcomeWalksThroughItsPagesAndOpensSalah() {
+    let app = launchWelcome(withoutPrompts: true)
+    let welcome = app.windows["Welcome to Salah"]
+    welcome.radioButtons["Current location"].click()
+    welcome.buttons["Continue"].click()
+    XCTAssertTrue(text("Hear the adhan at each prayer", in: welcome).waitForExistence(timeout: 5))
+    XCTAssertEqual(welcome.radioButtons.count, 0)
+    XCTAssertFalse(welcome.buttons["Not Now"].exists)
+    welcome.buttons["Continue"].click()
+    assertFinished(app, on: "Today")
+  }
+
+  @MainActor
+  func testManualCityAndNotNowSkipBothPrompts() {
+    let app = launchWelcome(withoutPrompts: true)
+    let welcome = app.windows["Welcome to Salah"]
+    XCTAssertEqual(welcome.radioButtons["Choose a City…"].value as? NSNumber, 1)
+    welcome.radioButtons["Not Now"].click()
+    welcome.buttons["Continue"].click()
+    assertFinished(app, on: "Location")
   }
 
   @MainActor
   func testAnsweringTheNotificationRequestFinishesSetup() {
-    finishWelcome(notificationButton: "Allow Notifications")
+    let app = launchWelcome(withoutPrompts: false)
+    let welcome = app.windows["Welcome to Salah"]
+    XCTAssertEqual(welcome.radioButtons["Choose a City…"].value as? NSNumber, 1)
+    welcome.buttons["Continue"].click()
+    XCTAssertTrue(text("Hear the adhan at each prayer", in: welcome).waitForExistence(timeout: 5))
+    welcome.buttons["Continue"].click()
+    assertFinished(app, on: "Location")
   }
 
   @MainActor
-  private func finishWelcome(notificationButton: String) {
+  private func launchWelcome(withoutPrompts: Bool) -> XCUIApplication {
     let app = XCUIApplication()
-    // Choose a City bypasses the location prompt. The quiet launch's notification
-    // center answers the actual request without changing the Mac's permission.
     app.launchArguments = SalahUITests.quietLaunch + ["-salah.debug.showsOnboarding", "YES"]
-    if ProcessInfo.processInfo.environment["SALAH_TEST_SYSTEM_NOTIFICATION_REPLY"] == "1" {
+    if withoutPrompts {
+      app.launchArguments += ["-salah.debug.withoutSystemPrompts", "YES"]
+    } else if ProcessInfo.processInfo.environment["SALAH_TEST_SYSTEM_NOTIFICATION_REPLY"] == "1" {
       app.launchArguments += ["-salah.debug.systemOnboardingNotifications", "YES"]
     }
     app.launch()
@@ -36,21 +59,15 @@ final class OnboardingUITests: XCTestCase {
     XCTAssertTrue(welcome.waitForExistence(timeout: 30), app.debugDescription)
     XCTAssertFalse(app.salahWindow.exists, "Salah's window waits for the welcome")
     XCTAssertTrue(text("Prayer times, calm and on time", in: welcome).exists)
+    return app
+  }
 
-    welcome.buttons["Continue"].click()
-    XCTAssertTrue(
-      text("Times for where you are", in: welcome).waitForExistence(timeout: 5),
-      welcome.debugDescription)
-    welcome.buttons["Choose a City…"].click()
-    XCTAssertTrue(
-      text("Hear the adhan at each prayer", in: welcome).waitForExistence(timeout: 5),
-      welcome.debugDescription)
-    welcome.buttons[notificationButton].click()
-
+  @MainActor
+  private func assertFinished(_ app: XCUIApplication, on pane: String) {
     let window = app.salahWindow
     XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
-    XCTAssertEqual(window.title, "Location", "Choose a City… ends on the Location pane")
-    XCTAssertFalse(welcome.exists)
+    XCTAssertEqual(window.title, pane)
+    XCTAssertFalse(app.windows["Welcome to Salah"].exists)
   }
 
   /// A text of the welcome by its words, a page's title (a heading) included.
