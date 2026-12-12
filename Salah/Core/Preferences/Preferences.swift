@@ -312,7 +312,7 @@ final class Preferences {
   }
 
   /// Whether the first launch's welcome is behind us. Until then, Salah asks for neither
-  /// location nor notifications by itself: the welcome asks, each on its own page.
+  /// location nor notifications by itself. The welcome handles both choices.
   var onboardingCompleted: Bool = false {
     didSet { defaults.set(onboardingCompleted, forKey: Key.onboardingCompleted) }
   }

@@ -67,6 +67,9 @@ final class OnboardingPresenter {
     let notificationsPending = await notificationsUndetermined()
     let asksForNotifications =
       forced || (notificationsPending && !preferences.notificationPromptDeferred)
+    // Setup may have closed after the city choice but before the search opened.
+    let resumesCitySearch = !forced && !preferences.useCurrentLocation && preferences.isDefaultPlace
+    if resumesCitySearch { coordinator().navigation.pane = .location }
     guard
       OnboardingFlow.isNeeded(
         asksForLocation: asksForLocation, asksForNotifications: asksForNotifications)
@@ -75,7 +78,8 @@ final class OnboardingPresenter {
       return nil
     }
     return OnboardingFlow(
-      asksForLocation: asksForLocation, asksForNotifications: asksForNotifications)
+      asksForLocation: asksForLocation, asksForNotifications: asksForNotifications,
+      resumesCitySearch: resumesCitySearch)
   }
 
   // MARK: - Window
@@ -143,6 +147,7 @@ final class OnboardingPresenter {
   /// nothing asks for it later, even if the welcome then closes early.
   func choseCity() {
     preferences.useCurrentLocation = false
+    coordinator().navigation.pane = .location
   }
 
   /// Closing the welcome early leaves it unfinished: Salah stays in the menu bar and asks for

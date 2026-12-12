@@ -18,13 +18,15 @@ struct OnboardingFlow: Equatable {
   /// Only offer choices for permissions macOS hasn't already decided.
   let offersLocation: Bool
   let offersNotifications: Bool
+  private let resumesCitySearch: Bool
   var useCurrentLocation = false
   var defersNotifications = false
   private(set) var page = Page.welcome
 
-  init(asksForLocation: Bool, asksForNotifications: Bool) {
+  init(asksForLocation: Bool, asksForNotifications: Bool, resumesCitySearch: Bool = false) {
     offersLocation = asksForLocation
     offersNotifications = asksForNotifications
+    self.resumesCitySearch = resumesCitySearch
   }
 
   var requestsLocation: Bool { offersLocation && useCurrentLocation }
@@ -43,7 +45,7 @@ struct OnboardingFlow: Equatable {
       page = .notifications
       return nil
     }
-    return choosesCity ? .location : .today
+    return choosesCity || resumesCitySearch ? .location : .today
   }
 
   /// Marks the welcome done and returns the pane Salah's window opens on. Choose a City…

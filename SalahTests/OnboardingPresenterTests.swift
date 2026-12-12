@@ -113,9 +113,41 @@ struct OnboardingPresenterTests {
     presenter.choseCity()
     welcome.close()
     #expect(!preferences.useCurrentLocation)
-    let resumed = await presenter.decide()
+    let nextLaunch = makePresenter(
+      Preferences(defaults: scratch.defaults), locationUndetermined: true,
+      notificationsUndetermined: true)
+    var resumed = await nextLaunch.decide()
     #expect(resumed?.offersLocation == false)
     #expect(resumed?.offersNotifications == true)
+    #expect(resumed?.advance() == nil)
+    #expect(resumed?.advance() == .location)
+  }
+
+  @Test func closingBeforeCitySearchKeepsTheLocationPaneForTheNextOpen() async {
+    let preferences = Preferences(defaults: scratch.defaults)
+    let coordinator = AppWindowCoordinator(
+      presence: PresenceCounter(), defaults: scratch.defaults, startOnboarding: { $0() })
+    let presenter = OnboardingPresenter(
+      preferences: preferences, coordinator: { coordinator },
+      locationUndetermined: { true }, notificationsUndetermined: { false })
+    presenter.choseCity()
+    #expect(coordinator.navigation.pane == .location)
+
+    // A later launch may have no permissions left to ask about.
+    coordinator.navigation.pane = .today
+    #expect(await presenter.decide() == nil)
+    #expect(coordinator.navigation.pane == .location)
+  }
+
+  @Test func anExistingManualCityDoesNotReopenSearch() async {
+    let preferences = Preferences(defaults: scratch.defaults)
+    preferences.useCurrentLocation = false
+    preferences.city = "Cairo"
+    let presenter = makePresenter(
+      preferences, locationUndetermined: true, notificationsUndetermined: true)
+    var flow = await presenter.decide()
+    #expect(flow?.advance() == nil)
+    #expect(flow?.advance() == .today)
   }
 
   @Test func resumingAfterNotNowStillSkipsNotifications() async {
