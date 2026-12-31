@@ -192,8 +192,9 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
 
     XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 5 of 6")
     tap("onboarding.calculation.all", in: app)
-    // Done is in the sheet's navigation bar. A list-reveal swipe can dismiss the sheet.
-    let done = app.navigationBars.buttons["onboarding.calculation.done"]
+    // iPhone Duo puts Done at the sheet's side, outside its navigation bar. Tap it directly: a
+    // list-reveal swipe can dismiss the sheet.
+    let done = element("onboarding.calculation.done", in: app)
     XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 10))
     capture("iPhone-English-Onboarding-All-Methods", in: app)
     done.tap()
