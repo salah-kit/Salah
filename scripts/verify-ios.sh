@@ -1,10 +1,22 @@
 #!/bin/bash
 # The same unsigned build and simulator journeys run locally and on hosted CI.
+#
+# Without an argument this runs everything for a family. For the iPhone that ran into the
+# 90-minute limit of a CI job, so CI gives it two jobs: "core" runs the family's core journeys,
+# and "rest" runs all that "core" doesn't.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 source scripts/identity.sh
 family="${SALAH_IOS_SIMULATOR_FAMILY:-iPhone}"
+part="${1:-all}"
+case "$part" in
+  all | core | rest) ;;
+  *)
+    echo "usage: SALAH_IOS_SIMULATOR_FAMILY=iPhone|iPad|Duo verify-ios.sh [core | rest]" >&2
+    exit 64
+    ;;
+esac
 derived_path="${SALAH_IOS_DERIVED_DATA:-.derived/ios-$family}"
 run_stamp="$(date +%Y%m%d-%H%M%S)-$$"
 results="$derived_path/Results/$run_stamp"
@@ -12,7 +24,7 @@ mkdir -p "$results"
 
 # Ad-hoc simulator signing never needs an Apple Developer membership. A generic device
 # build additionally catches SDK and extension integration that is device-specific.
-if [[ "$family" == iPhone ]]; then
+if [[ "$family" == iPhone && "$part" != core ]]; then
   xcodebuild build -jobs 4 -project Salah.xcodeproj -scheme SalahIOS -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$derived_path" \
     CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= "${identity[@]}"
@@ -57,16 +69,17 @@ case "$family" in
   *) core_class=IOSCoreJourneys ;;
 esac
 
-xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOS \
-  -destination "platform=iOS Simulator,id=$simulator_id" \
-  -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
-  -resultBundlePath "$results/Unit.xcresult" \
-  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}"
-xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOSUITests \
-  -destination "platform=iOS Simulator,id=$simulator_id" \
-  -only-testing:"SalahIOSUITests/$core_class" \
-  -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
-  -resultBundlePath "$results/Journeys.xcresult" \
+if [[ "$part" != core ]]; then
+  xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOS \
+    -destination "platform=iOS Simulator,id=$simulator_id" \
+    -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
+    -resultBundlePath "$results/Unit.xcresult" \
+    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}"
+fi
+
+# One build serves all the journeys below.
+xcodebuild build-for-testing -jobs 4 -project Salah.xcodeproj -scheme SalahIOSUITests \
+  -destination "platform=iOS Simulator,id=$simulator_id" -derivedDataPath "$derived_path" \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}"
 
 # Xcode embeds these simulated entitlements in the simulator executables; their ad-hoc
@@ -95,6 +108,20 @@ python3 scripts/check-identity.py "$app_group" \
 ui_test_info="$derived_path/Build/Products/Debug-iphonesimulator/SalahIOSUITests-Runner.app/PlugIns/SalahIOSUITests.xctest/Info.plist"
 test "$(plutil -extract AppBundleIdentifier raw -o - "$ui_test_info")" = "$bundle_identifier"
 
+journeys() { # <class or class/test> <name of its result bundle>
+  xcodebuild test-without-building -project Salah.xcodeproj -scheme SalahIOSUITests \
+    -destination "platform=iOS Simulator,id=$simulator_id" -only-testing:"SalahIOSUITests/$1" \
+    -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
+    -resultBundlePath "$results/$2.xcresult" "${identity[@]}"
+}
+
+if [[ "$part" != rest ]]; then
+  journeys "$core_class" Journeys
+fi
+if [[ "$part" == core ]]; then
+  exit 0
+fi
+
 # Notification authorization belongs to the installed app, not its preferences.
 # Each permission journey must see a genuinely fresh system alert. Reinstall only
 # this task's app between cases; never reset permissions on another simulator.
@@ -105,20 +132,10 @@ for permission_test in \
   testSilentSetupGoesBackAndAsksWhenAnAlertIsTurnedOn \
   testDeniedNotificationsRecoverFromSystemSettings; do
   xcrun simctl uninstall "$simulator_id" "$bundle_identifier"
-  xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOSUITests \
-    -destination "platform=iOS Simulator,id=$simulator_id" \
-    -only-testing:"SalahIOSUITests/IOSPermissionJourneys/$permission_test" \
-    -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
-    -resultBundlePath "$results/$permission_test.xcresult" \
-    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}"
+  journeys "IOSPermissionJourneys/$permission_test" "$permission_test"
 done
 
 # Exercise production composition with its real App Group and no Debug fixture
 # or test-preferences overrides, after a fresh install of this task's app.
 xcrun simctl uninstall "$simulator_id" "$bundle_identifier"
-xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahIOSUITests \
-  -destination "platform=iOS Simulator,id=$simulator_id" \
-  -only-testing:SalahIOSUITests/IOSProductionJourneys \
-  -parallel-testing-enabled NO -derivedDataPath "$derived_path" \
-  -resultBundlePath "$results/Production.xcresult" \
-  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= "${identity[@]}"
+journeys IOSProductionJourneys Production

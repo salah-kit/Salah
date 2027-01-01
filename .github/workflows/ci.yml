@@ -100,13 +100,18 @@ jobs:
           if-no-files-found: ignore
 
   ios-build-and-test:
-    name: iOS (${{ matrix.family }})
+    name: iOS (${{ matrix.name }})
     runs-on: xcode-27
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        family: [iPhone, iPad, Duo]
+        # In one job, everything for the iPhone ran into the time limit.
+        include:
+          - { name: iPhone, family: iPhone, part: rest }
+          - { name: iPhone core journeys, family: iPhone, part: core }
+          - { name: iPad, family: iPad, part: all }
+          - { name: Duo, family: Duo, part: all }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -126,20 +131,23 @@ jobs:
             xcodebuild -downloadPlatform watchOS
           fi
 
-      # The iPhone job also builds the Release app and embedded widget for a
+      # The first iPhone job also builds the Release app and embedded widget for a
       # generic device, unsigned. Every family runs logic and real-app journeys;
       # Duo runs on iPhone Duo, which needs the iOS 27.1 simulator runtime.
       # The script creates and deletes its own simulator and needs no paid team.
       - name: Build and test iOS
+        # Less than the job's limit, so that the upload below still runs when a test hangs.
+        # It gets the result bundles that are finished by then.
+        timeout-minutes: 80
         env:
           SALAH_IOS_SIMULATOR_FAMILY: ${{ matrix.family }}
-        run: bash scripts/verify-ios.sh
+        run: bash scripts/verify-ios.sh ${{ matrix.part }}
 
       - name: Upload iOS test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ios-results-${{ matrix.family }}
+          name: ios-results-${{ matrix.family }}${{ matrix.part == 'core' && '-core' || '' }}
           path: .derived/ios-${{ matrix.family }}/Results
           include-hidden-files: true
           if-no-files-found: ignore
