@@ -249,6 +249,71 @@ nonisolated final class TVCoreJourneys: XCTestCase {
     XCTAssertTrue(element("settings.madhab", in: app).label.contains("Hanafi"))
   }
 
+  /// VoiceOver's voices leave a minus sign out, so a prayer moved earlier and a Hijri date moved
+  /// back say theirs in words, on the page to choose from and in the row that shows the choice.
+  @MainActor
+  func testAnEarlierPrayerAndDateSayTheirMinusInWords() throws {
+    var journey = TVJourneyApp()
+    journey.route = "settings"
+    journey.launch()
+    let app = journey.app
+    continueAfterFailure = true
+
+    /// Brings focus to a row, wherever in the list it is now.
+    func focus(_ row: XCUIElement, _ name: String) {
+      let hasFocus: @MainActor @Sendable () -> Bool = { self.hasFocus(row, in: app) }
+      // A page that comes up gives one of its rows focus.
+      XCTAssertTrue(
+        waitUntil(timeout: 3, hasFocus) || press(.down, until: hasFocus)
+          || press(.up, until: hasFocus), "Focus didn't reach \(name)")
+    }
+
+    /// What the amount that has focus says. Nothing while its page comes up.
+    func focusedAmount() -> String? {
+      let row = focused(in: app)
+      guard row.exists else { return nil }
+      let amount = row.elementType == .cell ? row.buttons.firstMatch : row
+      guard amount.exists else { return nil }
+      let label = amount.label
+      return label.contains(/^((−|\+|minus )?\d+ (min|day)|No adjustment$)/) ? label : nil
+    }
+
+    /// Chooses an amount below zero and returns what it says: the one that has focus, or the next
+    /// above it. A long page opens at its first amount, a short one at the current choice.
+    func chooseLessThanZero() throws -> String {
+      XCTAssertTrue(waitUntil(timeout: 10) { focusedAmount() != nil }, "No amount has focus")
+      press(.up, until: { focusedAmount()?.contains(/^(−|minus )/) == true })
+      let amount = focusedAmount() ?? ""
+      XCTAssertNotNil(
+        amount.wholeMatch(of: /minus \d+ (minutes?|days?)/), "“\(amount)” has no minus in words")
+      remote.press(.select)
+      let option = app.buttons.matching(NSPredicate(format: "label == %@", amount)).firstMatch
+      XCTAssertTrue(waitUntil { option.isSelected }, "“\(amount)” wasn't selected")
+      try assertEveryMinusIsAWord(in: app)
+      return amount
+    }
+
+    focus(element("settings.adjustments", in: app), "Adjustments")
+    remote.press(.select)
+    let fajr = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fajr")).firstMatch
+    focus(fajr, "Fajr")
+    remote.press(.select)
+    let minutes = try chooseLessThanZero()
+    capture("adjustment-minus", in: app)
+    remote.press(.menu)
+    XCTAssertTrue(waitUntil { fajr.label.contains(minutes) }, fajr.label)
+    try assertEveryMinusIsAWord(in: app)
+    remote.press(.menu)
+
+    let hijri = element("settings.hijri", in: app)
+    focus(hijri, "Hijri date")
+    remote.press(.select)
+    let days = try chooseLessThanZero()
+    remote.press(.menu)
+    XCTAssertTrue(waitUntil { hijri.label.contains(days) }, hijri.label)
+    try assertEveryMinusIsAWord(in: app)
+  }
+
   @MainActor
   func testAboutScrollsToTheSourceCode() {
     var journey = TVJourneyApp()

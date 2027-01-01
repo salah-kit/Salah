@@ -434,6 +434,52 @@ nonisolated final class IOSCoreJourneys: XCTestCase {
     capture("iPhone-Arabic-Dark-Accessibility-Sound", in: app)
   }
 
+  /// VoiceOver's voices leave a minus sign out, so a prayer moved earlier and a Hijri date moved
+  /// back say theirs in words, wherever Settings shows them.
+  @MainActor
+  func testAnEarlierPrayerAndDateSayTheirMinusInWords() throws {
+    continueAfterFailure = true
+    let journey = IOSJourneyApp()
+    journey.launch()
+    let app = journey.app
+    defer { app.terminate() }
+
+    tap("tab.settings", in: app)
+    tap("settings.adjustments", in: app)
+    decrement("adjustment.fajr", in: app)
+    XCTAssertEqual(value("adjustment.fajr", in: app), "minus 1 minute")
+    try assertEveryMinusIsAWord(in: app)
+    decrement("hijri.offset", in: app)
+    XCTAssertEqual(value("hijri.offset", in: app), "minus 1 day")
+    try assertEveryMinusIsAWord(in: app)
+    capture("iPhone-English-Earlier-Prayer-And-Date", in: app)
+    back(in: app)
+
+    tap("settings.language", in: app)
+    tap("language.arabic", in: app)
+    back(in: app)
+    try assertEveryMinusIsAWord(in: app)
+    tap("settings.adjustments", in: app)
+    XCTAssertEqual(value("adjustment.fajr", in: app), "ناقص دقيقة")
+    try assertEveryMinusIsAWord(in: app)
+    reveal(element("hijri.offset", in: app), in: app)
+    XCTAssertEqual(value("hijri.offset", in: app), "ناقص يوم")
+    try assertEveryMinusIsAWord(in: app)
+
+    // At the accessibility sizes a row has its value beneath its title, in a text of its own.
+    app.terminate()
+    var larger = journey
+    larger.extraArguments = [
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+    ]
+    larger.launch(reset: false)
+    tap("tab.settings", in: app)
+    tap("settings.adjustments", in: app)
+    // It's the first row. Scrolling to it while the page comes up would leave it behind.
+    XCTAssertEqual(value("adjustment.fajr", in: app), "ناقص دقيقة")
+    try assertEveryMinusIsAWord(in: app)
+  }
+
   @MainActor
   func testAboutSeparatesSupportAndSourceAndReachesPrivacyPolicy() {
     let journey = IOSJourneyApp()

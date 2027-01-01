@@ -104,6 +104,7 @@ struct IOSPrayerRow: View {
         Text(verbatim: dayOffset)
           .font(.caption2.weight(.semibold))
           .foregroundStyle(IOSTheme.labelSecondary)
+          .accessibilityLabel(SalahText.spokenMinus(dayOffset, locale: locale))
       }
     }
   }

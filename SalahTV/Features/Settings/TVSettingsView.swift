@@ -117,6 +117,7 @@ struct TVSettingsView: View {
           Text(verbatim: value)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .accessibilityLabel(SalahText.spokenMinus(value, locale: store.locale))
         }
       }
     }

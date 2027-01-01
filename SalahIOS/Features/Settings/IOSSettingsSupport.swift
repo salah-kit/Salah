@@ -77,7 +77,8 @@ extension IOSAppStore {
   }
 }
 
-/// Native list rows keep their layout readable at the accessibility text sizes.
+/// Native list rows keep their layout readable at the accessibility text sizes. A value or a
+/// subtitle can hold a negative number, so VoiceOver gets both with the minus in words.
 struct IOSSettingsRow: View {
   let title: String
   var value: String? = nil
@@ -87,6 +88,7 @@ struct IOSSettingsRow: View {
   var jumuah = false
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.locale) private var locale
 
   var body: some View {
     HStack(spacing: 12) {
@@ -107,7 +109,9 @@ struct IOSSettingsRow: View {
         VStack(alignment: .leading, spacing: 4) {
           titleAndSubtitle
           if let value, !value.isEmpty {
-            Text(value).foregroundStyle(IOSTheme.labelSecondary)
+            Text(value)
+              .foregroundStyle(IOSTheme.labelSecondary)
+              .accessibilityLabel(SalahText.spokenMinus(value, locale: locale))
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,6 +123,7 @@ struct IOSSettingsRow: View {
             .foregroundStyle(IOSTheme.labelSecondary)
             .multilineTextAlignment(.trailing)
             .layoutPriority(1)
+            .accessibilityLabel(SalahText.spokenMinus(value, locale: locale))
         }
       }
     }
@@ -134,6 +139,7 @@ struct IOSSettingsRow: View {
           .font(.footnote)
           .foregroundStyle(IOSTheme.labelSecondary)
           .fixedSize(horizontal: false, vertical: true)
+          .accessibilityLabel(SalahText.spokenMinus(subtitle, locale: locale))
       }
     }
   }
