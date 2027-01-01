@@ -65,16 +65,8 @@ struct IOSPrayerAlertsSettingsView: View {
             .accessibilityIdentifier("alerts.scheduledCount")
             .accessibilityValue(String(report.confirmed.count))
             if let day = notifications.lastFullyScheduledDay(in: store.timeZone) {
-              Text(
-                copy.format(
-                  "Scheduled through %@. Salah adds the next days by itself, and tells you if it can’t.",
-                  "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك.",
-                  day.start(in: store.timeZone).formatted(
-                    Date.FormatStyle(
-                      date: .abbreviated, time: .omitted, locale: store.locale,
-                      timeZone: store.timeZone)))
-              )
-              .accessibilityIdentifier("alerts.coverage")
+              Text(coverage(through: day))
+                .accessibilityIdentifier("alerts.coverage")
               if store.preferences.useCurrentLocation {
                 Text(
                   copy.text(
@@ -107,6 +99,27 @@ struct IOSPrayerAlertsSettingsView: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await notifications.refreshAuthorization() } }
     }
+  }
+
+  /// How long the alerts last. With many reminders, those end before the prayer times' own.
+  private func coverage(through day: CivilDay) -> String {
+    guard let prayerDay = notifications.lastDayOfPrayerTimes(in: store.timeZone), prayerDay > day
+    else {
+      return copy.format(
+        "Scheduled through %@. Salah adds the next days by itself, and tells you if it can’t.",
+        "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك.",
+        date(day))
+    }
+    return copy.format(
+      "Prayer-time alerts are scheduled through %@, reminders through %@. Salah adds the next days by itself, and tells you if it can’t.",
+      "تنبيهات أوقات الصلاة مجدولة حتى %@، والتذكيرات حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك.",
+      date(prayerDay), date(day))
+  }
+
+  private func date(_ day: CivilDay) -> String {
+    day.start(in: store.timeZone).formatted(
+      Date.FormatStyle(
+        date: .abbreviated, time: .omitted, locale: store.locale, timeZone: store.timeZone))
   }
 
   private func enabled(_ alerts: IOSPrayerAlertSettings) -> String {

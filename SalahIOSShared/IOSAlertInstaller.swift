@@ -16,10 +16,40 @@ extension UNUserNotificationCenter: IOSAlertCenter {}
 nonisolated struct IOSAlertInstallation: Sendable {
   var plan: NotificationPlan
   var report: NotificationApplyReport
+  /// Until when iOS confirmed every alert at a prayer time itself; `nil` if none is enabled.
+  /// Reminders can end sooner.
+  var prayerTimesCoveredUntil: Date?
 }
 
-/// Installs Salah's alerts with iOS: the nearest ones, as many as iOS holds, and the two notices
-/// that ask the person to renew them should nothing else do it.
+nonisolated extension PlannedAlert {
+  /// Whether it comes when a prayer begins. Reminders don't, and sunrise is no prayer.
+  var isAtPrayerTime: Bool { kind == .atTime && event.kind != .sunrise }
+}
+
+/// How far some of the enabled alerts reach.
+nonisolated struct IOSAlertReach: Equatable {
+  /// When the first alert is due that isn't among them.
+  var gap: Date
+  /// When the first one is due after the last of them.
+  var end: Date
+  /// Whether reminders are missing a day or more before that.
+  var remindersEndFirst: Bool
+
+  init(
+    of isThere: (PlannedAlert) -> Bool, in enabled: [PlannedAlert], until rangeEnd: Date
+  ) {
+    let missing = enabled.first { !isThere($0) }
+    let next = (enabled.lastIndex(where: isThere) ?? -1) + 1
+    gap = missing?.fireDate ?? rangeEnd
+    end = next < enabled.count ? enabled[next].fireDate : rangeEnd
+    remindersEndFirst =
+      end.timeIntervalSince(gap) >= 86_400 && missing?.isAtPrayerTime == false
+  }
+}
+
+/// Installs Salah's alerts with iOS, as many as iOS holds: a week of those at the prayer times
+/// themselves, then the nearest others. Behind them come the notices that ask the person to
+/// renew them should nothing else do it.
 ///
 /// The app and its widget extension both install them. The plan follows from the saved settings
 /// and the time alone, so it's the same in either process, and whichever of them iOS runs next
@@ -29,6 +59,8 @@ nonisolated struct IOSAlertInstaller: Sendable {
   static let namespace = "prayers"
   /// iOS keeps this many pending notifications of an app and drops the others.
   static let systemLimit = 64
+  /// How long the alerts at the prayer times themselves come before any reminder gets a place.
+  static let protectedTime: TimeInterval = 7 * 86_400
 
   /// Kept in the system log, where a check on a device can read what each process installed.
   private static let logger = Logger(
@@ -78,22 +110,29 @@ nonisolated struct IOSAlertInstaller: Sendable {
     let others = pending.filter {
       !Self.owns($0.identifier) && !IOSLastCall.identifiers.contains($0.identifier)
     }.count
-    let places = max(0, Self.systemLimit - IOSLastCall.identifiers.count - others)
+    let places = max(0, Self.systemLimit - 2 - others)
     let window = Self.window(filling: places, for: preferences)
     let planner = AlertPlanner()
     let alerts = try planner.schedule(
       schedule, namespace: Self.namespace, from: now, to: now.addingTimeInterval(window),
       maximumReminderOffset: .seconds(120 * 60)
     ) { IOSNotificationPolicy.settings(for: $0, preferences: preferences, hasClip: hasClip) }
-    // With the whole window near term, no alert is left out while a later one is installed.
     var plan = planner.notificationPlan(
       alerts, from: now,
       budget: AlertBudget(
-        maxPending: places, nearTermWindow: .seconds(window), horizon: .seconds(window)))
+        maxPending: .max, nearTermWindow: .seconds(window), horizon: .seconds(window)))
+    let enabled = plan.alerts
+    plan.alerts = Self.selection(of: enabled, places: places, from: now)
+    // Where the reminders end first, they get a notice of their own, which takes a place.
+    if Self.reach(of: plan, in: enabled).remindersEndFirst {
+      plan.alerts = Self.selection(of: enabled, places: places - 1, from: now)
+    }
     if !isOpen, preferences.hasEnabledAlerts, hasLeftPlace {
       guard let ending = Self.ending(plan, with: pending) else { return nil }
       plan = ending
     }
+    let planned = Self.reach(of: plan, in: enabled)
+    plan.coveredUntil = min(plan.coveredUntil, planned.gap)
     let isAllowed = Self.isAllowed(await center.authorizationStatus())
     guard await isCurrent() else { return nil }
     let notices = IOSNotices(
@@ -105,12 +144,14 @@ nonisolated struct IOSAlertInstaller: Sendable {
       await notices.clear(IOSLastCall.identifiers)
     } else if isAllowed {
       await prepareLastCall(
-        with: notices, for: plan, in: pending, all: alerts.alerts, preferences: preferences)
-      // The second notice waits behind every alert there is or will be, so that it never says
-      // that they have stopped while they still come.
+        with: notices, for: plan, reach: planned, in: pending, all: enabled,
+        preferences: preferences)
+      // One that's no longer needed would take the place of an alert.
+      if !planned.remindersEndFirst { await notices.cancel([IOSLastCall.prayersIdentifier]) }
+      // The last notice waits behind every alert there is or will be, so that it never says that
+      // they have stopped while they still come.
       let last = pending.filter { Self.owns($0.identifier) }.compactMap(Self.date(of:))
-      await setSecondNotice(
-        with: notices, behind: (last + plan.alerts.map(\.fireDate)).max() ?? now)
+      await setEnded(with: notices, behind: (last + plan.alerts.map(\.fireDate)).max() ?? now)
     }
     // The scheduler takes the plan that reaches it last for the newest.
     guard await isCurrent() else { return nil }
@@ -120,12 +161,14 @@ nonisolated struct IOSAlertInstaller: Sendable {
     // With notifications off, iOS keeps the alerts and tells Salah nothing about them.
     if isAllowed, var held = try? await center.pendingNotificationRequests() {
       while preferences.hasEnabledAlerts, await isCurrent() {
-        await setLastCall(
-          with: notices, behind: held, plan: plan, report: report, all: alerts.alerts,
+        let end = plan.effectiveRange.end
+        let reach = IOSAlertReach(of: isThere(in: held), in: enabled, until: end)
+        await setNotices(
+          with: notices, behind: held, reach: reach, plan: plan, report: report,
           preferences: preferences)
         // Meanwhile, an open Salah can have added alerts that this plan leaves out.
         guard let latest = try? await center.pendingNotificationRequests(),
-          firstMissing(of: alerts.alerts, in: latest) != firstMissing(of: alerts.alerts, in: held)
+          IOSAlertReach(of: isThere(in: latest), in: enabled, until: end) != reach
         else { break }
         held = latest
       }
@@ -133,18 +176,51 @@ nonisolated struct IOSAlertInstaller: Sendable {
         "Installed \(held.filter { Self.owns($0.identifier) }.count, privacy: .public) alerts in \(ContinuousClock.now - started, privacy: .public)"
       )
     }
-    return IOSAlertInstallation(plan: plan, report: report)
+    let confirmed = Set(report.confirmed)
+    let prayerTimes = enabled.filter(\.isAtPrayerTime)
+    return IOSAlertInstallation(
+      plan: plan, report: report,
+      prayerTimesCoveredUntil: prayerTimes.isEmpty
+        ? nil
+        : prayerTimes.first { !confirmed.contains($0.occurrenceID) }?.fireDate
+          ?? plan.effectiveRange.end)
+  }
+
+  /// The alerts that get one of the places, in order: those at the prayer times themselves for a
+  /// week, and then the nearest of the others. Up to eight alerts a day, none is left out while
+  /// a later one gets a place.
+  static func selection(
+    of enabled: [PlannedAlert], places: Int, from now: Date
+  ) -> [PlannedAlert] {
+    let week = now.addingTimeInterval(protectedTime)
+    func comesFirst(_ alert: PlannedAlert) -> Bool { alert.isAtPrayerTime && alert.fireDate < week }
+    var left = places - enabled.filter(comesFirst).count
+    let selected = enabled.filter { alert in
+      if comesFirst(alert) { return true }
+      left -= 1
+      return left >= 0
+    }
+    return Array(selected.prefix(max(0, places)))
+  }
+
+  private static func reach(
+    of plan: NotificationPlan, in enabled: [PlannedAlert]
+  ) -> IOSAlertReach {
+    let planned = Set(plan.alerts.map(\.id))
+    return IOSAlertReach(
+      of: { planned.contains($0.id) }, in: enabled, until: plan.effectiveRange.end)
   }
 
   /// Has the last call no longer say that another settings' alerts are all there, and moves it
   /// before the earliest alert that iOS doesn't hold yet. For one that's about to be installed,
   /// it leaves at least a day.
   private func prepareLastCall(
-    with notices: IOSNotices, for plan: NotificationPlan, in pending: [UNNotificationRequest],
-    all alerts: [PlannedAlert], preferences: IOSPreferences
+    with notices: IOSNotices, for plan: NotificationPlan, reach planned: IOSAlertReach,
+    in pending: [UNNotificationRequest], all alerts: [PlannedAlert], preferences: IOSPreferences
   ) async {
     let last = IOSLastCall.Pending(in: pending)
-    let gap = firstMissing(of: alerts, in: pending).flatMap { missing in
+    let isThere = isThere(in: pending)
+    let gap = alerts.first { !isThere($0) }.flatMap { missing in
       let tomorrow = notices.now.addingTimeInterval(86_400)
       let isPlanned = plan.alerts.contains(missing)
       return notices.lastCallDate(
@@ -154,21 +230,27 @@ nonisolated struct IOSAlertInstaller: Sendable {
     guard let date = [last?.date, gap].compactMap({ $0 }).min(),
       speaksForOthers || date != last?.date
     else { return }
-    await notices.put(IOSLastCall.request(at: date, content: notices.content))
+    await notices.put(
+      IOSLastCall.request(
+        planned.remindersEndFirst ? .remindersEnd : .alertsEnd, at: date, content: notices.content))
   }
 
-  /// Moves both notices behind the alerts iOS holds now, and has the last call say whose they
-  /// are once all of the plan's are there. Notices that already arrived are no longer true, so
-  /// they go.
-  private func setLastCall(
-    with notices: IOSNotices, behind held: [UNNotificationRequest], plan: NotificationPlan,
-    report: NotificationApplyReport, all alerts: [PlannedAlert], preferences: IOSPreferences
+  /// Moves the notices to where the alerts iOS holds now end, and has the last call say whose
+  /// they are once all of the plan's are there. Notices that already arrived are no longer true,
+  /// so they go.
+  private func setNotices(
+    with notices: IOSNotices, behind held: [UNNotificationRequest], reach: IOSAlertReach,
+    plan: NotificationPlan, report: NotificationApplyReport, preferences: IOSPreferences
   ) async {
-    let end = firstMissing(of: alerts, in: held)?.fireDate ?? plan.effectiveRange.end
-    await setSecondNotice(with: notices, behind: end)
-    guard let date = notices.lastCallDate(before: end) else {
+    await setEnded(with: notices, behind: reach.end)
+    if reach.remindersEndFirst, let date = notices.lastCallDate(before: reach.end) {
+      await notices.put(IOSLastCall.prayersRequest(at: date, content: notices.content))
+    } else {
+      await notices.cancel([IOSLastCall.prayersIdentifier])
+    }
+    guard let date = notices.lastCallDate(before: reach.gap) else {
       // It's too late to ask before the end. One that would come after it says something untrue.
-      if let last = IOSLastCall.Pending(in: held), last.date >= end {
+      if let last = IOSLastCall.Pending(in: held), last.date >= reach.gap {
         await notices.cancel([IOSLastCall.identifier])
       }
       return
@@ -177,33 +259,32 @@ nonisolated struct IOSAlertInstaller: Sendable {
     let wasTurnedAway = report.failures.values.contains {
       if case .addFailed = $0 { true } else { false }
     }
-    let isComplete = !wasTurnedAway && firstMissing(of: plan.alerts, in: held) == nil
+    let isComplete = !wasTurnedAway && plan.alerts.allSatisfy(isThere(in: held))
     await notices.put(
       IOSLastCall.request(
-        at: date, content: notices.content, installed: isComplete ? notices.now : nil,
-        alerts: plan.alerts.count, settings: preferences.fingerprint))
+        reach.remindersEndFirst ? .remindersEnd : .alertsEnd, at: date, content: notices.content,
+        installed: isComplete ? notices.now : nil, alerts: plan.alerts.count,
+        settings: preferences.fingerprint))
     await notices.clear(IOSLastCall.identifiers)
   }
 
-  private func setSecondNotice(with notices: IOSNotices, behind end: Date) async {
+  private func setEnded(with notices: IOSNotices, behind end: Date) async {
     await notices.put(
-      IOSLastCall.secondRequest(
+      IOSLastCall.endedRequest(
         at: IOSLastCall.date(after: end, in: notices.timeZone), content: notices.content))
   }
 
-  /// The first alert iOS doesn't hold for its time. One whose time came before it was asked
-  /// isn't missing: it has arrived.
-  private func firstMissing(
-    of alerts: [PlannedAlert], in pending: [UNNotificationRequest]
-  ) -> PlannedAlert? {
+  /// Tells whether iOS holds an alert for its time. One whose time came before it was asked has
+  /// arrived, so it isn't missing either.
+  private func isThere(in pending: [UNNotificationRequest]) -> (PlannedAlert) -> Bool {
     let now = now()
     let held = Dictionary(
       pending.map { ($0.identifier, Self.date(of: $0)) }, uniquingKeysWith: { first, _ in first })
-    return alerts.first { alert in
-      guard alert.fireDate > now else { return false }
-      guard let date = held[alert.id.requestIdentifier(prefix: Self.prefix)] else { return true }
+    return { alert in
+      guard alert.fireDate > now else { return true }
+      guard let date = held[alert.id.requestIdentifier(prefix: Self.prefix)] else { return false }
       // A request's time is its alert's, rounded up to a whole second.
-      return date.map { abs($0.timeIntervalSince(alert.fireDate)) > 1 } ?? false
+      return date.map { abs($0.timeIntervalSince(alert.fireDate)) <= 1 } ?? true
     }
   }
 
@@ -225,22 +306,20 @@ nonisolated struct IOSAlertInstaller: Sendable {
       return nil
     }
     var plan = plan
-    if let first = plan.alerts.first(where: { $0.fireDate > last }) {
-      plan.coveredUntil = min(plan.coveredUntil, first.fireDate)
-    }
     plan.alerts.removeAll { $0.fireDate > last }
     return plan
   }
 
-  /// How far ahead to plan: far enough to fill every place iOS has. Three alerts a day last for
-  /// three weeks, and Fajr's alone for two months.
+  /// How far ahead to plan: far enough to fill every place iOS has, and past the week of the
+  /// prayer times' own alerts. Three alerts a day last for three weeks, and Fajr's alone for two
+  /// months.
   static func window(filling places: Int, for preferences: IOSPreferences) -> TimeInterval {
     let daily = PrayerKind.allCases.reduce(0) { count, kind in
       let alerts = preferences.alerts(for: kind)
       return count
         + [alerts.atTime, alerts.beforeEnabled, alerts.afterEnabled].filter { $0 }.count
     }
-    return Double(places / max(1, daily) + 2) * 86_400
+    return max(Double(places / max(1, daily) + 2) * 86_400, protectedTime + 2 * 86_400)
   }
 
   /// Whether iOS accepts alerts from Salah.
@@ -287,8 +366,9 @@ nonisolated private struct IOSNotices: Sendable {
   }
 }
 
-/// The last resort: two notices that ask the person to renew the alerts, one shortly before they
-/// run out and one a day after that, for somebody who missed the first.
+/// The last resort: notices that ask the person to renew the alerts, one shortly before the first
+/// is missing and one a day after the last, for somebody who missed the other. Where reminders
+/// end a day or more before the prayer times' own alerts, another one comes before those end.
 ///
 /// Every installation moves them behind the alerts it installed. So they arrive only when nothing
 /// renewed the alerts all that time: iOS ran neither Salah nor its widget, and the person
@@ -296,8 +376,14 @@ nonisolated private struct IOSNotices: Sendable {
 /// alerts in the background.
 nonisolated enum IOSLastCall {
   static let identifier = IOSAlertInstaller.prefix + "last-call"
+  static let prayersIdentifier = IOSAlertInstaller.prefix + "last-prayers"
   static let endedIdentifier = IOSAlertInstaller.prefix + "ended"
-  static let identifiers = [identifier, endedIdentifier]
+  static let identifiers = [identifier, prayersIdentifier, endedIdentifier]
+
+  /// What a notice says.
+  enum Message {
+    case remindersEnd, alertsEnd, alertsEnded
+  }
 
   /// What the pending last call says about the alerts before it.
   struct Pending {
@@ -374,25 +460,37 @@ nonisolated enum IOSLastCall {
     return calendar
   }
 
+  /// The last call itself.
+  ///
   /// - Parameters:
   ///   - installed: When the alerts before it were installed, once that's done.
   ///   - alerts: How many there were.
   ///   - settings: The settings they were installed for.
   static func request(
-    at date: Date, content: IOSPrayerNotificationContent, installed: Date? = nil,
-    alerts: Int? = nil, settings: String? = nil
+    _ message: Message, at date: Date, content: IOSPrayerNotificationContent,
+    installed: Date? = nil, alerts: Int? = nil, settings: String? = nil
   ) -> UNNotificationRequest {
-    let body = content.lastCall(hasEnded: false)
+    let body = content.notice(message)
     body.userInfo =
       Pending(date: date, installed: installed, alerts: alerts, settings: settings).userInfo
     return UNNotificationRequest(identifier: identifier, content: body, trigger: trigger(at: date))
   }
 
-  static func secondRequest(
+  /// Comes before the prayer times' own alerts end, where the reminders have ended before.
+  static func prayersRequest(
     at date: Date, content: IOSPrayerNotificationContent
   ) -> UNNotificationRequest {
     UNNotificationRequest(
-      identifier: endedIdentifier, content: content.lastCall(hasEnded: true),
+      identifier: prayersIdentifier, content: content.notice(.alertsEnd),
+      trigger: trigger(at: date))
+  }
+
+  /// Comes a day after the last alert.
+  static func endedRequest(
+    at date: Date, content: IOSPrayerNotificationContent
+  ) -> UNNotificationRequest {
+    UNNotificationRequest(
+      identifier: endedIdentifier, content: content.notice(.alertsEnded),
       trigger: trigger(at: date))
   }
 

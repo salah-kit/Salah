@@ -93,8 +93,8 @@ alert_log() {
 # Waits until a process has installed all the alerts iOS has room for.
 require_installation() {
   for _ in $(seq 1 30); do
-    if alert_log "$1" "$2" | tee "$results/$3.log" | grep -q "Installed 62 alerts"; then
-      grep "Installed 62 alerts" "$results/$3.log"
+    if alert_log "$1" "$2" | tee "$results/$3.log" | grep -q "Installed 61 alerts"; then
+      grep "Installed 61 alerts" "$results/$3.log"
       return
     fi
     sleep 2

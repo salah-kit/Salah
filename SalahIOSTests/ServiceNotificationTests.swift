@@ -89,11 +89,12 @@ import Testing
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
       schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
-    // The 62 nearest alerts are fifteen a day for four days, so the first one missing is on
-    // Oct 10.
+    // A week of the prayer times' own alerts leaves 26 places for the reminders. They're ten a
+    // day, so the first one missing is on Oct 9.
     let coverage = try #require(service.report?.confirmedCoveredUntil)
-    #expect(CivilDay(containing: coverage, in: zone) == CivilDay(year: 2026, month: 10, day: 10))
-    #expect(service.lastFullyScheduledDay(in: zone) == CivilDay(year: 2026, month: 10, day: 9))
+    #expect(CivilDay(containing: coverage, in: zone) == CivilDay(year: 2026, month: 10, day: 9))
+    #expect(service.lastFullyScheduledDay(in: zone) == CivilDay(year: 2026, month: 10, day: 8))
+    #expect(service.lastDayOfPrayerTimes(in: zone) == CivilDay(year: 2026, month: 10, day: 12))
 
     let today = CivilDay(year: 2026, month: 10, day: 6)
     func report(coveredUntil: Date) -> NotificationApplyReport {

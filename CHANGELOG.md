@@ -156,9 +156,10 @@ All notable changes to this project are documented here. The format follows
   no opening either, and another one follows a day after the last alert. With the current
   location on, open Salah after you travel to a place with another local time: until then,
   the alerts of the place you left aren't extended.
-- Reminders before and after a prayer last as long as the prayer's own alert on iPhone and
-  iPad, instead of ending two days after Salah was last opened. In return, prayer-time
-  alerts with reminders on are scheduled four to six days ahead rather than eight to ten.
+- Reminders before and after a prayer no longer all end two days after Salah was last opened
+  on iPhone and iPad. With up to eight alerts a day, they last as long as the prayer's own
+  alert, at least a week. With more, a week of prayer-time alerts comes first, and Settings
+  shows how long each of them lasts.
 - Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
   are being scheduled.
 - A background refresh on iPhone and iPad ends only once the alerts are scheduled.

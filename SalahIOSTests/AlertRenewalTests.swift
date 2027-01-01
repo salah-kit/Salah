@@ -18,6 +18,8 @@ import WidgetKit
     var after: Set<PrayerKind> = []
     /// Whole days every alert lasts after one installation.
     var days: Int
+    /// Whole days the alerts at the prayer times themselves last, where reminders end sooner.
+    var prayerDays: Int?
   }
 
   nonisolated static let five: Set<PrayerKind> = [.fajr, .dhuhr, .asr, .maghrib, .isha]
@@ -25,14 +27,28 @@ import WidgetKit
   nonisolated static let settings: [Setting] = [
     Setting(testDescription: "prayer times", days: 12),
     Setting(testDescription: "one reminder, before Asr", before: [.asr], days: 10),
-    Setting(testDescription: "a reminder before each prayer", before: five, days: 6),
-    Setting(testDescription: "reminders before and after", before: five, after: five, days: 4),
+    Setting(testDescription: "a reminder before each prayer", before: five, days: 5, prayerDays: 7),
     Setting(
-      testDescription: "every alert, sunrise too", atTime: all, before: all, after: all, days: 3),
+      testDescription: "reminders before and after", before: five, after: five, days: 2,
+      prayerDays: 7),
+    Setting(
+      testDescription: "every alert, sunrise too", atTime: all, before: all, after: all, days: 2,
+      prayerDays: 7),
     Setting(testDescription: "reminders only", atTime: [], before: five, days: 12),
     Setting(testDescription: "two prayers", atTime: [.fajr, .maghrib], days: 31),
     Setting(testDescription: "Fajr alone", atTime: [.fajr], days: 62),
+    Setting(testDescription: "eight a day", before: [.fajr, .asr, .isha], days: 7),
+    Setting(
+      testDescription: "nine a day", before: [.fajr, .asr, .isha], after: [.isha], days: 6,
+      prayerDays: 7),
+    Setting(
+      testDescription: "many reminders only", atTime: [], before: five, after: five, days: 6),
+    Setting(
+      testDescription: "sunrise counts with the reminders", atTime: all, before: [.fajr, .asr],
+      after: [.isha], days: 6, prayerDays: 7),
   ]
+  /// As many alerts a day as last for a week together, so that none is left out before the end.
+  nonisolated static let even = settings[8]
   /// The fullest and the emptiest of them, for the tests that live through two months.
   nonisolated static let extremes = [settings[0], settings[3], settings[4], settings[7]]
 
@@ -57,6 +73,8 @@ import WidgetKit
 
   // MARK: One installation
 
+  /// Salah fills every place iOS has. A week of the prayer times' own alerts comes first, which
+  /// costs reminders only where there are more than eight alerts a day.
   @Test(arguments: settings, openings)
   func everyAlertLastsAsLongAsIOSHasRoom(_ setting: Setting, opened: String) async throws {
     let phone = try Phone(setting, opened: opened)
@@ -64,14 +82,25 @@ import WidgetKit
     let pending = phone.center.pendingIdentifiers
     #expect(pending.count == 64)
     let enabled = try phone.enabledAlerts(days: 70)
-    let missing = try #require(enabled.firstIndex { !pending.contains(phone.identifier($0)) })
-    let days = enabled[missing].fireDate.timeIntervalSince(phone.opened) / 86_400
+    let isHeld = enabled.map { pending.contains(phone.identifier($0)) }
+    func days(until missing: PlannedAlert) -> Double {
+      missing.fireDate.timeIntervalSince(phone.opened) / 86_400
+    }
+    let missing = try #require(isHeld.firstIndex(of: false))
     print(
       "RENEWAL | \(setting.testDescription) | opened \(opened)"
-        + String(format: " | every alert for %.1f days", days))
-    #expect(days >= Double(setting.days))
-    // No alert is left out while a later one is installed.
-    #expect(!enabled[missing...].contains { pending.contains(phone.identifier($0)) })
+        + String(format: " | every alert for %.1f days", days(until: enabled[missing])))
+    #expect(Int(days(until: enabled[missing])) == setting.days)
+    // No alert is left out while a later one is installed, except reminders in that week.
+    let later = enabled.indices.filter { $0 > missing && isHeld[$0] }.map { enabled[$0] }
+    #expect(later.allSatisfy { $0.isAtPrayerTime })
+    #expect(later.isEmpty || setting.prayerDays != nil)
+    if let prayerDays = setting.prayerDays {
+      #expect(!enabled[missing].isAtPrayerTime)
+      let prayer = try #require(
+        enabled.indices.first { !isHeld[$0] && enabled[$0].isAtPrayerTime })
+      #expect(Int(days(until: enabled[prayer])) == prayerDays)
+    }
   }
 
   // MARK: Nobody opens Salah
@@ -88,14 +117,14 @@ import WidgetKit
     #expect(phone.center.delivered == (try phone.enabledAlerts(days: 60).map(phone.identifier)))
   }
 
-  /// Clearing one alert every third day does too, with no widget and no background work.
+  /// Clearing one alert a day does too, with no widget and no background work.
   @Test(arguments: extremes)
   func clearingAnAlertNowAndThenKeepsThemComing(_ setting: Setting) async throws {
     let phone = try Phone(setting, opened: Self.openings[0])
     await phone.openSalah()
     phone.service.onRenew = { await phone.openSalah() }
-    for _ in 0..<20 {
-      phone.pass(hours: 72)
+    for _ in 0..<60 {
+      phone.pass(hours: 24)
       let alert = try #require(phone.center.delivered.last)
       await phone.service.respond(to: UNNotificationDismissActionIdentifier, on: alert)
     }
@@ -103,7 +132,8 @@ import WidgetKit
   }
 
   /// When nothing at all renews them, the person hears so just before the end, and once more a
-  /// day after it, by day.
+  /// day after it, by day. Where the reminders end a day or more before the prayer times' own
+  /// alerts, they hear about each.
   @Test(arguments: settings, openings)
   func thePersonHearsBeforeTheAlertsEndAndADayAfter(_ setting: Setting, opened: String)
     async throws
@@ -112,29 +142,72 @@ import WidgetKit
     await phone.openSalah()
     phone.pass(hours: 75 * 24)
     let delivered = phone.center.delivered
-    for identifier in IOSLastCall.identifiers {
-      #expect(delivered.filter { $0 == identifier }.count == 1)
-    }
+    let (missing, end) = try phone.firstMissingAndEnd()
+    #expect(missing == end || setting.prayerDays != nil)
+    let remindersEndFirst = end.fireDate.timeIntervalSince(missing.fireDate) >= 86_400
+    #expect(remindersEndFirst == ((setting.prayerDays ?? 0) - setting.days > 1))
+    let notices = delivered.filter { !IOSNotificationService.owns($0) }
+    #expect(
+      notices
+        == (remindersEndFirst
+          ? [IOSLastCall.identifier, IOSLastCall.prayersIdentifier, IOSLastCall.endedIdentifier]
+          : [IOSLastCall.identifier, IOSLastCall.endedIdentifier]))
     #expect(delivered.last == IOSLastCall.endedIdentifier)
-    let asked = try #require(phone.center.deliveryDate(of: IOSLastCall.identifier))
-    let ended = try #require(phone.center.deliveryDate(of: IOSLastCall.endedIdentifier))
-    let missing = try #require(
-      try phone.enabledAlerts(days: 70).first { !delivered.contains(phone.identifier($0)) })
-    let hours = missing.fireDate.timeIntervalSince(asked) / 3_600
-    print(
-      "RENEWAL | \(setting.testDescription) | opened \(opened)"
-        + String(format: " | last call %.1f hours before the first missing alert", hours))
-    #expect((3..<16).contains(hours))
-    #expect((21...33).contains(ended.timeIntervalSince(missing.fireDate) / 3_600))
-    #expect((9...21).contains(Phone.hour(of: ended, in: phone.deviceTimeZone.now)))
-    // Neither breaks through a Focus: the first comes hours ahead.
-    for identifier in IOSLastCall.identifiers {
-      #expect(phone.center.shown(identifier)?.interruptionLevel == .active)
+    func hours(from notice: String, to alert: PlannedAlert) throws -> Double {
+      let date = try #require(phone.center.deliveryDate(of: notice))
+      #expect((9...21).contains(Phone.hour(of: date, in: phone.deviceTimeZone.now)))
+      return alert.fireDate.timeIntervalSince(date) / 3_600
     }
+    #expect((3..<16).contains(try hours(from: IOSLastCall.identifier, to: missing)))
+    if remindersEndFirst {
+      #expect((3..<16).contains(try hours(from: IOSLastCall.prayersIdentifier, to: end)))
+    }
+    #expect((-33 ... -21).contains(try hours(from: IOSLastCall.endedIdentifier, to: end)))
+
+    let titles = notices.compactMap { phone.center.shown($0)?.title }
     #expect(
-      phone.center.shown(IOSLastCall.identifier)?.title == "Your prayer alerts are about to stop")
-    #expect(
-      phone.center.shown(IOSLastCall.endedIdentifier)?.title == "Your prayer alerts have stopped")
+      titles
+        == (remindersEndFirst ? ["Your prayer reminders are about to stop"] : []) + [
+          "Your prayer alerts are about to stop", "Your prayer alerts have stopped",
+        ])
+    // None breaks through a Focus: the first comes hours ahead.
+    for notice in notices { #expect(phone.center.shown(notice)?.interruptionLevel == .active) }
+  }
+
+  /// With fewer reminders, the prayer times' own alerts no longer outlast them. Nobody hears
+  /// then that they're about to end.
+  @Test func fewerRemindersNeedNoThirdNotice() async throws {
+    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    await phone.openSalah()
+    #expect(phone.center.pending[IOSLastCall.prayersIdentifier] != nil)
+    phone.saved.update {
+      for kind in Self.five { $0.preferences.notifications[kind]?.afterEnabled = false }
+      for kind in Self.five { $0.preferences.notifications[kind]?.beforeEnabled = false }
+    }
+    await phone.openSalah()
+    #expect(phone.center.pending[IOSLastCall.prayersIdentifier] == nil)
+    #expect(try await phone.center.contents == phone.wanted())
+  }
+
+  /// Salah's settings name the last day of each.
+  @Test func settingsNameTheLastDayOfEach() async throws {
+    let zone = try #require(TimeZone(identifier: "Asia/Riyadh"))
+    let few = try Phone(Self.settings[0], opened: Self.openings[0])
+    await few.openSalah()
+    let ninth = CivilDay(year: 2027, month: 1, day: 9)
+    #expect(few.service.lastFullyScheduledDay(in: zone) == ninth)
+    #expect(few.service.lastDayOfPrayerTimes(in: zone) == ninth)
+    let many = try Phone(Self.settings[3], opened: Self.openings[0])
+    await many.openSalah()
+    let thirtieth = CivilDay(year: 2026, month: 12, day: 30)
+    #expect(many.service.lastFullyScheduledDay(in: zone) == thirtieth)
+    #expect(many.service.lastDayOfPrayerTimes(in: zone) == thirtieth.adding(days: 5))
+    let remindersOnly = try Phone(Self.settings[5], opened: Self.openings[0])
+    await remindersOnly.openSalah()
+    #expect(remindersOnly.service.lastDayOfPrayerTimes(in: zone) == nil)
+    many.center.authorization = .denied
+    await many.openSalah()
+    #expect(many.service.lastDayOfPrayerTimes(in: zone) == nil)
   }
 
   /// Either one's button renews the alerts without opening Salah or asking for the passcode. On
@@ -166,7 +239,9 @@ import WidgetKit
   /// it's too late for one, the notice comes back at once. Clearing that doesn't bring it back.
   @Test(arguments: [settings[0], settings[3]], ["Europe/London", "Asia/Tokyo"])
   func theButtonSaysWhenOnlyAnOpenSalahHelps(_ setting: Setting, in place: String) async throws {
-    for identifier in IOSLastCall.identifiers {
+    for identifier in setting.prayerDays == nil
+      ? [IOSLastCall.identifier, IOSLastCall.endedIdentifier] : IOSLastCall.identifiers
+    {
       let phone = try Phone(setting, opened: Self.openings[0])
       phone.saved.update { $0.preferences.useCurrentLocation = true }
       _ = phone.makeRuntime(BackgroundTasks())
@@ -200,7 +275,7 @@ import WidgetKit
     let phone = try Phone(Self.settings[3], opened: Self.openings[0])
     try await phone.leavePlace()
     await phone.renewal.renewIfDue()
-    for identifier in IOSLastCall.identifiers {
+    for identifier in [IOSLastCall.identifier, IOSLastCall.endedIdentifier] {
       let notice = try #require(phone.center.pending[identifier]?.content)
       #expect(notice.body == "Open Salah to renew them.")
       #expect(phone.center.buttons(of: notice).isEmpty)
@@ -333,7 +408,7 @@ import WidgetKit
   /// someone who has left the saved place.
   @Test(arguments: [false, true])
   func alertsReturnWithNotificationsForTheLatestSettings(isAway: Bool) async throws {
-    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    let phone = try Phone(isAway ? Self.even : Self.settings[3], opened: Self.openings[0])
     if isAway { try await phone.leavePlace() } else { await phone.openSalah() }
     let held = phone.alerts
     phone.center.authorization = .denied
@@ -672,10 +747,14 @@ import WidgetKit
       guard phone.center.changes > 0 else { continue }
       phone.pass(hours: 30 * 24)
       let asked = try #require(phone.center.deliveryDate(of: IOSLastCall.identifier))
-      let delivered = Set(phone.center.delivered)
-      let missing = try #require(
-        try phone.enabledAlerts(days: 30).first { !delivered.contains(phone.identifier($0)) })
+      let (missing, end) = try phone.firstMissingAndEnd()
       #expect(asked < missing.fireDate, "Stopped after call \(moment)")
+      let remindersEndFirst = end.fireDate.timeIntervalSince(missing.fireDate) >= 86_400
+      #expect(
+        phone.center.shown(IOSLastCall.identifier)?.title
+          == (remindersEndFirst
+            ? "Your prayer reminders are about to stop" : "Your prayer alerts are about to stop"),
+        "Stopped after call \(moment)")
       #expect(phone.center.delivered.filter { $0 == IOSLastCall.identifier }.count == 1)
       if let ended = phone.center.delivered.firstIndex(of: IOSLastCall.endedIdentifier) {
         #expect(
@@ -742,7 +821,7 @@ import WidgetKit
   /// would have, and settings still reach them. For a chosen city they go on.
   @Test(arguments: [false, true])
   func onlyAnOpenSalahProlongsTheAlertsOfAPlaceThePersonLeft(follows: Bool) async throws {
-    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    let phone = try Phone(Self.even, opened: Self.openings[0])
     phone.saved.update { $0.preferences.useCurrentLocation = follows }
     await phone.openSalah()
     let last = try #require(phone.alerts.last)
@@ -779,7 +858,7 @@ import WidgetKit
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+      let phone = try Phone(Self.even, opened: Self.openings[0])
       try await phone.leavePlace()
       phone.saved.update { change.apply(to: &$0.preferences) }
       let start = phone.center.calls
@@ -793,6 +872,23 @@ import WidgetKit
       moment += 1
     }
     #expect(moment > 60)
+  }
+
+  /// Away with many reminders, those go on until the last prayer time's alert that was there
+  /// already, and nothing comes after that.
+  @Test func awayRemindersGoOnToTheLastPrayerTime() async throws {
+    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    phone.saved.update { $0.preferences.useCurrentLocation = true }
+    await phone.openSalah()
+    let last = try #require(phone.alerts.last)
+    phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
+    for _ in 0..<(12 * 24) {
+      phone.pass(hours: 1)
+      await phone.renewal.renewIfDue()
+    }
+    let enabled = try phone.enabledAlerts(days: 12).map(phone.identifier)
+    let end = try #require(enabled.firstIndex(of: last))
+    #expect(phone.center.delivered.filter(IOSNotificationService.owns) == Array(enabled[...end]))
   }
 
   /// Away, a setting moves the last alert iOS holds from before the reminder after Maghrib to
@@ -873,7 +969,7 @@ import WidgetKit
   /// the day of the place they're in, and home again, they come back by themselves.
   @Test(arguments: ["America/Los_Angeles", "Europe/London", "Asia/Tokyo"])
   func alertsComeBackWithThePerson(from place: String) async throws {
-    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    let phone = try Phone(Self.even, opened: Self.openings[0])
     phone.saved.update { $0.preferences.useCurrentLocation = true }
     await phone.openSalah()
     let installed = phone.center.pendingIdentifiers.count
@@ -886,7 +982,7 @@ import WidgetKit
     #expect(phone.center.pendingIdentifiers.isEmpty)
     let delivered = phone.center.delivered
     #expect(delivered.count == installed)
-    for identifier in IOSLastCall.identifiers {
+    for identifier in [IOSLastCall.identifier, IOSLastCall.endedIdentifier] {
       #expect(delivered.filter { $0 == identifier }.count == 1)
     }
     #expect(delivered.last == IOSLastCall.endedIdentifier)
@@ -1046,12 +1142,14 @@ import WidgetKit
     await phone.openSalah()
     let alert = try #require(
       phone.center.pendingIdentifiers.first(where: IOSNotificationService.owns))
-    for identifier in [alert] + IOSLastCall.identifiers + ["another.app"] {
+    let own = [alert] + IOSLastCall.identifiers
+    for identifier in own + ["another.app"] {
       await phone.service.respond(to: UNNotificationDefaultActionIdentifier, on: identifier)
       await phone.service.respond(to: UNNotificationDismissActionIdentifier, on: identifier)
     }
-    #expect(opened == Array(repeating: try #require(URL(string: "salah://today")), count: 3))
-    #expect(renewals == 3)
+    let today = try #require(URL(string: "salah://today"))
+    #expect(opened == Array(repeating: today, count: own.count))
+    #expect(renewals == own.count)
     // iOS reports a cleared alert only for a category that asks for it. Only the notices have
     // a button.
     for request in phone.center.pending.values {
@@ -1241,6 +1339,17 @@ import WidgetKit
     center.pending.values.filter { IOSNotificationService.owns($0.identifier) }
       .sorted { PhoneNotificationCenter.date(of: $0) < PhoneNotificationCenter.date(of: $1) }
       .map(\.identifier)
+  }
+
+  /// Once everything has arrived: the first enabled alert that never came, and the first one
+  /// after the last that did.
+  func firstMissingAndEnd() throws -> (missing: PlannedAlert, end: PlannedAlert) {
+    let enabled = try enabledAlerts(days: 70)
+    let delivered = Set(center.delivered)
+    let hasArrived = enabled.map { delivered.contains(identifier($0)) }
+    let missing = try #require(hasArrived.firstIndex(of: false))
+    let last = try #require(hasArrived.lastIndex(of: true))
+    return (enabled[missing], enabled[last + 1])
   }
 
   /// The first enabled alert from now on that iOS doesn't hold.

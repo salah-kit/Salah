@@ -12510,6 +12510,65 @@
         }
       }
     },
+    "Prayer-time alerts are scheduled through %@, reminders through %@. Salah adds the next days by itself, and tells you if it can’t.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنبيهات أوقات الصلاة مجدولة حتى %@، والتذكيرات حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সময়ের সতর্কতা %@ পর্যন্ত, আর স্মরণবার্তা %@ পর্যন্ত নির্ধারিত। Salah পরের দিনগুলো নিজেই যোগ করে, আর না পারলে আপনাকে জানায়।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prayer-time alerts are scheduled through %@, reminders through %@. Salah adds the next days by itself, and tells you if it can’t."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشدارهای وقت نماز تا %@ و یادآورها تا %@ زمان‌بندی شده‌اند. Salah روزهای بعد را خودش اضافه می‌کند و اگر نتواند، به شما خبر می‌دهد."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Alertes à l’heure des prières programmées jusqu’au %@, rappels jusqu’au %@. Salah ajoute lui-même les jours suivants et vous prévient s’il n’y parvient pas."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan waktu salat dijadwalkan hingga %@, pengingat hingga %@. Salah menambahkan hari-hari berikutnya sendiri, dan memberi tahu Anda jika tidak bisa."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan waktu solat dijadualkan sehingga %@, pengingat sehingga %@. Salah menambah hari seterusnya dengan sendirinya, dan memberitahu anda jika tidak dapat."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz vakti uyarıları %@ tarihine, hatırlatıcılar %@ tarihine kadar zamanlandı. Salah sonraki günleri kendisi ekler; ekleyemezse size haber verir."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے وقت کی تنبیہات %@ تک، اور یاد دہانیاں %@ تک مقرر ہیں۔ Salah اگلے دن خود شامل کرتا ہے، اور نہ کر سکے تو آپ کو بتاتا ہے۔"
+          }
+        }
+      }
+    },
     "Prayers": {
       "extractionState": "manual",
       "localizations": {
@@ -19350,6 +19409,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "آپ کی نماز کی تنبیہات رک گئی ہیں"
+          }
+        }
+      }
+    },
+    "Your prayer reminders are about to stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تذكيرات الصلاة على وشك التوقف"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার নামাজের স্মরণবার্তা শিগগিরই বন্ধ হয়ে যাবে"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your prayer reminders are about to stop"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یادآورهای نماز شما به‌زودی متوقف می‌شوند"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos rappels de prière vont bientôt s’arrêter"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengingat salat Anda akan segera berhenti"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengingat solat anda akan berhenti tidak lama lagi"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz hatırlatıcılarınız durmak üzere"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی نماز کی یاد دہانیاں جلد رک جائیں گی"
           }
         }
       }

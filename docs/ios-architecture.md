@@ -49,11 +49,14 @@ analytics or sync service between devices.
 ## Notifications and audio
 
 [`IOSAlertInstaller`](../SalahIOSShared/IOSAlertInstaller.swift) uses SalahAlerts to
-install the nearest alerts of every kind. iOS holds 64 requests for an app; other
-notifications keep their places, two go to the notices below, and alerts fill the
-rest. No enabled alert is left out while a later one is installed, so all of them last
-equally long: about four days with reminders before and after every prayer, twelve with
-prayer times alone. Requests use the app's namespace and stable prayer identities.
+install the alerts. iOS holds 64 requests for an app; other notifications keep their
+places, two or three go to the notices below, and alerts fill the rest. A week of the
+alerts at the prayer times themselves comes first, and then the nearest others. Up to
+eight alerts a day, no enabled alert is left out while a later one is installed, so all of
+them last equally long: twelve days with prayer times alone. With more, the reminders end
+sooner: after about two and a half days with one before and one after every prayer.
+Settings shows both dates then. Sunrise is no prayer, so its own alert counts with the
+reminders. Requests use the app's namespace and stable prayer identities.
 Replanning replaces owned requests without withdrawing unrelated notifications; request
 read-back reports installation, rather than claiming delivery or audible playback.
 [`IOSNotificationService`](../SalahIOS/Data/Notifications/IOSNotificationService.swift)
@@ -89,13 +92,14 @@ to a place with the same time goes unnoticed; every alert names the place it's f
 [`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort:
 notifications that ask the person to renew the alerts. One comes at least three hours before
 the first alert that isn't installed, the other a day after the last one, for somebody who
-missed it. Both keep between nine in the morning and nine in the evening on the clock the
-device keeps when they're set. Their button renews the alerts in the background, also from a
-paired watch, so not even then does anybody have to open Salah. After a journey it can't
-help, and they ask for Salah to be opened instead. Each renewal moves them, so they arrive
-only when nothing renewed the alerts in all that time. They're put right before the first
-alert of an installation changes, so alerts don't end without a word when iOS or the person
-ends Salah halfway.
+missed it. Where the reminders end a day or more before the prayer times' own alerts, one
+more comes before those end. All keep between nine in the morning and nine in the evening on
+the clock the device keeps when they're set. Their button renews the alerts in the
+background, also from a paired watch, so not even then does anybody have to open Salah.
+After a journey it can't help, and they ask for Salah to be opened instead. Each renewal
+moves them, so they arrive only when nothing renewed the alerts in all that time. They're put
+right before the first alert of an installation changes, so alerts don't end without a word
+when iOS or the person ends Salah halfway.
 
 SalahKit's [RFC 0003](https://github.com/salah-kit/SalahKit/blob/main/docs/rfcs/0003-alerts.md)
 (§4.5) lets one process write a namespace, because two could install different plans.

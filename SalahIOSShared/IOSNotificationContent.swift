@@ -117,18 +117,23 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
     return content
   }
 
-  /// A notice that asks the person to renew the alerts (`IOSLastCall`).
-  ///
-  /// - Parameter hasEnded: Whether they have stopped by then.
-  func lastCall(hasEnded: Bool) -> UNMutableNotificationContent {
+  /// A notice that asks the person to renew the alerts.
+  func notice(_ message: IOSLastCall.Message) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     content.title =
-      hasEnded
-      ? IOSL10n.text(
-        "Your prayer alerts have stopped", arabic: "توقفت تنبيهات الصلاة", locale: locale)
-      : IOSL10n.text(
-        "Your prayer alerts are about to stop", arabic: "تنبيهات الصلاة على وشك التوقف",
-        locale: locale)
+      switch message {
+      case .remindersEnd:
+        IOSL10n.text(
+          "Your prayer reminders are about to stop", arabic: "تذكيرات الصلاة على وشك التوقف",
+          locale: locale)
+      case .alertsEnd:
+        IOSL10n.text(
+          "Your prayer alerts are about to stop", arabic: "تنبيهات الصلاة على وشك التوقف",
+          locale: locale)
+      case .alertsEnded:
+        IOSL10n.text(
+          "Your prayer alerts have stopped", arabic: "توقفت تنبيهات الصلاة", locale: locale)
+      }
     content.body =
       hasLeftPlace
       ? IOSL10n.text(
@@ -139,7 +144,7 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
     content.sound = isMuted ? nil : .default
     content.categoryIdentifier = hasLeftPlace ? Self.category : Self.renewalCategory
     // iOS reports one cleared notification, but not a cleared stack. So each stands alone.
-    content.threadIdentifier = hasEnded ? "salah.ended" : "salah.last-call"
+    content.threadIdentifier = "salah.\(message)"
     content.relevanceScore = 1
     return content
   }

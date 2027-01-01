@@ -19,6 +19,7 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   nonisolated static let namespace = IOSAlertInstaller.namespace
   private(set) var status: IOSPermissionStatus = .notDetermined
   private(set) var report: NotificationApplyReport?
+  private var prayerTimesCoveredUntil: Date?
   private(set) var plan: NotificationPlan?
   private(set) var errorMessage: String?
   private(set) var isRefreshing = false
@@ -147,6 +148,7 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
       guard let installation, isCurrent(mine, system: systemMine) else { return }
       plan = installation.plan
       report = installation.report
+      prayerTimesCoveredUntil = installation.prayerTimesCoveredUntil
       if !installation.report.failures.isEmpty && status == .authorized {
         errorMessage = "Some alerts could not be scheduled. Open Salah again to retry."
       } else {
@@ -172,15 +174,29 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     return Self.lastFullyScheduledDay(report, in: timeZone)
   }
 
+  /// The same for the alerts at the prayer times themselves, which can last longer than
+  /// reminders. `nil` too if none is enabled.
+  func lastDayOfPrayerTimes(in timeZone: TimeZone) -> CivilDay? {
+    guard status == .authorized, let report, report.confirmedCoveredUntil != nil else { return nil }
+    return Self.lastDay(
+      before: prayerTimesCoveredUntil, verifiedAt: report.verifiedAt, in: timeZone)
+  }
+
   /// The last day in `timeZone` whose every alert the read-back confirmed, from the day of the
   /// read-back on. Coverage ends at the first missing alert, so that alert's own day isn't
   /// complete.
   nonisolated static func lastFullyScheduledDay(
     _ report: NotificationApplyReport, in timeZone: TimeZone
   ) -> CivilDay? {
-    guard let coverage = report.confirmedCoveredUntil else { return nil }
+    lastDay(before: report.confirmedCoveredUntil, verifiedAt: report.verifiedAt, in: timeZone)
+  }
+
+  private nonisolated static func lastDay(
+    before coverage: Date?, verifiedAt: Date, in timeZone: TimeZone
+  ) -> CivilDay? {
+    guard let coverage else { return nil }
     let day = CivilDay(containing: coverage, in: timeZone).adding(days: -1)
-    return day < CivilDay(containing: report.verifiedAt, in: timeZone) ? nil : day
+    return day < CivilDay(containing: verifiedAt, in: timeZone) ? nil : day
   }
 
   private func isCurrent(_ mine: UInt, system: UInt) -> Bool {
@@ -255,7 +271,8 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     try? await center.add(
       UNNotificationRequest(
         identifier: identifier,
-        content: content.lastCall(hasEnded: identifier == IOSLastCall.endedIdentifier),
+        content: content.notice(
+          identifier == IOSLastCall.endedIdentifier ? .alertsEnded : .alertsEnd),
         trigger: nil))
   }
 }
