@@ -64,7 +64,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     capture("iPhone-English-Onboarding-Location", in: app)
     tap("onboarding.location.allow", in: app)
     answerPermission(allow: true, resource: .location)
-    require("onboarding.notification.allow", in: app, timeout: 60)
+    waitForCurrentCity(in: app)
     capture("iPhone-English-Onboarding-Notifications", in: app)
     tap("onboarding.notification.allow", in: app)
     answerPermission(allow: true, resource: .notification)
@@ -325,6 +325,18 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     XCTAssertTrue(
       waitUntil(timeout: 30) { (Int(count.value as? String ?? "") ?? 0) > 0 },
       "Saved alerts must be confirmed in UNUserNotificationCenter without relaunching the app")
+  }
+
+  /// Setup leaves Location once Core Location has given a position and Apple's servers its city.
+  /// When either gives nothing, setup stays there and says so, and then so does this failure.
+  @MainActor
+  private func waitForCurrentCity(in app: XCUIApplication) {
+    let next = element("onboarding.notification.allow", in: app)
+    let status = element("onboarding.location.status", in: app)
+    XCTAssertTrue(
+      next.exists || next.waitForExistence(timeout: 60),
+      "Setup found no current city. The page says: "
+        + "\(status.exists ? status.label : "nothing")\n\(app.debugDescription)")
   }
 
   private enum Resource { case location, notification }

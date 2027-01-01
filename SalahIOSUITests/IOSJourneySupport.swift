@@ -362,9 +362,11 @@ extension XCTestCase {
         NSCompoundPredicate(orPredicateWithSubpredicates: labels),
       ])
     ).firstMatch
+    let problem = element("location.searchError", in: app)
     XCTAssertTrue(
       result.exists || result.waitForExistence(timeout: 45),
-      "The real city search did not return \(cityName).\n\(app.debugDescription)")
+      "The real city search did not return \(cityName). The page says: "
+        + "\(problem.exists ? problem.label : "nothing")\n\(app.debugDescription)")
     return result
   }
 

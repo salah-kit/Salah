@@ -44,7 +44,11 @@ cleanup() {
 trap cleanup EXIT
 xcrun simctl boot "$simulator_id"
 xcrun simctl bootstatus "$simulator_id" -b
-xcrun simctl location "$simulator_id" set 21.4225,39.8262
+# "set" would hand this position over once. When another process in the simulator holds the
+# location provider by then, setup's request gets nothing and fails (#89). "start" repeats it
+# every second instead, moving a centimetre at a time.
+xcrun simctl location "$simulator_id" start --speed=0.01 --interval=1 \
+  21.4225,39.8262 21.4235,39.8262
 
 # iPhone Duo starts closed, on its outer display, where its journeys run.
 case "$family" in
