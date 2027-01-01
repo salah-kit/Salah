@@ -797,6 +797,7 @@
 		EA166348BD14F046ABF6B301 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E30B931692641AE03F4B1A61 /* Assets.xcassets */; };
 		EAC2A6B5A328E846263FE157 /* FailureCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD969F5A2FFFD7F6BB7E5CD6 /* FailureCategoryTests.swift */; };
 		EB27306288986758EFDEAFBB /* SalahPrayerSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28837E4AF194675AAF562303 /* SalahPrayerSource.swift */; };
+		EB65253242AC27E603FC2611 /* DropdownPart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DF98D5AE0E2DFD30113580 /* DropdownPart.swift */; };
 		EB66EF777FCE7CAB423DED57 /* SalahPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91709727D4888850F7EFB668 /* SalahPalette.swift */; };
 		EB9392998DACE68F645AED66 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2139EF15490A1391B0431826 /* PrivacyInfo.xcprivacy */; };
 		EB9C6BEBF99F20F577B86BD4 /* IOSNotificationClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C5D988EE6A17CE7E1CDD08C /* IOSNotificationClip.swift */; };
@@ -1215,6 +1216,7 @@
 		93B79DC9F0642239DACB65C8 /* IOSPreferencesRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPreferencesRepository.swift; sourceTree = "<group>"; };
 		94CD236EB4E609593F24A779 /* IOSIPadJourneys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSIPadJourneys.swift; sourceTree = "<group>"; };
 		9946789142083B74AD770C76 /* IOSPrayerPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPrayerPresentation.swift; sourceTree = "<group>"; };
+		99DF98D5AE0E2DFD30113580 /* DropdownPart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropdownPart.swift; sourceTree = "<group>"; };
 		9D2AA1F39E34BED9BC5ACAC9 /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		9DEA3764D4D7E768A26D5396 /* SalahTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SalahTextTests.swift; sourceTree = "<group>"; };
 		A183980407A89E299C89A68B /* LegacyTimeAssertionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyTimeAssertionAdapter.swift; sourceTree = "<group>"; };
@@ -2473,6 +2475,7 @@
 			children = (
 				2E3BFB38A99ABA216C97FFD2 /* AlertSettingsUITests.swift */,
 				376F978144A4B968E2C81507 /* AppearanceUITests.swift */,
+				99DF98D5AE0E2DFD30113580 /* DropdownPart.swift */,
 				901BC06F79694AC2FE791FFF /* LifecycleUITests.swift */,
 				FEB6147446EDD84F8D5B2A0E /* OnboardingUITests.swift */,
 				1D770EDC2EEE6A8AA8D2ABAA /* RenderedContrast.swift */,
@@ -3513,6 +3516,7 @@
 			files = (
 				2FB00A193A448BC0993FC6A2 /* AlertSettingsUITests.swift in Sources */,
 				32E78069A1411ED7E5A55448 /* AppearanceUITests.swift in Sources */,
+				EB65253242AC27E603FC2611 /* DropdownPart.swift in Sources */,
 				D879E5C5B19564BF57C65B03 /* LaunchArguments.swift in Sources */,
 				F05A14389C3BA123FE6FD273 /* LifecycleUITests.swift in Sources */,
 				FC411609FBB4DF5D1BCD2AD1 /* OnboardingUITests.swift in Sources */,
