@@ -8,15 +8,12 @@ import UIKit
 struct DesignSystemTests {
   @Test @MainActor
   func readyArtworkKeepsThePrayerMarkInsideItsOpticalDesignSize() throws {
-    let renderer = ImageRenderer(
-      content: IOSOnboardingArtwork(
-        step: .ready, readyKind: .asr, resourceBundle: Bundle(for: DesignSystemTestResources.self)
-      )
-      .environment(\.colorScheme, .light))
-    renderer.scale = 1
-    let image = try #require(renderer.uiImage?.cgImage)
+    let artwork = IOSOnboardingArtwork(
+      step: .ready, readyKind: .asr, resourceBundle: Bundle(for: DesignSystemTestResources.self)
+    )
+    .environment(\.colorScheme, .light)
     let mark = try #require(
-      Self.drawnBounds(of: image) { red, green, blue, alpha in
+      Self.drawnBounds(of: artwork) { red, green, blue, alpha in
         alpha > 0 && red < 150 && Int(green) - Int(red) > 25 && Int(blue) - Int(green) > 15
       })
     #expect(
@@ -28,14 +25,13 @@ struct DesignSystemTests {
   @Test @MainActor
   func onboardingLatticeRendersVisiblePixelsInBothAppearances() throws {
     for scheme in [ColorScheme.light, .dark] {
-      let renderer = ImageRenderer(
-        content: Image("OnboardingGeometry", bundle: Bundle(for: DesignSystemTestResources.self))
-          .resizable()
-          .frame(width: 220, height: 220)
-          .environment(\.colorScheme, scheme))
-      renderer.scale = 1
-      let image = try #require(renderer.uiImage?.cgImage)
-      let geometry = try #require(Self.drawnBounds(of: image) { _, _, _, alpha in alpha > 0 })
+      let lattice = Image(
+        "OnboardingGeometry", bundle: Bundle(for: DesignSystemTestResources.self)
+      )
+      .resizable()
+      .frame(width: 220, height: 220)
+      .environment(\.colorScheme, scheme)
+      let geometry = try #require(Self.drawnBounds(of: lattice) { _, _, _, alpha in alpha > 0 })
       #expect(
         geometry.width > 120 && geometry.height > 120,
         "The bundled lattice must decode to visible strokes rather than an empty mask.")
@@ -166,31 +162,35 @@ struct DesignSystemTests {
 
   private static let day = CivilDay(year: 2026, month: 6, day: 2)
 
-  /// RGBA bytes, top row first.
+  /// RGBA bytes at one pixel per point, top row first.
+  ///
+  /// The view is drawn straight into them. `ImageRenderer.uiImage` leaves the drawing to the GPU,
+  /// and whoever reads that picture waits only a few seconds for it: on an overloaded machine it
+  /// was empty, as if the artwork were missing (#89).
   @MainActor
-  private static func pixels(of image: CGImage) throws -> [UInt8] {
-    let width = image.width
-    let height = image.height
-    var pixels = [UInt8](repeating: 0, count: width * height * 4)
-    try pixels.withUnsafeMutableBytes { bytes in
-      let context = try #require(
+  private static func pixels(of view: some View) -> (bytes: [UInt8], width: Int, height: Int) {
+    var pixels = (bytes: [UInt8](), width: 0, height: 0)
+    ImageRenderer(content: view).render(rasterizationScale: 1) { size, draw in
+      let width = Int(size.width)
+      let height = Int(size.height)
+      pixels = ([UInt8](repeating: 0, count: width * height * 4), width, height)
+      pixels.bytes.withUnsafeMutableBytes { bytes in
         CGContext(
           data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
           bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            | CGBitmapInfo.byteOrder32Big.rawValue))
-      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            | CGBitmapInfo.byteOrder32Big.rawValue
+        ).map(draw)
+      }
     }
     return pixels
   }
 
   @MainActor
   private static func drawnBounds(
-    of image: CGImage, matching predicate: (UInt8, UInt8, UInt8, UInt8) -> Bool
-  ) throws -> CGRect? {
-    let width = image.width
-    let height = image.height
-    let pixels = try pixels(of: image)
+    of view: some View, matching predicate: (UInt8, UInt8, UInt8, UInt8) -> Bool
+  ) -> CGRect? {
+    let (pixels, width, height) = pixels(of: view)
     var left = width
     var top = height
     var right = -1
