@@ -253,6 +253,9 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
             "Expected the Settings root or its retained Apps list.\n\(settings.debugDescription)")
           captureSystem("System-Settings-Root-Pending-Destination")
           tap("com.apple.settings.apps", in: settings)
+          tapAgain(element("com.apple.settings.apps", in: settings)) {
+            appsPage.exists || search.exists
+          }
         }
         XCTAssertTrue(
           waitUntil(timeout: 10) { appsPage.exists || search.exists },
@@ -264,15 +267,25 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
           waitUntil(timeout: 10) { search.exists || searchButton.exists }, settings.debugDescription
         )
         // The Duo side bar exposes a button before it presents the search field.
-        if !search.exists { searchButton.tap() }
+        if !search.exists {
+          searchButton.tap()
+          tapAgain(searchButton) { search.exists }
+        }
         XCTAssertTrue(
           search.exists || search.waitForExistence(timeout: 10), settings.debugDescription)
         search.tap()
+        let typing = settings.searchFields.matching(NSPredicate(format: "hasKeyboardFocus == true"))
+          .firstMatch
+        tapAgain(search) { typing.exists }
         let clearSearch = search.buttons["Clear text"].firstMatch
-        if clearSearch.exists { clearSearch.tap() }
+        if clearSearch.exists {
+          clearSearch.tap()
+          tapAgain(clearSearch) { !clearSearch.exists }
+        }
         search.typeText("Salah")
         captureSystem("System-Settings-Apps-Search-For-Salah")
         tap(Self.appBundleIdentifier, in: settings)
+        tapAgain(element(Self.appBundleIdentifier, in: settings)) { appSettings.exists }
       }
       XCTAssertTrue(
         appSettings.exists || appSettings.waitForExistence(timeout: 10),
@@ -291,11 +304,14 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
         notifications.exists || notifications.waitForExistence(timeout: 10),
         settings.debugDescription)
       notifications.tap()
+      tapAgain(notifications) { allow.exists }
     }
     XCTAssertTrue(allow.exists || allow.waitForExistence(timeout: 10), settings.debugDescription)
     if (allow.value as? String) != "1" {
       let thumb = allow.switches.firstMatch
-      (thumb.exists ? thumb : allow).tap()
+      let control = thumb.exists ? thumb : allow
+      control.tap()
+      tapAgain(control) { (allow.value as? String) == "1" }
     }
     XCTAssertTrue(waitUntil { (allow.value as? String) == "1" })
     captureSystem("System-Settings-Notifications-Enabled-After-Denial")
@@ -339,6 +355,17 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
         + "\(status.exists ? status.label : "nothing")\n\(app.debugDescription)")
   }
 
+  /// Taps `target` again, twice at most, while nothing has come of the tap before.
+  ///
+  /// Settings drops a touch while a page is still sliding in, and XCTest can call it idle by
+  /// then. Only for Settings and the system's alerts: in Salah, a tap without effect is a failure.
+  @MainActor
+  private func tapAgain(
+    _ target: XCUIElement, until condition: @escaping @MainActor () -> Bool
+  ) {
+    for _ in 0..<2 where !waitUntil(timeout: 10, condition) && target.exists { target.tap() }
+  }
+
   private enum Resource { case location, notification }
 
   @MainActor
@@ -369,6 +396,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     }
     XCTAssertTrue(button.exists, alert.debugDescription)
     button.tap()
+    tapAgain(button) { !alert.exists }
     XCTAssertTrue(waitUntil { !alert.exists }, "The system permission alert must close")
   }
 }
