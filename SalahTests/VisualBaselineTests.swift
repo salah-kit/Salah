@@ -13,12 +13,12 @@ struct VisualBaselineTests {
 
   static let mode = BaselineMode.current
 
-  /// Native normal desktop frames measured on Mac14,10, macOS 27.0.1 (#28), and the
-  /// extra-large widget at the design's size, which hasn't been measured on a desktop yet.
+  /// Native normal desktop frames measured on Mac14,10, macOS 27.0.1 (#28): small, medium and
+  /// large on the desktop itself, extra large from the size its host asks the extension for.
   /// Check the rendered container, independently of the reference-size constants.
   @Test func widgetPreviewsMatchMeasuredNormalDesktopFrames() throws {
     let references: [(family: Baseline.Family, width: Int, height: Int)] = [
-      (.small, 164, 164), (.medium, 344, 164), (.large, 344, 344), (.extraLarge, 715, 342),
+      (.small, 164, 164), (.medium, 344, 164), (.large, 344, 344), (.extraLarge, 704, 344),
     ]
     for language in [Baseline.Language.en, .ar] {
       for reference in references {

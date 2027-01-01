@@ -15,15 +15,15 @@ nonisolated enum SalahWidgetSize: Sendable, Hashable {
 }
 
 nonisolated extension SalahWidgetSize {
-  /// The point size of each family on the desktop, as measured on macOS 27.0.1, for the
+  /// The point size of each family on the desktop, as measured on macOS 27.0.1 (#28), for the
   /// previews and the visual baselines; the extension takes its host's actual bounds.
+  /// Design/README.md, "Widgets", says how each was measured.
   var desktopPointSize: CGSize {
     switch self {
     case .small: CGSize(width: 164, height: 164)
     case .medium: CGSize(width: 344, height: 164)
     case .large: CGSize(width: 344, height: 344)
-    // The design's size; the desktop's extra-large widget hasn't been measured yet.
-    case .extraLarge: CGSize(width: 715, height: 342)
+    case .extraLarge: CGSize(width: 704, height: 344)
     }
   }
 

@@ -287,13 +287,16 @@ own shadows; the elevation tokens are for custom floating views only.
 The Appearance preview uses normal desktop reference bounds measured on Mac14,10 with
 macOS 27.0.1 (26A434). The native widget takes its actual bounds from WidgetKit, so it can
 adapt to other hosts and presentation states. The [measurements report](https://github.com/salah-kit/Salah/issues/28#issuecomment-6288113668)
-records the captures, content and display configuration:
+records the captures, content and display configuration. The extra-large size is the one the
+desktop asks a placed widget to draw at, [read from its timeline request](https://github.com/salah-kit/Salah/issues/28#issuecomment-6424272894),
+where the other three sizes are the same as in the table:
 
 | Mac reference surface and state | Size, pt |
 | --- | --- |
 | Desktop Small, normal | 164 × 164 |
 | Desktop Medium, normal | 344 × 164 |
 | Desktop Large, normal | 344 × 344 |
+| Desktop Extra Large, as its host asks for it | 704 × 344 |
 | Temporary Dhuhr notification banner, unexpanded | 344 × 58 |
 | Banner icon image-element frame, including internal padding | 39 × 39 |
 

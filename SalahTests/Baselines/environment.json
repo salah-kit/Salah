@@ -2,9 +2,9 @@
   "languages" : [
     "en-US"
   ],
-  "macOS" : "Version 27.0.1 (Build 26A434)",
+  "macOS" : "Version 27.3 (Build 26C62)",
   "macOSMajor" : 27,
   "scale" : 1,
   "timeZone" : "Asia\/Riyadh",
-  "xcodeBuild" : "27B52"
+  "xcodeBuild" : "27C47"
 }

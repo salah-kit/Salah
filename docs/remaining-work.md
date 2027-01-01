@@ -33,6 +33,8 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 - [#16]: the widget moves to the next day overnight while Salah is quit. The first night
   turned over at midnight but showed placeholders in the morning, and a later run stopped
   before midnight, so it needs a full night.
+- [#28]: the heights of the notification banner's Before and After variants. The four desktop
+  widget sizes are measured, and the previews and baselines draw at them.
 - [#38]: the accented and vibrant rendering fix is on `main`, and the clear and tinted styles
   have been seen on a real desktop. What's left is the widget in vibrant rendering itself, and
   its states beyond the idle one.
@@ -58,9 +60,6 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
   two minutes after "in", "before" and "since" ("بعد ساعتان و١٦ دقيقة", "قبل ساعة ودقيقتان",
   "منذ دقيقتان"), and in Urdu one hour with "in" ("گھنٹہ میں"). The words come from SalahKit,
   which can't yet be told where in a sentence they stand ([SalahKit#73]).
-- [#28]: the extra-large desktop widget measured 704 × 344 pt, but its faces still draw at
-  715 × 342; moving them needs new visual baselines. The banner's Before and After variants
-  still need measuring on a Mac.
 - [#82]: Xcode signs the UI tests' runner with a team's wildcard provisioning profile, which
   grants no App Group, so the two alert tests would have nothing to read on such a team.
 
