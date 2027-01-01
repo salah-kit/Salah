@@ -7,6 +7,11 @@ import XCTest
 /// runners, XCTest heard of a launch up to 113 seconds after it had asked for it, and a picture
 /// was ready only after 46. XCTest gives up after 60 and 30 seconds, which ends the journey (#89).
 ///
+/// A query for an element waits as well. XCTest's code in the app logs every element it reads, and
+/// the app has to wait until `xcodebuild` has taken those lines. On a runner that once took three
+/// minutes, while XCTest gives each of its three tries 30 seconds. Here each try gets 120, so an
+/// app that never answers fails after six minutes instead of a minute and a half.
+///
 /// This is the bundle's principal class (`NSPrincipalClass` in `Info.plist`): XCTest creates it
 /// when it loads the bundle, before any test runs.
 @objc(IOSJourneyLimits)
@@ -17,6 +22,7 @@ nonisolated final class IOSJourneyLimits: NSObject {
   override init() {
     super.init()
     Self.setLimit("_XCTSetEventConfirmationTimeout", to: 300)  // for pictures and taps
+    Self.setLimit("_XCTSetXPCRequestTimeout", to: 120)  // for each of a query's three tries
   }
 
   /// Runs a step that ends when XCTest hears of the app's state.

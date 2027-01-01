@@ -45,9 +45,10 @@ these journeys observe the production construction and interaction boundaries in
 ## What a red journey means
 
 It should mean that the app is broken, not that the machine is slow. Without CPU to spare, XCTest
-can wait nearly two minutes to hear that the app is up and most of a minute for a picture of it,
-but it gives up after 60 and 30 seconds. `IOSJourneyLimits` raises both to five minutes. An app that
-doesn't launch still fails.
+can wait nearly two minutes to hear that the app is up, most of a minute for a picture of it and
+three minutes for an answer about what it shows. It gives up after 60, 30 and three times 30
+seconds. `IOSJourneyLimits` raises the first two to five minutes and the last to three times two. An
+app that doesn't launch or never answers still fails.
 
 Without a network, or when Apple's search is down, the journeys that look for a city fail too. A
 single search sometimes fails as well. When the page says that it could not search cities, the
