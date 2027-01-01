@@ -154,8 +154,6 @@ table.
   - the settings after a restart.
 - The Apple TV section of [#17]: VoiceOver through setup, Today, the room display, the adhan,
   Week and Settings, in English and Arabic.
-- [#74]: a journey for Back on the location alert, and a unit test for the Top Shelf's
-  reload at a phase change.
 
 ### Before a release
 
@@ -217,7 +215,6 @@ Store record, and distribution signing covers its bundle identifiers,
 [#65]: https://github.com/salah-kit/Salah/issues/65
 [#67]: https://github.com/salah-kit/Salah/issues/67
 [#69]: https://github.com/salah-kit/Salah/issues/69
-[#74]: https://github.com/salah-kit/Salah/issues/74
 [#77]: https://github.com/salah-kit/Salah/issues/77
 [#82]: https://github.com/salah-kit/Salah/issues/82
 [#86]: https://github.com/salah-kit/Salah/issues/86

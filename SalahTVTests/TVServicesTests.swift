@@ -89,6 +89,39 @@ struct TVServicesTests {
     }
   }
 
+  /// On tvOS 27 the TV button closes the system's alert without an answer. Salah is active again,
+  /// and Core Location says nothing (https://github.com/salah-kit/Salah/issues/74).
+  @Test func anAlertClosedWithoutAnAnswerLeavesNothingWaiting() {
+    let manager = StubLocationManager()
+    manager.permission = .notDetermined
+    let location = TVLocationService(manager: manager)
+    let runtime = TVFixtures.runtime(nil, clock: TVClock(), location: location)
+    for request in 1...2 {
+      runtime.useCurrentLocation()
+      #expect(manager.permissionRequests == request)
+      runtime.activate()
+      #expect(!location.isLocating && location.errorMessage == nil)
+    }
+    #expect(manager.locationRequests == 0)
+  }
+
+  /// An answer counts whether it comes before Salah is active again, as on tvOS 27, or after.
+  @Test(arguments: [true, false])
+  func allowingLocationStartsFindingTheCity(activeFirst: Bool) {
+    let manager = StubLocationManager()
+    manager.permission = .notDetermined
+    let location = TVLocationService(manager: manager)
+    let runtime = TVFixtures.runtime(nil, clock: TVClock(), location: location)
+    runtime.useCurrentLocation()
+    if activeFirst { runtime.activate() }
+    manager.permission = .authorizedWhenInUse
+    location.locationManagerDidChangeAuthorization(manager)
+    if !activeFirst { runtime.activate() }
+    #expect(location.isLocating && manager.locationRequests == 1)
+    runtime.openCitySearch()
+    #expect(!location.isLocating)
+  }
+
   @Test func returningFromSettingsClearsOnlyTheLocationAccessWarning() {
     let manager = StubLocationManager()
     manager.permission = .denied

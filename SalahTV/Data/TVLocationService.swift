@@ -9,6 +9,8 @@ import SalahCore
 @MainActor @Observable
 final class TVLocationService: NSObject, @preconcurrency CLLocationManagerDelegate {
   private(set) var authorizationStatus: IOSPermissionStatus = .notDetermined
+  /// Whether Salah is finding its city. It isn't yet while the system asks for permission: on
+  /// tvOS 27 the TV button closes that alert without an answer, and Core Location doesn't say so.
   private(set) var isLocating = false
   private(set) var errorMessage: TVLocationError?
   @ObservationIgnored var onLocationChanged: ((PrayerLocation) -> Void)?
@@ -43,22 +45,26 @@ final class TVLocationService: NSObject, @preconcurrency CLLocationManagerDelega
     if changed { onAuthorizationChanged?(status) }
   }
 
-  /// Asks once for permission if needed, then for one fix, which is resolved to its city and
-  /// time zone.
+  /// Asks for permission if needed, then for one fix, which is resolved to its city and time
+  /// zone.
   func requestLocation() {
     cancelLocation()
     wantsLocation = true
-    isLocating = true
     errorMessage = nil
     refreshAuthorization()
     switch authorizationStatus {
     case .notDetermined: manager.requestWhenInUseAuthorization()
-    case .authorized: manager.requestLocation()
+    case .authorized: locate()
     case .denied, .restricted:
       wantsLocation = false
-      isLocating = false
       errorMessage = .accessOff
     }
+  }
+
+  /// Asks for one fix, which Core Location answers with the fix or an error.
+  private func locate() {
+    isLocating = true
+    manager.requestLocation()
   }
 
   /// Cancels a request, including a city lookup that might otherwise replace a chosen city.
@@ -74,9 +80,7 @@ final class TVLocationService: NSObject, @preconcurrency CLLocationManagerDelega
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
     refreshAuthorization()
-    if authorizationStatus == .authorized, wantsLocation, resolveTask == nil {
-      manager.requestLocation()
-    }
+    if authorizationStatus == .authorized, wantsLocation, resolveTask == nil { locate() }
   }
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {

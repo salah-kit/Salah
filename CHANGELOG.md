@@ -202,6 +202,8 @@ All notable changes to this project are documented here. The format follows
 - Location permission warnings clear when access is restored in Settings on Mac, iPhone, iPad
   and Apple TV. On Mac, iPhone and iPad, setup can retry an unanswered notification request.
 - On Apple TV, choosing a city during setup cancels a pending GPS lookup so it cannot replace the manual choice.
+- On Apple TV, closing the location question with the TV button no longer leaves setup
+  looking for a city.
 - Starting Salah after setup opens Today on compact iPhones, including after declining
   permissions or returning from Settings to enable notifications. Opening or closing iPhone Duo
   during setup keeps the current step and alert choice. Setup also picks up a permission granted while

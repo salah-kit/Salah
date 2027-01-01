@@ -219,7 +219,6 @@ enum TVLocationAlert {
 
   /// Moves focus to the button `answer` matches, as a person would, and chooses it. Returns
   /// whether the alert closed.
-  @discardableResult
   static func choose(_ answer: NSPredicate) -> Bool {
     let alert = alert
     let choice = alert.buttons.matching(answer).firstMatch
@@ -239,8 +238,13 @@ enum TVLocationAlert {
     return waitUntil { !alert.exists }
   }
 
-  /// Answers an alert a failed journey left open; it would keep focus from later journeys.
+  /// Closes an alert a failed journey left open, with the TV button; it would keep focus from
+  /// later journeys.
   static func dismissLeftover() {
-    if alert.exists { choose(dontAllow) }
+    for _ in 0..<3 where alert.exists {
+      XCUIRemote.shared.press(.home)
+      _ = waitUntil { !alert.exists }
+    }
+    XCTAssertFalse(alert.exists, "The location alert is still open.")
   }
 }

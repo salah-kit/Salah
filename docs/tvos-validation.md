@@ -22,9 +22,10 @@ job runs it and uploads the result bundles.
   Larger Text with Today's hero and source line in reach.
 - The Top Shelf journey goes to the Home Screen, finds the three banners the extension drew
   from the app's mirror, and opens the room display from its banner.
-- Permission journeys answer the real location alert with Allow Once and with Don't Allow.
-  The production journey sets up with a city from Apple Maps search, in the app's own
-  defaults and with the real clock, and checks a setting after a relaunch.
+- Permission journeys answer the real location alert with Allow Once and with Don't Allow,
+  and close it without an answer with the TV button and by holding Back. The production
+  journey sets up with a city from Apple Maps search, in the app's own defaults and with the
+  real clock, and checks a setting after a relaunch.
 
 ## Pending
 

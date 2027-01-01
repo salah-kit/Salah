@@ -149,9 +149,10 @@ final class RecordingIdleTimer: TVIdleTimerControlling {
   init() {}
 }
 
-/// A location manager with permission that never asks Core Location for a fix, so a test
-/// delivers the update itself.
+/// A location manager with permission that never asks the person or Core Location, so a test
+/// delivers the answer and the fix itself.
 nonisolated final class StubLocationManager: CLLocationManager {
+  private(set) var permissionRequests = 0
   private(set) var locationRequests = 0
   /// The accuracy the person allowed: full unless a test chooses approximate location.
   var accuracy: CLAccuracyAuthorization = .fullAccuracy
@@ -160,5 +161,6 @@ nonisolated final class StubLocationManager: CLLocationManager {
   override var authorizationStatus: CLAuthorizationStatus { permission }
   override var accuracyAuthorization: CLAccuracyAuthorization { accuracy }
 
+  override func requestWhenInUseAuthorization() { permissionRequests += 1 }
   override func requestLocation() { locationRequests += 1 }
 }
