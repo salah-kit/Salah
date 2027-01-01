@@ -15,6 +15,25 @@ extension SalahPlayback {
   }
 }
 
+/// What the Mac app's screens are drawn from. The app's own is `PrayerManager`. A test brings
+/// another one, because that one looks for the location and writes the widget's settings.
+protocol SalahDisplaySource {
+  var settings: SalahSettings { get }
+  var schedule: PrayerSchedule { get }
+  var audioPlaybackController: AudioPlaybackController { get }
+}
+
+extension SalahDisplaySource {
+  /// What a surface shows at `now`: the current settings, the schedule's state then, what's
+  /// playing and whether the du'a follows it.
+  func display(at now: Date) -> SalahDisplay {
+    SalahDisplay(
+      date: now, settings: settings, schedule: schedule,
+      playback: SalahPlayback(audioPlaybackController.state),
+      hasQueuedDua: audioPlaybackController.hasQueuedDua)
+  }
+}
+
 extension SalahPlayback.Slot {
   init(_ slot: PrayerNotificationSoundSlot) {
     switch slot {

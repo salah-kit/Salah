@@ -27,14 +27,15 @@ final class TVAppRuntime {
     configuration: TVLaunchConfiguration = TVLaunchConfiguration(),
     location: TVLocationService = TVLocationService(),
     idleTimer: any TVIdleTimerControlling = TVApplicationIdleTimer(),
-    topShelf: TVTopShelfPublisher = TVTopShelfPublisher()
+    topShelf: TVTopShelfPublisher = TVTopShelfPublisher(),
+    audio: TVAudioService = TVAudioService()
   ) {
     let clock = configuration.clock
     store = IOSAppStore(repository: configuration.repository, now: { clock.now() })
     navigation = TVNavigation()
     self.location = location
     citySearch = IOSCitySearchService()
-    audio = TVAudioService()
+    self.audio = audio
     adhan = TVAdhanCoordinator(clock: TVAlertClock(clock: clock), defaults: configuration.defaults)
     self.idleTimer = idleTimer
     self.topShelf = topShelf
@@ -178,7 +179,7 @@ final class TVAppRuntime {
     guard
       audio.play(sound, volume: preferences.playbackVolume, duaAfter: dua, locale: store.locale)
     else { return }
-    store.setPlayback(SalahPlayback(event: event, slot: .alert), hasQueuedDua: audio.hasQueuedDua)
+    store.setPlayback(SalahPlayback(event: event, slot: .alert))
     navigation.showAdhan(for: event)
     updateKeepsScreenOn()
   }

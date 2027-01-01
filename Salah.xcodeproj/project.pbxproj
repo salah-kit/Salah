@@ -271,6 +271,7 @@
 		53AA812C94A186060AE83335 /* TVDayRibbon.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D2BFC729861A6EA85A561B /* TVDayRibbon.swift */; };
 		53D529642F92D797649213CC /* MenuBarItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD12B29808D2CFB3C0BF7C4 /* MenuBarItem.swift */; };
 		5407B0F9B5C32CFFF59CD1A9 /* IOSPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D804655C1276DDAEED582204 /* IOSPreferences.swift */; };
+		5454DDDEA6EF3F482B32E7F3 /* HostedScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A234635D1FD0DA70F0649B6A /* HostedScreen.swift */; };
 		54AFC6A3DE570E9C8EEAA874 /* IOSAudioSessionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0EDF6B1C225F2BF5F9795B7 /* IOSAudioSessionGate.swift */; };
 		5586276D0F4C072B59CF12BA /* fajr-adhan-ahmed-khalaf.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = E0160D894E75C0C7AB3637D3 /* fajr-adhan-ahmed-khalaf.mp3 */; };
 		55ACDADE56CAE21353887FB8 /* IOSPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B79DC9F0642239DACB65C8 /* IOSPreferencesRepository.swift */; };
@@ -652,6 +653,7 @@
 		B9BF5BAC15FD93EA4E245D91 /* AppAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073D360D0B254920E7A9920C /* AppAppearance.swift */; };
 		B9E50BAD83AFC55C88BD023B /* TVAudioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB188AA6CA4CA279759D717 /* TVAudioService.swift */; };
 		BA03B1CC31E9816A6A82B4C4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F234F1166C4BA43845BB9A57 /* PrivacyInfo.xcprivacy */; };
+		BA9BB54208C15C38C4F42BFB /* HostedScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A234635D1FD0DA70F0649B6A /* HostedScreen.swift */; };
 		BABE87BA951796664ADED04C /* IOSMapLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4CA9765C696C459DFB89606 /* IOSMapLocation.swift */; };
 		BABFBBA831C5856B8D218B14 /* SalahPrayerSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28837E4AF194675AAF562303 /* SalahPrayerSource.swift */; };
 		BB09CE691B98911E90F67E91 /* AppResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 462BA70D21091BA0537CE7F8 /* AppResources.swift */; };
@@ -729,6 +731,7 @@
 		CF44B3D5757CEEE56567111E /* SalahPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91709727D4888850F7EFB668 /* SalahPalette.swift */; };
 		CF7829FC887A2AFD1056643D /* TopShelfBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EFD449C0BA5BE7BA635A32C /* TopShelfBannerView.swift */; };
 		D15ADB947EDF00271C2CD8C7 /* IOSSharedPreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFE8122765AD40F9F044D95 /* IOSSharedPreferencesStore.swift */; };
+		D17BD11B5D944537BF451699 /* HostedScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A234635D1FD0DA70F0649B6A /* HostedScreen.swift */; };
 		D19D6DA79A7BA01E9FAFBFE6 /* AudioPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDF31FA813FCF26B7F80C5E9 /* AudioPlaybackController.swift */; };
 		D1FDF5CBB75DC76A91AC2051 /* SalahText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BAFE950109CD5DEE9FEF68 /* SalahText.swift */; };
 		D211AF7166744405FA74DCDC /* SalahPrayerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D359B166C89F23825A5922A3 /* SalahPrayerWidget.swift */; };
@@ -1258,6 +1261,7 @@
 		A18FD9A65B0B2D7A47790F45 /* IOSCitySearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSCitySearchService.swift; sourceTree = "<group>"; };
 		A1C7C5BD7CAB7AE3AF1A0013 /* IdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityTests.swift; sourceTree = "<group>"; };
 		A1FD392D2B9B7BF342295FA6 /* NotificationTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationTarget.swift; sourceTree = "<group>"; };
+		A234635D1FD0DA70F0649B6A /* HostedScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedScreen.swift; sourceTree = "<group>"; };
 		A2F30F4316FADDA7AB7C3D33 /* SalahIOSWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SalahIOSWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A48A97EFF98F133BCADF45D6 /* MenuBarDropdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarDropdownView.swift; sourceTree = "<group>"; };
 		A4CA9765C696C459DFB89606 /* IOSMapLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSMapLocation.swift; sourceTree = "<group>"; };
@@ -2229,6 +2233,7 @@
 				2A739B3A33C1689F5860C1F5 /* BaselineRendering.swift */,
 				654AF6EBFEF67CF994E5FD21 /* Fixtures.swift */,
 				82CC326FD6A64425644D6AE6 /* HeldVoiceLookup.swift */,
+				A234635D1FD0DA70F0649B6A /* HostedScreen.swift */,
 				A183980407A89E299C89A68B /* LegacyTimeAssertionAdapter.swift */,
 				1C56803C4C837810E6CAEB1F /* SpokenTree.swift */,
 				232BCFB180F83294F5E3E373 /* TestEnvironment.swift */,
@@ -3698,6 +3703,7 @@
 				929BA3B8C21DCC99D0190573 /* Fixtures.swift in Sources */,
 				72B5925D33447893D6A5FE40 /* GeneralTab.swift in Sources */,
 				DE861AF05506EF0AAD1EA7B4 /* HeldVoiceLookup.swift in Sources */,
+				5454DDDEA6EF3F482B32E7F3 /* HostedScreen.swift in Sources */,
 				E20DCCF791E19E380CF060DE /* IdentityTests.swift in Sources */,
 				6B79905BFE642F54D75A15B7 /* InlineNoticeLabel.swift in Sources */,
 				5D6E8D1C9CFFA0CD0F45AC64 /* LanguagePicker.swift in Sources */,
@@ -3893,6 +3899,7 @@
 				9E45D52D771DC2D169F79C8A /* AppLanguage.swift in Sources */,
 				0B1B4F21C8DD2592ADDF3BD9 /* AppResources.swift in Sources */,
 				6FADF9CE3030F5BFFED2008D /* HeldVoiceLookup.swift in Sources */,
+				D17BD11B5D944537BF451699 /* HostedScreen.swift in Sources */,
 				C03B2EB8860B90BD61FAAC96 /* IOSAppStore.swift in Sources */,
 				92AC76B50F7F9915486A79AA /* IOSAudioFiles.swift in Sources */,
 				A6DF3D1E97439FB6E95AE7F4 /* IOSAudioSessionGate.swift in Sources */,
@@ -4247,6 +4254,7 @@
 				E59DED0027BB8F44B4EE5941 /* DesignSystemTests.swift in Sources */,
 				278DC41CAD2EFCA07CFE4C39 /* FoldLayoutTests.swift in Sources */,
 				FB2D01FAAFCB8F2855BF58A0 /* HeldVoiceLookup.swift in Sources */,
+				BA9BB54208C15C38C4F42BFB /* HostedScreen.swift in Sources */,
 				478DAB1AD3C09B55DABA84FF /* IOSAccessoryCopy.swift in Sources */,
 				880050901BBE1AC0B59B9BCF /* IOSActivityCoordinator.swift in Sources */,
 				15F0E93E3AE254C733173994 /* IOSAlertInstaller.swift in Sources */,

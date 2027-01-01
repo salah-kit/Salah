@@ -284,6 +284,10 @@ All notable changes to this project are documented here. The format follows
   adhan began, on iPhone, iPad and Mac as it ended. Salah now looks for the voice while the
   adhan plays. If it isn't found within ten seconds of the adhan's end, there's no du'a
   ([#101](https://github.com/salah-kit/Salah/issues/101)).
+- On iPhone, iPad, Mac and Apple TV, Salah says that the du'a follows only once its voice is
+  found. It said so on a device without an Arabic voice too: on iPhone, iPad and Mac for as long
+  as the adhan played, on Apple TV until the search for a voice had ended. The Mac also said so
+  during a soft tone ([#109](https://github.com/salah-kit/Salah/issues/109)).
 - On Apple TV and Apple Watch, Stop no longer waits while the system ends the audio session.
 
 ### Pending

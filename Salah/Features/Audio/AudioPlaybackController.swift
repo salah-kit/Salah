@@ -112,6 +112,10 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
   private var followUpRequest: AudioPlaybackRequest?
   /// When the follow-up is speech: says when it can start.
   private var speechCue: DuaCue?
+  /// Whether the du'a follows what plays now. A screen that announces it has to ask here: with
+  /// the du'a turned on there can still be none, as on a Mac without an Arabic voice
+  /// (https://github.com/salah-kit/Salah/issues/109).
+  var hasQueuedDua: Bool { speechCue?.isReady == true }
 
   private let music: ExternalAudioPauser
   private let longestSilence: Duration

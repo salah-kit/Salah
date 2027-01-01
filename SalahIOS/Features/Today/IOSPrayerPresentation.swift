@@ -122,12 +122,11 @@ nonisolated struct IOSPrayerPresentation: Sendable {
     display.prayerState?.status(of: event) ?? (event.time <= display.date ? .passed : .upcoming)
   }
 
-  /// This follows the audio queue rather than a preference that might not apply to this sound.
-  func playbackFooter(hasQueuedDua: Bool) -> String? {
-    guard let playback = display.playback, playback.slot == .alert, !playback.isDua, hasQueuedDua
-    else {
-      return nil
-    }
+  /// This follows the playback rather than a preference: with the du’a on there can still be none.
+  var playbackFooter: String? {
+    guard let playback = display.playback, playback.slot == .alert, !playback.isDua,
+      display.hasQueuedDua
+    else { return nil }
     return copy("The du’ā’ after the adhan follows", "يليه الدعاء")
   }
 

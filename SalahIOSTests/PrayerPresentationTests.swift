@@ -152,24 +152,20 @@ struct PrayerPresentationTests {
     let events = try #require(settings.schedule.day(day).day)
     let fajr = try #require(events[.fajr])
     let sunrise = try #require(events[.sunrise])
-    func presentation(_ playback: SalahPlayback) -> IOSPrayerPresentation {
+    func footer(_ playback: SalahPlayback, hasQueuedDua: Bool) -> String? {
       IOSPrayerPresentation(
         display: SalahDisplay(
           date: playback.event.time, settings: settings, schedule: settings.schedule,
-          playback: playback))
+          playback: playback, hasQueuedDua: hasQueuedDua)
+      ).playbackFooter
     }
-    let adhan = presentation(SalahPlayback(event: fajr, slot: .alert))
-    #expect(adhan.playbackFooter(hasQueuedDua: false) == nil)
-    #expect(adhan.playbackFooter(hasQueuedDua: true) == "The du’ā’ after the adhan follows")
+    let adhan = SalahPlayback(event: fajr, slot: .alert)
+    #expect(footer(adhan, hasQueuedDua: false) == nil)
+    #expect(footer(adhan, hasQueuedDua: true) == "The du’ā’ after the adhan follows")
+    #expect(footer(SalahPlayback(event: sunrise, slot: .alert), hasQueuedDua: false) == nil)
+    #expect(footer(SalahPlayback(event: fajr, slot: .preReminder), hasQueuedDua: true) == nil)
     #expect(
-      presentation(SalahPlayback(event: sunrise, slot: .alert)).playbackFooter(hasQueuedDua: false)
-        == nil)
-    #expect(
-      presentation(SalahPlayback(event: fajr, slot: .preReminder)).playbackFooter(
-        hasQueuedDua: true) == nil)
-    #expect(
-      presentation(SalahPlayback(event: fajr, slot: .alert, isDua: true)).playbackFooter(
-        hasQueuedDua: true) == nil)
+      footer(SalahPlayback(event: fajr, slot: .alert, isDua: true), hasQueuedDua: true) == nil)
   }
 
   private static func settings() throws -> SalahSettings {

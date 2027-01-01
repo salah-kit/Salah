@@ -132,7 +132,7 @@ enum BaselinePipeline {
     let settings = settings(for: state, language: language)
     return SalahDisplay(
       date: moment(for: state), settings: settings, schedule: settings.schedule,
-      playback: playback(for: state))
+      playback: playback(for: state), hasQueuedDua: state == .playingAdhan)
   }
 
   static func previewDisplay(_ scenario: PreviewScenario, _ language: Baseline.Language)

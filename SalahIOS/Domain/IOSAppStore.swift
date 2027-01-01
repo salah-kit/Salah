@@ -44,7 +44,6 @@ final class IOSAppStore {
   private(set) var schedule: PrayerSchedule?
   private(set) var now: Date
   private(set) var playback: SalahPlayback?
-  private(set) var playbackHasQueuedDua = false
   private(set) var persistenceFailed = false
   /// The stored preferences exist but can't be read, so the defaults in use aren't the user's.
   /// Background refresh stays scheduled, so a later read can recover them.
@@ -74,6 +73,10 @@ final class IOSAppStore {
   @ObservationIgnored var onPreferencesChanged: (@MainActor (IOSPreferences) -> Void)?
   @ObservationIgnored var onStopPlayback: (@MainActor () -> Void)?
   @ObservationIgnored var onPlayPrayer: (@MainActor (PrayerEvent) -> Void)?
+  /// Whether the du'a follows what plays, for Today on iPhone and iPad. The app's audio answers,
+  /// because a copy kept here could promise one that never comes. Apple TV's adhan screen asks
+  /// its audio itself, and Apple Watch announces nothing.
+  @ObservationIgnored var hasQueuedDua: @MainActor () -> Bool = { false }
 
   @ObservationIgnored private let repository: any IOSPreferencesRepository
   @ObservationIgnored private let clock: @Sendable () -> Date
@@ -109,7 +112,9 @@ final class IOSAppStore {
 
   var display: SalahDisplay? {
     guard let settings, let schedule else { return nil }
-    return SalahDisplay(date: now, settings: settings, schedule: schedule, playback: playback)
+    return SalahDisplay(
+      date: now, settings: settings, schedule: schedule, playback: playback,
+      hasQueuedDua: hasQueuedDua())
   }
 
   var selectedDayAvailability: PrayerDayAvailability? { schedule?.day(selectedDay) }
@@ -288,10 +293,7 @@ final class IOSAppStore {
     }
   }
 
-  func setPlayback(_ playback: SalahPlayback?, hasQueuedDua: Bool = false) {
-    self.playback = playback
-    playbackHasQueuedDua = playback != nil && hasQueuedDua
-  }
+  func setPlayback(_ playback: SalahPlayback?) { self.playback = playback }
   func playPrayer(_ event: PrayerEvent) {
     guard !preferences.muteSounds else { return }
     onPlayPrayer?(event)

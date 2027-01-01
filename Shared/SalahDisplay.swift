@@ -30,6 +30,8 @@ nonisolated struct SalahDisplay: Sendable {
   var state: ScheduleState
   /// What's playing, if anything.
   var playback: SalahPlayback?
+  /// Whether the du'a follows what's playing. Only the app that plays knows.
+  var hasQueuedDua = false
   /// The prayer names, in the settings' language.
   var names: PrayerNames
   /// The header's dates and place.
@@ -58,7 +60,7 @@ nonisolated struct SalahDisplay: Sendable {
   /// asks for them.
   init(
     date: Date, settings: SalahSettings, schedule: PrayerSchedule,
-    playback: SalahPlayback? = nil
+    playback: SalahPlayback? = nil, hasQueuedDua: Bool = false
   ) {
     let day = schedule.day(containing: date)
     self.init(
@@ -67,6 +69,7 @@ nonisolated struct SalahDisplay: Sendable {
         at: date, through: date.addingTimeInterval(Self.lookahead), policy: Self.policy),
       playback: playback,
       nextDay: Self.day(after: day, in: schedule, zone: settings.location.timeZone))
+    self.hasQueuedDua = hasQueuedDua
   }
 
   /// The day after `day` in `schedule`, which the widgets list after Isha.

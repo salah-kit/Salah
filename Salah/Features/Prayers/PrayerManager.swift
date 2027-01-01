@@ -24,7 +24,7 @@ private final class ResumeOnce {
 /// The running app's prayer state: the schedule the preferences describe, its state now,
 /// the menu-bar text, the alerts, and the App Group mirror the widget builds from.
 @Observable
-final class PrayerManager {
+final class PrayerManager: SalahDisplaySource {
   /// The settings the widget mirror holds, rebuilt from the preferences.
   private(set) var settings: SalahSettings
   /// The schedule the settings describe.
@@ -382,12 +382,6 @@ final class PrayerManager {
         waiting: false, domain: .prayerCalc)
     }
     updateStatusBarText()
-  }
-
-  /// What a surface shows at `now`: the current settings, the schedule's state then
-  /// and what's playing.
-  func display(at now: Date) -> SalahDisplay {
-    SalahDisplay(date: now, settings: settings, schedule: schedule, playback: currentPlayback)
   }
 
   /// What the prayer-alert controller is playing, as the widget shows it.

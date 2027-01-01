@@ -149,6 +149,8 @@ stays silent until the voice is found, for ten seconds at most, and then ends wi
 du'a. iOS may suspend an app that plays nothing in the background, so the iPhone app asks
 for background time during that silence. Nothing but `SpeechVoice` may ask the system for a
 voice; [a script](../scripts/test_speech_voice_lookup.py) checks that in CI.
+Until the voice is found, nobody knows whether the du'a follows. So a screen announces it only
+when the playback's `hasQueuedDua` says so, never because the du'a is on in Settings.
 [`IOSAudioService`](../SalahIOS/Data/Audio/IOSAudioService.swift) starts full playback
 only from an explicit action, manages audio interruptions and remote Stop, and may
 speak the optional du'a after a built-in or imported adhan. Previews stop in the background;

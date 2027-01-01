@@ -10,7 +10,10 @@ import UIKit
 final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   private(set) var isPlaying = false
   private(set) var isPlayingDua = false
-  private(set) var hasQueuedDua = false
+  /// Whether the du'a follows what plays now. A screen that announces it has to ask here: with
+  /// the du'a turned on there can still be none
+  /// (https://github.com/salah-kit/Salah/issues/109).
+  var hasQueuedDua: Bool { duaCue?.isReady == true }
   private(set) var currentSound: IOSSound?
   private(set) var playbackStartedAt: Date?
   private(set) var expectedPlaybackEnd: Date?
@@ -31,7 +34,7 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
   @ObservationIgnored private let stayAwake: StayAwake
   /// What plays the recording. Readable so tests can end it.
   @ObservationIgnored private(set) var player: AVAudioPlayer?
-  @ObservationIgnored private var duaCue: DuaCue?
+  private var duaCue: DuaCue?
   @ObservationIgnored private var speech: AVSpeechSynthesizer?
   @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
   @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
@@ -162,7 +165,6 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
 
   /// Stops the sound and clears what's playing, leaving the audio session as it is.
   private func halt() {
-    hasQueuedDua = false
     duaCue?.cancel()
     duaCue = nil
     duaTimeoutTask?.cancel()
@@ -192,7 +194,6 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
       player.prepareToPlay()
       self.player = player
       guard player.play() else { throw IOSAudioImportError.unreadable }
-      hasQueuedDua = queueDua
       currentSound = sound
       let startedAt = Date()
       playbackStartedAt = startedAt
@@ -208,7 +209,7 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
         ]
       }
       updatePlayback(true)
-      if hasQueuedDua {
+      if queueDua {
         duaCue = DuaCue(longestSilence: longestSilence) { [weak self] voice in
           if let voice { self?.speakDua(in: voice) } else { self?.endWithoutDua() }
         }
@@ -242,7 +243,6 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
 
   private func speakDua(in voice: SpeechVoice) {
     duaCue = nil
-    hasQueuedDua = false
     isPlayingDua = true
     let now = Date()
     let latestEnd = (playbackStartedAt ?? now).addingTimeInterval(

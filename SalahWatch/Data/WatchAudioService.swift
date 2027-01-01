@@ -9,7 +9,10 @@ import Observation
 final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   private(set) var isPlaying = false
   private(set) var isPlayingDua = false
-  private(set) var hasQueuedDua = false
+  /// Whether the du'a follows what plays now. A screen that announces it has to ask here: with
+  /// the du'a turned on there can still be none
+  /// (https://github.com/salah-kit/Salah/issues/109).
+  var hasQueuedDua: Bool { duaCue?.isReady == true }
   private(set) var errorMessage: String?
   @ObservationIgnored var onPlaybackChanged: ((Bool) -> Void)?
 
@@ -23,7 +26,7 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   @ObservationIgnored private let longestSilence: Duration
   /// What plays the recording. Readable so tests can end it.
   @ObservationIgnored private(set) var player: AVAudioPlayer?
-  @ObservationIgnored private var duaCue: DuaCue?
+  private var duaCue: DuaCue?
   @ObservationIgnored private var speech: AVSpeechSynthesizer?
   @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
   @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
@@ -92,9 +95,8 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
       player.prepareToPlay()
       guard player.play() else { throw IOSAudioImportError.unreadable }
       self.player = player
-      hasQueuedDua = duaAfter && sound != .softTone
       updatePlaying(true)
-      if hasQueuedDua {
+      if duaAfter, sound != .softTone {
         duaCue = DuaCue(longestSilence: longestSilence) { [weak self] voice in
           if let voice { self?.speakDua(in: voice) } else { self?.endWithoutDua() }
         }
@@ -120,7 +122,6 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
 
   /// Stops the sound and clears what's playing, leaving the audio session as it is.
   private func halt() {
-    hasQueuedDua = false
     duaCue?.cancel()
     duaCue = nil
     duaTimeoutTask?.cancel()
@@ -146,7 +147,6 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
 
   private func speakDua(in voice: SpeechVoice) {
     duaCue = nil
-    hasQueuedDua = false
     isPlayingDua = true
     duaTimeoutTask = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(IOSPlaybackSession.duaMaximumDuration)) } catch {
@@ -168,9 +168,8 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   /// There's no Arabic voice, or none was found in time.
   private func endWithoutDua() {
     duaCue = nil
-    hasQueuedDua = false
     // A recording that still plays ends the playback itself.
-    if player == nil { stop() } else { onPlaybackChanged?(true) }
+    if player == nil { stop() }
   }
 
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {

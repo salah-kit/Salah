@@ -4,6 +4,7 @@ import Foundation
 import MediaPlayer
 import SalahCore
 import SalahTimes
+import SwiftUI
 import Testing
 
 @Suite("Apple TV launch, storage and sound", .serialized)
@@ -180,9 +181,9 @@ struct TVServicesTests {
     #expect(audio.play(.adhan, volume: 0, duaAfter: true, locale: Locale(identifier: "en")))
     #expect(await eventually { !lookup.languages.isEmpty })
     #expect(lookup.mainThreadLookups == 0)
-    #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
+    #expect(audio.isPlaying && !audio.isPlayingDua)
     audio.stop()
-    #expect(!audio.isPlaying && !audio.hasQueuedDua)
+    #expect(!audio.isPlaying)
     try await lookup.answerAndSettle()
     #expect(!audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
   }
@@ -196,15 +197,14 @@ struct TVServicesTests {
       session: unusedSession, longestSilence: foundInTime ? .seconds(60) : .milliseconds(20))
     defer { audio.stop() }
     var phases: [String] = []
-    audio.onPlaybackChanged = { [unowned audio] _ in phases.append(phase(of: audio)) }
+    audio.onPlaybackChanged = { _ in phases.append(phase) }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true, locale: Locale(identifier: "en")))
     audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
-    #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
-    #expect(nowPlayingTitle == "Adhan")
+    #expect(audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
+    #expect(phase == "Adhan")
     if foundInTime { lookup.answer() }
     #expect(await eventually { phases.count > 1 })
-    #expect(
-      phases.prefix(2) == ["Adhan, then the du'a", foundInTime ? "Du’a after adhan" : "nothing"])
+    #expect(phases.prefix(2) == ["Adhan", foundInTime ? "Du’a after adhan" : "nothing"])
     if !foundInTime {
       try await lookup.answerAndSettle()
       #expect(!audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
@@ -212,8 +212,7 @@ struct TVServicesTests {
     #expect(lookup.speech == (foundInTime ? ["speak"] : []))
   }
 
-  /// A voice that's found early waits for the adhan to end. Without one the adhan plays on, and
-  /// nothing says any longer that a du'a follows.
+  /// A voice that's found early waits for the adhan to end. Without one the adhan plays on.
   @Test(.timeLimit(.minutes(1)), arguments: [true, false])
   func theAdhanPlaysToItsEndBeforeTheDua(hasVoice: Bool) async throws {
     let lookup = try HeldVoiceLookup(voices: hasVoice ? ["ar-SA"] : [])
@@ -221,35 +220,72 @@ struct TVServicesTests {
     let audio = TVAudioService(session: unusedSession)
     defer { audio.stop() }
     var phases: [String] = []
-    audio.onPlaybackChanged = { [unowned audio] _ in phases.append(phase(of: audio)) }
+    audio.onPlaybackChanged = { _ in phases.append(phase) }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true, locale: Locale(identifier: "en")))
     try await lookup.answerAndSettle()
-    if !hasVoice { #expect(await eventually { phases.count > 1 }) }
-    #expect(phases == ["Adhan, then the du'a"] + (hasVoice ? [] : ["Adhan"]))
-    #expect(audio.isPlaying && !audio.isPlayingDua)
+    if hasVoice { #expect(await eventually { audio.hasQueuedDua }) }
+    #expect(audio.isPlaying && !audio.isPlayingDua && audio.hasQueuedDua == hasVoice)
+    #expect(phases == ["Adhan"])
     audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
-    let changes = hasVoice ? 2 : 3
-    #expect(await eventually { phases.count >= changes })
-    #expect(phases.prefix(changes).last == (hasVoice ? "Du’a after adhan" : "nothing"))
+    #expect(await eventually { phases.count > 1 })
+    #expect(phases.prefix(2).last == (hasVoice ? "Du’a after adhan" : "nothing"))
     #expect(lookup.speech == (hasVoice ? ["speak"] : []))
+  }
+
+  /// The adhan's screen says that the du'a follows only when it does: once its voice is found,
+  /// and for as long as the adhan plays (https://github.com/salah-kit/Salah/issues/109).
+  @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+  func theScreenAnnouncesTheDuaOnceItsVoiceIsFound(hasVoice: Bool) async throws {
+    let lookup = try HeldVoiceLookup(voices: hasVoice ? ["ar-SA"] : [])
+    defer { lookup.end() }
+    let preferences = TVFixtures.preferences {
+      $0.duaEnabled = true
+      $0.playbackVolume = 0
+    }
+    let runtime = TVAppRuntime(
+      configuration: TVLaunchConfiguration(
+        repository: TVFixtures.repository(preferences), defaults: TVFixtures.defaults(),
+        clock: TVClock(start: TVFixtures.date("2026-06-02T19:00:00+03:00"), frozen: true)),
+      audio: TVAudioService(session: unusedSession))
+    defer { runtime.audio.stop() }
+    let maghrib = try #require(
+      runtime.store.display?.listedDay?.events.first { $0.kind == .maghrib })
+    runtime.adhan.onDue?(maghrib)
+    let screen = HostedScreen(
+      TVAdhanView(event: maghrib).environment(runtime.store).environment(runtime)
+        .environment(runtime.audio), width: 1_920, height: 1_080)
+    defer { screen.close() }
+    #expect(await eventually { screen.says("Playing adhan") })
+    #expect(!screen.says("The du’a after the adhan follows"))
+    try await lookup.answerAndSettle()
+    if hasVoice { #expect(await eventually { screen.says("The du’a after the adhan follows") }) }
+    #expect(screen.says("The du’a after the adhan follows") == hasVoice)
+    runtime.audio.audioPlayerDidFinishPlaying(
+      try #require(runtime.audio.player), successfully: true)
+    #expect(await eventually { !screen.says("The du’a after the adhan follows") })
   }
 
   enum DuaCancellation: CaseIterable { case stop, anotherAdhan, interruption }
 
   /// Whatever ends the playback cancels its du'a, also in the silence when only the du'a is left.
-  @Test(.timeLimit(.minutes(1)), arguments: DuaCancellation.allCases, [true, false])
-  func aVoiceFoundTooLateStartsNothing(
-    after cancellation: DuaCancellation, inTheSilence: Bool
+  @Test(.timeLimit(.minutes(1)), arguments: DuaCancellation.allCases, DuaMoment.allCases)
+  func aCancelledDuaNeverStarts(
+    after cancellation: DuaCancellation, _ moment: DuaMoment
   ) async throws {
     let lookup = try HeldVoiceLookup()
     defer { lookup.end() }
     let audio = TVAudioService(session: unusedSession, longestSilence: .seconds(60))
     defer { audio.stop() }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true, locale: Locale(identifier: "en")))
-    if inTheSilence {
+    switch moment {
+    case .beforeTheAnswer: break
+    case .inTheSilence:
       audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
+    case .onceTheVoiceIsFound:
+      lookup.answer()
+      #expect(await eventually { audio.hasQueuedDua })
     }
-    #expect(audio.isPlaying && audio.hasQueuedDua)
+    #expect(audio.isPlaying)
     switch cancellation {
     case .stop: audio.stop()
     case .anotherAdhan: #expect(audio.play(.fajrAdhan, volume: 0, locale: Locale(identifier: "en")))
@@ -293,14 +329,10 @@ struct TVServicesTests {
     audio.stop()
   }
 
-  private var nowPlayingTitle: String? {
-    MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
-  }
-
   /// What plays. The tests note it at each change, because their voice speaks for a moment only.
-  private func phase(of audio: TVAudioService) -> String {
-    let title = nowPlayingTitle ?? "nothing"
-    return audio.hasQueuedDua ? title + ", then the du'a" : title
+  private var phase: String {
+    MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
+      ?? "nothing"
   }
 
   /// An audio session that stays as it is. Ending the real one has taken over a minute on a

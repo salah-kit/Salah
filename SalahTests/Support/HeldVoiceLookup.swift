@@ -23,6 +23,9 @@ nonisolated final class HeldVoiceLookup: @unchecked Sendable {
   private let lock = NSLock()
   private var heldUpMainThread = 0
   private var asked: [String] = []
+  /// Who asked. Each search for a voice has a thread of its own, and asks there once more when
+  /// the first language has no voice.
+  private var searches: [Thread] = []
   private var speakers: [AVSpeechSynthesizer] = []
   private var requests: [String] = []
   private var isAnswered = false
@@ -51,6 +54,7 @@ nonisolated final class HeldVoiceLookup: @unchecked Sendable {
       let onMainThread = Thread.isMainThread
       let isHeld = lock.withLock {
         asked.append(language)
+        searches.append(.current)
         if onMainThread { heldUpMainThread += 1 }
         return asked.count <= holds
       }
@@ -105,9 +109,14 @@ nonisolated final class HeldVoiceLookup: @unchecked Sendable {
     if isFirst { waiting.leave() }
   }
 
-  /// Answers, and gives whoever asked time to act on it.
+  /// Answers, and gives whoever asked time to act on it. On a busy machine that time can be too
+  /// short, so wait with `eventually` for what has to come. What must not come is checked once
+  /// after this: a wait for it to be gone would be over before it could appear.
   func answerAndSettle() async throws {
     answer()
+    // The app asks only once the test waits. So there has to be a search before it can be over.
+    #expect(
+      await eventually { lock.withLock { !searches.isEmpty && searches.allSatisfy(\.isFinished) } })
     try await Task.sleep(for: .milliseconds(200))
   }
 
@@ -128,6 +137,16 @@ nonisolated final class HeldVoiceLookup: @unchecked Sendable {
   }
 }
 
+/// How far a playback is when something cuts it short.
+nonisolated enum DuaMoment: CaseIterable {
+  /// The adhan plays, and nobody knows yet whether its du'a follows.
+  case beforeTheAnswer
+  /// The adhan has ended, and its du'a still waits for a voice.
+  case inTheSilence
+  /// The adhan plays, and its du'a follows.
+  case onceTheVoiceIsFound
+}
+
 nonisolated extension SpeechVoice {
   /// A voice nobody had to look up.
   static let standIn = SpeechVoice(AVSpeechSynthesisVoice())
@@ -139,7 +158,8 @@ nonisolated extension SpeechVoice {
 /// never answered. With this it fails.
 @MainActor
 func eventually(within limit: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
-  for _ in 0..<Int(limit / .milliseconds(10)) where !condition() {
+  for _ in 0..<Int(limit / .milliseconds(10)) {
+    if condition() { return true }
     try? await Task.sleep(for: .milliseconds(10))
   }
   return condition()

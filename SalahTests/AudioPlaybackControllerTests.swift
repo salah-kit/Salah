@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import SalahCore
+import SwiftUI
 import Testing
 
 /// Speech du'a lifecycle, its voice's lookup, startup cancellation and a missing voice on macOS.
@@ -231,24 +232,105 @@ struct AudioPlaybackControllerTests {
   }
 
   /// Another adhan cancels the du'a of the one before it. Its own still follows, if it has one.
-  @Test(arguments: [true, false], [true, false])
-  func anotherAdhanCancelsTheDuaBeforeIt(inTheSilence: Bool, hasItsOwnDua: Bool) async throws {
+  @Test(arguments: DuaMoment.allCases, [true, false])
+  func anotherAdhanCancelsTheDuaBeforeIt(_ moment: DuaMoment, hasItsOwnDua: Bool) async throws {
     let lookup = try HeldVoiceLookup()
     defer { lookup.end() }
     let controller = AudioPlaybackController(music: noMusic, longestSilence: .seconds(60))
     defer { controller.stop() }
     try playAdhan(in: controller)
-    if inTheSilence {
+    switch moment {
+    case .beforeTheAnswer: break
+    case .inTheSilence:
       try endRecording(in: controller)
       #expect(await eventually { controller.audioPlayer == nil })
+    case .onceTheVoiceIsFound:
+      lookup.answer()
+      #expect(await eventually { controller.hasQueuedDua })
     }
     let maghrib = try playAdhan(.maghrib, duaAfter: hasItsOwnDua, in: controller)
     try await lookup.answerAndSettle()
+    if hasItsOwnDua { #expect(await eventually { controller.hasQueuedDua }) }
+    #expect(controller.hasQueuedDua == hasItsOwnDua)
     #expect(controller.state == .playing(maghrib) && controller.activeSpeechSynthesizer == nil)
     try endRecording(in: controller)
     let next: AudioPlaybackState = hasItsOwnDua ? .playing(dua(.maghrib).context) : .idle
     #expect(await eventually { controller.state == next })
     #expect(lookup.speech == (hasItsOwnDua ? ["speak"] : []))
+  }
+
+  /// The menu's card says that the du'a follows only when it does: once its voice is found, and
+  /// for as long as the adhan plays (https://github.com/salah-kit/Salah/issues/109).
+  @Test(arguments: [true, false])
+  func theMenuAnnouncesTheDuaOnceItsVoiceIsFound(hasVoice: Bool) async throws {
+    let lookup = try HeldVoiceLookup(voices: hasVoice ? ["ar-SA"] : [])
+    defer { lookup.end() }
+    let controller = AudioPlaybackController(music: noMusic)
+    defer { controller.stop() }
+    let menu = menu(of: controller)
+    defer { menu.close() }
+    try playAdhan(in: controller)
+    #expect(await eventually { menu.says("Playing adhan") })
+    #expect(!menu.says("The du’a follows"))
+    try await lookup.answerAndSettle()
+    if hasVoice { #expect(await eventually { menu.says("The du’a follows") }) }
+    #expect(menu.says("The du’a follows") == hasVoice)
+    try endRecording(in: controller)
+    #expect(await eventually { !menu.says("Playing adhan") })
+    #expect(!menu.says("The du’a follows"))
+  }
+
+  /// The adhan has ended without a voice. Until one is found, nobody knows whether the du'a comes.
+  @Test func theMenuAnnouncesNoDuaInTheSilence() async throws {
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    let controller = AudioPlaybackController(music: noMusic, longestSilence: .seconds(60))
+    defer { controller.stop() }
+    let menu = menu(of: controller)
+    defer { menu.close() }
+    try playAdhan(in: controller)
+    try endRecording(in: controller)
+    #expect(await eventually { controller.audioPlayer == nil && menu.says("Playing adhan") })
+    #expect(!menu.says("The du’a follows"))
+  }
+
+  /// The setting can be on and still no du'a follow: after a soft tone, or when it was turned on
+  /// as the adhan already played. Turned off, it takes its announcement with it.
+  @Test(arguments: [true, false])
+  func theMenuAnnouncesNoDuaThatIsNotQueued(turnedOff: Bool) async throws {
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    lookup.answer()
+    let controller = AudioPlaybackController(music: noMusic)
+    defer { controller.stop() }
+    let menu = menu(of: controller)
+    defer { menu.close() }
+    try playAdhan(duaAfter: turnedOff, in: controller)
+    #expect(await eventually { menu.says("Playing adhan") })
+    if turnedOff {
+      #expect(await eventually { menu.says("The du’a follows") })
+      controller.cancelFollowUp()
+      #expect(await eventually { !menu.says("The du’a follows") })
+    } else {
+      #expect(!menu.says("The du’a follows"))
+    }
+    #expect(menu.says("Playing adhan"))
+  }
+
+  /// The menu while `controller` plays, drawn from what the app draws it from. The app's is also
+  /// drawn anew every minute. That would hide a menu that doesn't notice what the playback does.
+  private func menu(of controller: AudioPlaybackController) -> HostedScreen {
+    let source = MenuSource(audioPlaybackController: controller)
+    return HostedScreen(
+      TimelineView(.explicit([.now])) { _ in
+        MenuDropdownContent(display: source.display(at: Fixture.time(.asr).adding(minutes: 1)))
+      }, width: 300, height: 800)
+  }
+
+  private struct MenuSource: SalahDisplaySource {
+    let settings = SalahDisplayTests.settings()
+    var schedule: PrayerSchedule { settings.schedule }
+    let audioPlaybackController: AudioPlaybackController
   }
 
   /// Looks for no music player, so macOS has nothing to ask permission for.

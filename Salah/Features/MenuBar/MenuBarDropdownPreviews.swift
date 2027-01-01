@@ -12,7 +12,11 @@
       WidgetPreviewData.idle(rtl ? .ar : .en)
     }
     static var silent: SalahDisplay { WidgetPreviewData.silent() }
-    static var playing: SalahDisplay { WidgetPreviewData.playing() }
+    static var playing: SalahDisplay {
+      var display = WidgetPreviewData.playing()
+      display.hasQueuedDua = true
+      return display
+    }
     static var imminent: SalahDisplay { WidgetPreviewData.imminent() }
     static func countUp(rtl: Bool = false) -> SalahDisplay {
       WidgetPreviewData.countUp(rtl ? .ar : .en)

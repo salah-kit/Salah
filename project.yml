@@ -597,6 +597,7 @@ targets:
           - PrivacyInfo.xcprivacy
       - path: SalahIOSTests
       - path: SalahTests/Support/HeldVoiceLookup.swift
+      - path: SalahTests/Support/HostedScreen.swift
       - path: SalahIOSWidgets/IOSWidgetFaces.swift
       - path: SalahIOSWidgets/IOSWidgetSunArc.swift
       - path: SalahIOSWidgets/IOSPrayerWidget.swift
@@ -786,6 +787,7 @@ targets:
         buildPhase: resources
       - path: SalahTVTests
       - path: SalahTests/Support/HeldVoiceLookup.swift
+      - path: SalahTests/Support/HostedScreen.swift
     dependencies:
       - package: SalahKit
         product: SalahAlerts

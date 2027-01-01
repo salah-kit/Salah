@@ -279,9 +279,9 @@ struct WatchRuntimeTests {
     #expect(audio.play(.adhan, volume: 0, duaAfter: true))
     #expect(await eventually { !lookup.languages.isEmpty })
     #expect(lookup.mainThreadLookups == 0)
-    #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
+    #expect(audio.isPlaying && !audio.isPlayingDua)
     audio.stop()
-    #expect(!audio.isPlaying && !audio.hasQueuedDua)
+    #expect(!audio.isPlaying)
     try await lookup.answerAndSettle()
     #expect(!audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
   }
@@ -298,10 +298,10 @@ struct WatchRuntimeTests {
     audio.onPlaybackChanged = { [unowned audio] _ in phases.append(phase(of: audio)) }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true))
     audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
-    #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
+    #expect(audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
     if foundInTime { lookup.answer() }
     #expect(await eventually { phases.count > 1 })
-    #expect(phases.prefix(2) == ["adhan, then the du'a", foundInTime ? "du'a" : "nothing"])
+    #expect(phases.prefix(2) == ["adhan", foundInTime ? "du'a" : "nothing"])
     if !foundInTime {
       try await lookup.answerAndSettle()
       #expect(!audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
@@ -309,8 +309,7 @@ struct WatchRuntimeTests {
     #expect(lookup.speech == (foundInTime ? ["speak"] : []))
   }
 
-  /// A voice that's found early waits for the adhan to end. Without one the adhan plays on, and
-  /// nothing says any longer that a du'a follows.
+  /// A voice that's found early waits for the adhan to end. Without one the adhan plays on.
   @Test(.timeLimit(.minutes(1)), arguments: [true, false])
   func theAdhanPlaysToItsEndBeforeTheDua(hasVoice: Bool) async throws {
     let lookup = try HeldVoiceLookup(voices: hasVoice ? ["ar-SA"] : [])
@@ -321,32 +320,36 @@ struct WatchRuntimeTests {
     audio.onPlaybackChanged = { [unowned audio] _ in phases.append(phase(of: audio)) }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true))
     try await lookup.answerAndSettle()
-    if !hasVoice { #expect(await eventually { phases.count > 1 }) }
-    #expect(phases == ["adhan, then the du'a"] + (hasVoice ? [] : ["adhan"]))
-    #expect(audio.isPlaying && !audio.isPlayingDua)
+    if hasVoice { #expect(await eventually { audio.hasQueuedDua }) }
+    #expect(audio.isPlaying && !audio.isPlayingDua && audio.hasQueuedDua == hasVoice)
+    #expect(phases == ["adhan"])
     audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
-    let changes = hasVoice ? 2 : 3
-    #expect(await eventually { phases.count >= changes })
-    #expect(phases.prefix(changes).last == (hasVoice ? "du'a" : "nothing"))
+    #expect(await eventually { phases.count > 1 })
+    #expect(phases.prefix(2).last == (hasVoice ? "du'a" : "nothing"))
     #expect(lookup.speech == (hasVoice ? ["speak"] : []))
   }
 
   enum DuaCancellation: CaseIterable { case stop, anotherAdhan, interruption }
 
   /// Whatever ends the playback cancels its du'a, also in the silence when only the du'a is left.
-  @Test(.timeLimit(.minutes(1)), arguments: DuaCancellation.allCases, [true, false])
-  func aVoiceFoundTooLateStartsNothing(
-    after cancellation: DuaCancellation, inTheSilence: Bool
+  @Test(.timeLimit(.minutes(1)), arguments: DuaCancellation.allCases, DuaMoment.allCases)
+  func aCancelledDuaNeverStarts(
+    after cancellation: DuaCancellation, _ moment: DuaMoment
   ) async throws {
     let lookup = try HeldVoiceLookup()
     defer { lookup.end() }
     let audio = WatchAudioService(session: unusedSession, longestSilence: .seconds(60))
     defer { audio.stop() }
     #expect(audio.play(.adhan, volume: 0, duaAfter: true))
-    if inTheSilence {
+    switch moment {
+    case .beforeTheAnswer: break
+    case .inTheSilence:
       audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
+    case .onceTheVoiceIsFound:
+      lookup.answer()
+      #expect(await eventually { audio.hasQueuedDua })
     }
-    #expect(audio.isPlaying && audio.hasQueuedDua)
+    #expect(audio.isPlaying)
     switch cancellation {
     case .stop: audio.stop()
     case .anotherAdhan: #expect(audio.play(.fajrAdhan, volume: 0))
@@ -392,8 +395,7 @@ struct WatchRuntimeTests {
 
   /// What plays. The tests note it at each change, because their voice speaks for a moment only.
   private func phase(of audio: WatchAudioService) -> String {
-    let sound = !audio.isPlaying ? "nothing" : audio.isPlayingDua ? "du'a" : "adhan"
-    return audio.hasQueuedDua ? sound + ", then the du'a" : sound
+    !audio.isPlaying ? "nothing" : audio.isPlayingDua ? "du'a" : "adhan"
   }
 
   /// An audio session that stays as it is. Ending the real one has taken over a minute on a

@@ -55,7 +55,7 @@ final class WatchAppRuntime {
         self.store.setPlayback(nil)
       } else if var playback = self.store.playback {
         playback.isDua = self.audio.isPlayingDua
-        self.store.setPlayback(playback, hasQueuedDua: self.audio.hasQueuedDua)
+        self.store.setPlayback(playback)
       }
     }
   }
@@ -133,7 +133,7 @@ final class WatchAppRuntime {
       [.adhan, .adhan2, .fajrAdhan].contains(sound) && preferences.duaEnabled
       && event.kind != .sunrise
     guard audio.play(sound, volume: preferences.playbackVolume, duaAfter: dua) else { return }
-    store.setPlayback(SalahPlayback(event: event, slot: .alert), hasQueuedDua: audio.hasQueuedDua)
+    store.setPlayback(SalahPlayback(event: event, slot: .alert))
     navigation.tab = .now
   }
 

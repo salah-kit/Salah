@@ -24,20 +24,23 @@ struct DuaCueTests {
 
   @Test func theDuaStartsAsTheRecordingEnds() {
     let (cue, decisions) = cue()
+    #expect(!cue.isReady)
     cue.answered(.standIn)
-    #expect(decisions.all.isEmpty)
+    #expect(decisions.all.isEmpty && cue.isReady)
     cue.recordingEnded()
     #expect(decisions.all == [true])
-    #expect(cue.silence == nil)
+    #expect(cue.silence == nil && !cue.isReady)
   }
 
   @Test func aVoiceFoundDuringTheSilenceStartsTheDua() {
     let (cue, decisions) = cue()
     cue.recordingEnded()
     #expect(decisions.all.isEmpty && cue.silence != nil)
+    // In time or too late? Nobody knows yet.
+    #expect(!cue.isReady)
     cue.answered(.standIn)
     #expect(decisions.all == [true])
-    #expect(cue.silence == nil)
+    #expect(cue.silence == nil && !cue.isReady)
   }
 
   @Test(arguments: [true, false])
@@ -45,7 +48,7 @@ struct DuaCueTests {
     let (cue, decisions) = cue()
     if !whileTheRecordingPlays { cue.recordingEnded() }
     cue.answered(nil)
-    #expect(decisions.all == [false])
+    #expect(decisions.all == [false] && !cue.isReady)
     cue.recordingEnded()
     #expect(decisions.all == [false])
   }
@@ -77,8 +80,19 @@ struct DuaCueTests {
     cue.cancel()
     try? await Task.sleep(for: .milliseconds(50))
     cue.answered(.standIn)
+    #expect(!cue.isReady)
     cue.recordingEnded()
     #expect(decisions.all.isEmpty && cue.silence == nil)
+  }
+
+  @Test func aCancelledCueIsReadyNoLonger() {
+    let (cue, decisions) = cue()
+    cue.answered(.standIn)
+    #expect(cue.isReady)
+    cue.cancel()
+    #expect(!cue.isReady)
+    cue.recordingEnded()
+    #expect(decisions.all.isEmpty)
   }
 
   @Test func theDuaIsSpokenInTheVoiceThatWasFound() {

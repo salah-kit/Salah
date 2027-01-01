@@ -64,6 +64,7 @@ final class IOSAppRuntime {
     activities: IOSActivityCoordinator = IOSActivityCoordinator(),
     watch: IOSWatchSync = IOSWatchSync(),
     backgroundWork: IOSBackgroundWork = IOSBackgroundWork(),
+    audio: IOSAudioService = IOSAudioService(),
     widgets: IOSWidgetPublisher = IOSWidgetPublisher(),
     holdToPublish: @escaping IOSSettledAction.Hold = IOSSettledAction.backgroundTime
   ) {
@@ -71,7 +72,7 @@ final class IOSAppRuntime {
     location = IOSLocationService()
     citySearch = IOSCitySearchService()
     self.notifications = notifications
-    audio = IOSAudioService()
+    self.audio = audio
     self.activities = activities
     self.watch = watch
     self.backgroundWork = backgroundWork
@@ -88,6 +89,7 @@ final class IOSAppRuntime {
     store.onPreferencesChanged = { [weak self] _ in self?.preferencesChanged() }
     store.onStopPlayback = { [weak self] in self?.audio.stop() }
     store.onPlayPrayer = { [weak self] event in self?.play(event: event) }
+    store.hasQueuedDua = { [audio] in audio.hasQueuedDua }
     location.onLocationChanged = { [weak self] location in
       guard let self, self.store.preferences.useCurrentLocation else { return }
       self.store.updatePreferences { $0.location = location }
@@ -109,7 +111,7 @@ final class IOSAppRuntime {
         self.store.setPlayback(nil)
       } else if var playback = self.store.playback {
         playback.isDua = self.audio.isPlayingDua
-        self.store.setPlayback(playback, hasQueuedDua: self.audio.hasQueuedDua)
+        self.store.setPlayback(playback)
       }
       self.publishPlayback()
       Task {
@@ -335,8 +337,7 @@ final class IOSAppRuntime {
     }
     audio.play(sound, volume: store.preferences.playbackVolume, duaAfter: dua, locale: store.locale)
     guard audio.isPlaying else { return }
-    store.setPlayback(
-      SalahPlayback(event: event, slot: .alert), hasQueuedDua: audio.hasQueuedDua)
+    store.setPlayback(SalahPlayback(event: event, slot: .alert))
     publishPlayback()
     guard let settings = store.settings else { return }
     Task { await activities.start(settings: settings) }

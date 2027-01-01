@@ -491,8 +491,8 @@ struct MenuHero: View {
     .keyboardShortcut(.defaultAction)
     .menuPointerCursor()
     .accessibilityLabel(Text(verbatim: display.labels.stopAudio))
-    // The adhan, not yet its du'a: the du'a follows it when it's on.
-    if playback.slot == .alert, !playback.isDua, Preferences.shared.duaEnabled {
+    // The adhan, not yet its du'a: the du'a follows it when the playback says so.
+    if playback.slot == .alert, !playback.isDua, display.hasQueuedDua {
       footer(
         symbol: "speaker.wave.2.fill",
         text: localizedString("menu.hero.duaFollows", locale: display.locale))

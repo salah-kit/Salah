@@ -297,10 +297,7 @@ struct IOSTodayView: View {
   }
 
   private func heroFooter(_ model: IOSPrayerPresentation, display: SalahDisplay) -> String? {
-    if display.playback != nil {
-      return model.playbackFooter(hasQueuedDua: store.playbackHasQueuedDua)
-    }
-    return model.footer
+    display.playback != nil ? model.playbackFooter : model.footer
   }
 
   @ViewBuilder

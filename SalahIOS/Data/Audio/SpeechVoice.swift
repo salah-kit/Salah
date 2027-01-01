@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Observation
 
 /// A voice the system speaks with.
 ///
@@ -43,7 +44,7 @@ nonisolated struct SpeechVoice: Sendable {
 ///
 /// The voice is looked up while the recording plays, so nobody waits for it as a rule. Each
 /// playback has a cue of its own and cancels it when it stops, so a late answer starts nothing.
-@MainActor
+@MainActor @Observable
 final class DuaCue {
   typealias FindVoice = @Sendable (_ language: String) async -> SpeechVoice?
 
@@ -65,7 +66,12 @@ final class DuaCue {
   private let longestSilence: Duration
   private let decide: (SpeechVoice?) -> Void
   /// The silence after the recording, while it lasts.
-  private(set) var silence: Task<Void, Never>?
+  @ObservationIgnored private(set) var silence: Task<Void, Never>?
+
+  /// Whether the du'a follows the recording that plays. Until the voice is found nobody knows.
+  var isReady: Bool {
+    if case .ready = state { true } else { false }
+  }
 
   /// Looks the voice up now. `decide` gets it when the du'a can start, or `nil` as soon as it's
   /// clear that there will be none. It's called once at most, and never after `cancel()`.
