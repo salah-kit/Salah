@@ -36,8 +36,8 @@ separate and uses fresh app installations for permission cases.
   ([`scripts/alert-renewal-journey.sh`](../scripts/alert-renewal-journey.sh)) swipes Salah
   away and checks in the system log that the alerts are installed again without opening it:
   by the widget extension after an update, with no widget placed, and by Salah after one of
-  the extension's alerts is cleared. Unit tests cover a widget's timeline, end an
-  installation at every point and renew the alerts for two months.
+  the extension's alerts is cleared. Unit tests cover a widget's timeline and the notices'
+  button, end an installation at every point and renew the alerts for two months.
 
 A rendered widget test covers the view it draws. Actual placement and interaction in
 Home Screen, Lock Screen, Control Center and Live Activity hosts are separate checks;
@@ -84,7 +84,8 @@ Keep the build's commit and OS version with any reported native-host evidence.
   clearing an alert and background work renew them. iOS decides when widgets and
   background work run, and reports one cleared alert but not Clear All, so there is no
   promise of indefinite delivery without opening the app. When nothing has renewed the
-  alerts and they are about to end, one notification asks the person to open Salah.
+  alerts and they are about to end, a notification offers to renew them, and another one
+  follows a day after the last alert.
 - With the current location on, Salah finds a new place only while it's open. After a
   journey to a place with another local time, nothing else prolongs the old place's alerts.
   Where the local time is the same, they go on, and each names the place it's for.

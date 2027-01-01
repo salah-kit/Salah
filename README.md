@@ -32,8 +32,8 @@ subscription.
   notifications and silences their sounds. Choose from three licensed built-in adhan
   recordings (regular, alternate and Fajr), a system sound, a synthesized soft tone, or
   import your own recording. Alerts keep coming without opening Salah: a Salah widget,
-  an update, clearing an alert or background work schedules the next days, and Salah asks
-  you to open it only when none of them could.
+  an update, clearing an alert or background work schedules the next days. Only when none
+  of them could does a notification ask you, and its button renews them too.
   Recordings get a notification excerpt under 30 seconds; full playback starts from an
   explicit app action and can continue in the background. iOS notifications do not
   start a full adhan automatically. Imported recordings can be up to 30 minutes long;

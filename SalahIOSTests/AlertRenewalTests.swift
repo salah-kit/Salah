@@ -62,7 +62,7 @@ import WidgetKit
     let phone = try Phone(setting, opened: opened)
     await phone.openSalah()
     let pending = phone.center.pendingIdentifiers
-    #expect(pending.count <= 64)
+    #expect(pending.count == 64)
     let enabled = try phone.enabledAlerts(days: 70)
     let missing = try #require(enabled.firstIndex { !pending.contains(phone.identifier($0)) })
     let days = enabled[missing].fireDate.timeIntervalSince(phone.opened) / 86_400
@@ -93,7 +93,7 @@ import WidgetKit
   func clearingAnAlertNowAndThenKeepsThemComing(_ setting: Setting) async throws {
     let phone = try Phone(setting, opened: Self.openings[0])
     await phone.openSalah()
-    phone.service.onAlertCleared = { await phone.openSalah() }
+    phone.service.onRenew = { await phone.openSalah() }
     for _ in 0..<20 {
       phone.pass(hours: 72)
       let alert = try #require(phone.center.delivered.last)
@@ -102,15 +102,22 @@ import WidgetKit
     #expect(phone.center.delivered == (try phone.enabledAlerts(days: 60).map(phone.identifier)))
   }
 
-  /// When nothing at all renews them, the person hears so once, just before the end.
+  /// When nothing at all renews them, the person hears so just before the end, and once more a
+  /// day after it, by day.
   @Test(arguments: settings, openings)
-  func onlyTheLastCallAsksToOpenSalah(_ setting: Setting, opened: String) async throws {
+  func thePersonHearsBeforeTheAlertsEndAndADayAfter(_ setting: Setting, opened: String)
+    async throws
+  {
     let phone = try Phone(setting, opened: opened)
     await phone.openSalah()
-    phone.pass(hours: 70 * 24)
+    phone.pass(hours: 75 * 24)
     let delivered = phone.center.delivered
-    #expect(delivered.filter { $0 == IOSLastCall.identifier }.count == 1)
+    for identifier in IOSLastCall.identifiers {
+      #expect(delivered.filter { $0 == identifier }.count == 1)
+    }
+    #expect(delivered.last == IOSLastCall.endedIdentifier)
     let asked = try #require(phone.center.deliveryDate(of: IOSLastCall.identifier))
+    let ended = try #require(phone.center.deliveryDate(of: IOSLastCall.endedIdentifier))
     let missing = try #require(
       try phone.enabledAlerts(days: 70).first { !delivered.contains(phone.identifier($0)) })
     let hours = missing.fireDate.timeIntervalSince(asked) / 3_600
@@ -118,6 +125,105 @@ import WidgetKit
       "RENEWAL | \(setting.testDescription) | opened \(opened)"
         + String(format: " | last call %.1f hours before the first missing alert", hours))
     #expect((3..<16).contains(hours))
+    #expect((21...33).contains(ended.timeIntervalSince(missing.fireDate) / 3_600))
+    #expect((9...21).contains(Phone.hour(of: ended, in: phone.deviceTimeZone.now)))
+    // Neither breaks through a Focus: the first comes hours ahead.
+    for identifier in IOSLastCall.identifiers {
+      #expect(phone.center.shown(identifier)?.interruptionLevel == .active)
+    }
+    #expect(
+      phone.center.shown(IOSLastCall.identifier)?.title == "Your prayer alerts are about to stop")
+    #expect(
+      phone.center.shown(IOSLastCall.endedIdentifier)?.title == "Your prayer alerts have stopped")
+  }
+
+  /// Either one's button renews the alerts without opening Salah or asking for the passcode. On
+  /// a paired watch, iOS shows the same button and runs it on the iPhone.
+  @Test(arguments: IOSLastCall.identifiers)
+  func theButtonRenewsTheAlertsWithoutOpeningSalah(on identifier: String) async throws {
+    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    _ = phone.makeRuntime(BackgroundTasks())
+    await phone.openSalah()
+    try phone.pass(until: identifier)
+    let notice = try #require(phone.center.shown(identifier))
+    #expect(notice.body == "Touch and hold, then tap Renew Alerts. Or open Salah.")
+    let buttons = phone.center.buttons(of: notice)
+    let button = try #require(buttons.first)
+    #expect(buttons.count == 1)
+    #expect(button.title == "Renew Alerts")
+    #expect(button.options.isEmpty)
+    var opened: [URL] = []
+    phone.service.onOpenURL = { opened.append($0) }
+    await phone.service.respond(to: button.identifier, on: identifier)
+    #expect(opened.isEmpty)
+    #expect(try await phone.center.contents == phone.wanted())
+    // Neither is true any more.
+    for identifier in IOSLastCall.identifiers { #expect(phone.center.shown(identifier) == nil) }
+  }
+
+  /// Someone has left the saved place since the last renewal, so only an open Salah can go on.
+  /// The button from before the journey can't help then. The next last call says so, or, where
+  /// it's too late for one, the notice comes back at once. Clearing that doesn't bring it back.
+  @Test(arguments: [settings[0], settings[3]], ["Europe/London", "Asia/Tokyo"])
+  func theButtonSaysWhenOnlyAnOpenSalahHelps(_ setting: Setting, in place: String) async throws {
+    for identifier in IOSLastCall.identifiers {
+      let phone = try Phone(setting, opened: Self.openings[0])
+      phone.saved.update { $0.preferences.useCurrentLocation = true }
+      _ = phone.makeRuntime(BackgroundTasks())
+      await phone.openSalah()
+      try phone.pass(until: identifier)
+      phone.deviceTimeZone.now = try #require(TimeZone(identifier: place))
+      let button = try #require(phone.center.shown(identifier).map(phone.center.buttons)?.first)
+      await phone.service.respond(to: button.identifier, on: identifier)
+      let answer: UNNotificationContent
+      if let next = phone.center.pending[IOSLastCall.identifier] {
+        let missing = try phone.firstMissing().fireDate
+        #expect(PhoneNotificationCenter.date(of: next) < missing, "\(identifier)")
+        answer = next.content
+      } else {
+        #expect(phone.center.deliveryDate(of: identifier) == phone.clock.now)
+        answer = try #require(phone.center.shown(identifier), "\(identifier)")
+        let hasEnded = identifier == IOSLastCall.endedIdentifier
+        #expect(answer.title.hasSuffix(hasEnded ? "have stopped" : "are about to stop"))
+      }
+      #expect(answer.body == "Open Salah to renew them.")
+      #expect(phone.center.buttons(of: answer).isEmpty)
+      let answered = phone.center.delivered.count
+      await phone.service.respond(to: UNNotificationDismissActionIdentifier, on: identifier)
+      await phone.renewal.renewIfDue()
+      #expect(phone.center.delivered.count == answered)
+    }
+  }
+
+  /// Once Salah knows that the person has left, neither notice offers the button.
+  @Test func awayFromTheSavedPlaceThereIsNoButton() async throws {
+    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    try await phone.leavePlace()
+    await phone.renewal.renewIfDue()
+    for identifier in IOSLastCall.identifiers {
+      let notice = try #require(phone.center.pending[identifier]?.content)
+      #expect(notice.body == "Open Salah to renew them.")
+      #expect(phone.center.buttons(of: notice).isEmpty)
+    }
+    phone.pass(hours: 12)
+    phone.deviceTimeZone.now = try #require(phone.preferences.location).timeZone
+    await phone.renewal.renewIfDue()
+    for identifier in IOSLastCall.identifiers {
+      let notice = try #require(phone.center.pending[identifier]?.content)
+      #expect(phone.center.buttons(of: notice).count == 1)
+    }
+  }
+
+  /// The button speaks the language chosen in Salah, whoever installed the alerts last.
+  @Test func theButtonFollowsTheLanguage() async throws {
+    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    await phone.openSalah()
+    phone.saved.update { $0.preferences.language = .arabic }
+    await phone.renewal.renewIfDue()
+    let notice = try #require(phone.center.pending[IOSLastCall.identifier]?.content)
+    #expect(phone.center.buttons(of: notice).map(\.title) == ["تجديد التنبيهات"])
+    #expect(notice.body.contains("تجديد التنبيهات"))
+    #expect(try await phone.center.contents == phone.wanted())
   }
 
   @Test(arguments: [
@@ -143,10 +249,10 @@ import WidgetKit
   @Test func aRenewalTakesBackALastCallThatArrived() async throws {
     let phone = try Phone(Self.settings[3], opened: Self.openings[0])
     await phone.openSalah()
-    while phone.center.deliveryDate(of: IOSLastCall.identifier) == nil { phone.pass(hours: 1) }
+    try phone.pass(until: IOSLastCall.identifier)
     await phone.renewal.renewIfDue()
     #expect(phone.center.deliveryDate(of: IOSLastCall.identifier) == nil)
-    #expect(phone.center.pendingIdentifiers.contains(IOSLastCall.identifier))
+    #expect(phone.center.pendingIdentifiers.isSuperset(of: IOSLastCall.identifiers))
   }
 
   @Test func withoutAlertsOrPermissionNobodyIsAsked() async throws {
@@ -251,15 +357,20 @@ import WidgetKit
     let phone = try Phone(Self.settings[4], opened: Self.openings[0])
     phone.saved.update { $0.preferences.language = language }
     await phone.openSalah()
-    let before = phone.center.changes
+    let before = phone.center.contents
+    phone.center.forgetChanges()
     let saved = phone.saved.value
-    _ = try await IOSAlertInstaller(center: phone.center, now: { phone.opened }).install(
+    let timeZone = phone.deviceTimeZone.now
+    _ = try await IOSAlertInstaller(
+      center: phone.center, now: { phone.opened }, deviceTimeZone: { timeZone }
+    ).install(
       saved.preferences, schedule: try #require(saved.preferences.mirror?.schedule),
       content: IOSPrayerNotificationContent(
         preferences: saved.preferences, systemLanguage: saved.systemLanguage),
       from: phone.opened, isOpen: false, hasClip: { saved.clips?.contains($0) ?? true })
-    // Only the last call is written again.
-    #expect(phone.center.changes - before == 1)
+    #expect(phone.center.contents == before)
+    // Only the notices are written again, which name no place.
+    #expect(phone.center.addedPlaces.allSatisfy { $0.isEmpty })
   }
 
   /// The widget can't look into the app's folder of sounds, so the app tells it what's there.
@@ -281,23 +392,48 @@ import WidgetKit
     }
   }
 
-  @Test func widgetsRenewTwiceADayAtMost() async throws {
+  /// An alert that arrives leaves its place to the next one, and a widget's next timeline
+  /// fills it. All sizes of the widget ask for theirs in one go, so only the first has anything
+  /// to do.
+  @Test func aTimelineFillsThePlaceOfAnAlertThatArrived() async throws {
     let phone = try Phone(Self.settings[0], opened: Self.openings[0])
     await phone.openSalah()
     let installed = phone.center.changes
-    phone.pass(hours: 11)
+    let first = try #require(try phone.enabledAlerts(days: 1).first)
+    phone.clock.now = first.fireDate.addingTimeInterval(-1)
     await phone.renewal.renewIfDue()
     #expect(phone.center.changes == installed)
-    phone.pass(hours: 1)
+    phone.pass(hours: 2 / 3_600)
     await phone.renewal.renewIfDue()
-    #expect(phone.center.changes > installed)
     let renewed = phone.center.changes
-    await phone.renewal.renewIfDue()
+    #expect(renewed > installed)
+    #expect(try await phone.center.contents == phone.wanted())
+    for _ in 0..<5 { await phone.renewal.renewIfDue() }
     #expect(phone.center.changes == renewed)
     // With the clock set back, the last installation lies ahead and says nothing.
     phone.clock.now = phone.clock.now.addingTimeInterval(-86_400)
     await phone.renewal.renewIfDue()
     #expect(phone.center.changes > renewed)
+  }
+
+  /// Alerts on Fridays alone leave most places free, for as far ahead as Salah plans. That's no
+  /// reason to install them again with every timeline.
+  @Test func alertsThatLeavePlacesFreeAreNotRenewedForThat() async throws {
+    let phone = try Phone(Self.settings[0], opened: Self.openings[0])
+    phone.saved.update {
+      let friday = $0.preferences.alerts(for: .dhuhr)
+      $0.preferences.apply(.silent)
+      $0.preferences.jumuahAlerts = friday
+      $0.preferences.jumuahOverrideEnabled = true
+    }
+    await phone.openSalah()
+    #expect((8...10).contains(phone.alerts.count))
+    let installed = phone.center.changes
+    await phone.renewal.renewIfDue()
+    #expect(phone.center.changes == installed)
+    phone.pass(hours: 7 * 24)
+    await phone.renewal.renewIfDue()
+    #expect(try await phone.center.contents == phone.wanted())
   }
 
   /// Several widgets that ask at once share one renewal.
@@ -376,8 +512,8 @@ import WidgetKit
         "Call \(moment)")
       #expect(try await phone.center.contents == phone.wanted(), "Call \(moment)")
     }
-    // Its reads, the alerts of those hours and the last call.
-    #expect(moment > 50)
+    // Its reads, the alerts of those hours and the notices.
+    #expect(moment > 40)
   }
 
   /// The person changes a setting and Salah ends while it installs the new alerts, at every
@@ -438,17 +574,21 @@ import WidgetKit
   @Test(arguments: [false, true])
   func aLastCallWithoutAlertsGoes(hasLeft: Bool) async throws {
     let phone = try Phone(Self.settings[3], opened: Self.openings[0])
+    let alerts = phone.preferences.notifications
     if hasLeft {
       phone.saved.update { $0.preferences.useCurrentLocation = true }
       phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
     }
-    await phone.openSalah()
-    let late = try #require(phone.center.pending[IOSLastCall.identifier])
-    phone.saved.update { Change.noAlerts.apply(to: &$0.preferences) }
-    await phone.openSalah()
-    try await phone.center.add(late)
-    await phone.renewal.renewIfDue()
-    #expect(phone.center.pendingIdentifiers.isEmpty)
+    for identifier in IOSLastCall.identifiers {
+      await phone.openSalah()
+      let late = try #require(phone.center.pending[identifier])
+      phone.saved.update { Change.noAlerts.apply(to: &$0.preferences) }
+      await phone.openSalah()
+      try await phone.center.add(late)
+      await phone.renewal.renewIfDue()
+      #expect(phone.center.pendingIdentifiers.isEmpty)
+      phone.saved.update { $0.preferences.notifications = alerts }
+    }
   }
 
   /// Someone in Los Angeles chooses another city and Salah ends while it installs the alerts, at
@@ -537,6 +677,11 @@ import WidgetKit
         try phone.enabledAlerts(days: 30).first { !delivered.contains(phone.identifier($0)) })
       #expect(asked < missing.fireDate, "Stopped after call \(moment)")
       #expect(phone.center.delivered.filter { $0 == IOSLastCall.identifier }.count == 1)
+      if let ended = phone.center.delivered.firstIndex(of: IOSLastCall.endedIdentifier) {
+        #expect(
+          !phone.center.delivered[ended...].contains(where: IOSNotificationService.owns),
+          "Stopped after call \(moment)")
+      }
     }
     #expect(moment > 60)
   }
@@ -651,20 +796,29 @@ import WidgetKit
   }
 
   /// Away, a setting moves the last alert iOS holds from before the reminder after Maghrib to
-  /// after it. The alerts now end there, so that reminder comes too.
+  /// after it. The alerts now end there, so that reminder comes too. It's the last one for some
+  /// of the hours at which Salah can have been opened.
   @Test func aLastAlertThatMovesLeavesNoGap() async throws {
-    let phone = try Phone(Self.settings[3], opened: "2026-12-29T16:30:00+03:00")
-    phone.saved.update {
-      $0.preferences.notifications[.isha]?.beforeMinutes = 75
-      $0.preferences.notifications[.maghrib]?.afterMinutes = 20
+    var tried = 0
+    for hour in 0..<24 {
+      let setting = Setting(
+        testDescription: "two reminders", before: [.isha], after: [.maghrib], days: 8)
+      let phone = try Phone(setting, opened: Self.openings[0])
+      phone.pass(hours: Double(hour))
+      phone.saved.update {
+        $0.preferences.notifications[.isha]?.beforeMinutes = 75
+        $0.preferences.notifications[.maghrib]?.afterMinutes = 20
+      }
+      try await phone.leavePlace()
+      let held = phone.alerts
+      guard held.last?.hasSuffix("isha/before") == true else { continue }
+      tried += 1
+      phone.saved.update { $0.preferences.notifications[.isha]?.beforeMinutes = 5 }
+      await phone.renewal.renewIfDue()
+      try await expectAlerts(of: phone, endingLike: held)
+      #expect(phone.alerts.count == held.count + 1)
     }
-    try await phone.leavePlace()
-    let held = phone.alerts
-    #expect(held.last?.hasSuffix("isha/before") == true)
-    phone.saved.update { $0.preferences.notifications[.isha]?.beforeMinutes = 5 }
-    await phone.renewal.renewIfDue()
-    try await expectAlerts(of: phone, endingLike: held)
-    #expect(phone.alerts.count == held.count + 1)
+    #expect(tried > 0)
   }
 
   /// Away and without a new fix, the person has Salah open. It installs the alerts while a
@@ -732,12 +886,19 @@ import WidgetKit
     #expect(phone.center.pendingIdentifiers.isEmpty)
     let delivered = phone.center.delivered
     #expect(delivered.count == installed)
-    #expect(delivered.filter { $0 == IOSLastCall.identifier }.count == 1)
+    for identifier in IOSLastCall.identifiers {
+      #expect(delivered.filter { $0 == identifier }.count == 1)
+    }
+    #expect(delivered.last == IOSLastCall.endedIdentifier)
     let asked = try #require(phone.center.deliveryDate(of: IOSLastCall.identifier))
     #expect((9...21).contains(Phone.hour(of: asked, in: device)))
     let missing = try #require(
       try phone.enabledAlerts(days: 14).first { !delivered.contains(phone.identifier($0)) })
     #expect((3..<16).contains(missing.fireDate.timeIntervalSince(asked) / 3_600))
+    // Until then there's nothing to plan, only to look.
+    let calls = phone.center.calls
+    await phone.renewal.renewIfDue()
+    #expect(phone.center.calls == calls + 2)
     // Another name for the same time is no journey.
     phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Asia/Kuwait"))
     await phone.renewal.renewIfDue()
@@ -773,12 +934,10 @@ import WidgetKit
     }
     await phone.renewal.renewIfDue()
     #expect(try await phone.center.contents == phone.wanted())
-    let category = try #require(phone.center.categories.first)
-    #expect(category.options.contains(.customDismissAction))
-    #expect(
-      phone.center.pending.values.allSatisfy {
-        $0.content.categoryIdentifier == category.identifier
-      })
+    for request in phone.center.pending.values {
+      let category = try #require(phone.center.category(of: request.content))
+      #expect(category.options.contains(.customDismissAction))
+    }
   }
 
   /// iOS terminates a process that sleeps with a lock on a shared file, and it can suspend a
@@ -838,36 +997,44 @@ import WidgetKit
     }
     await phone.openSalah()
     let alerts = phone.center.pendingIdentifiers.filter(IOSNotificationService.owns)
-    #expect(alerts.count == 63)
+    #expect(alerts.count == 62)
     await newest?.value
   }
 
-  /// Two changes in quick succession, and iOS answers one of the older installation's calls
-  /// only once the newer one is complete. The older one changes nothing more then. It can be one
-  /// of the first four calls or of the last four: in between, the newer installation waits.
-  @Test(arguments: [false, true], 1...4)
-  func anOlderInstallationNeverReplacesANewerOne(atItsEnd: Bool, answeredLate: Int)
-    async throws
-  {
-    let alone = try Phone(Self.settings[3], opened: Self.openings[0])
-    let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-    for phone in [alone, phone] {
+  /// Two changes in quick succession, and iOS answers one of the older installation's calls, each
+  /// in turn, only once the newer one is complete. The older one changes nothing more then. While
+  /// the older one installs its alerts, the newer one waits for it, so that call is answered.
+  @Test func anOlderInstallationNeverReplacesANewerOne() async throws {
+    var moment = 0
+    var happened = true
+    while happened {
+      moment += 1
+      happened = false
+      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
       await phone.openSalah()
       phone.saved.update { Change.city.apply(to: &$0.preferences) }
-    }
-    let start = phone.center.calls
-    await alone.openSalah()
-    let late = atItsEnd ? alone.center.calls + 1 - answeredLate : start + answeredLate
-    var isNewer = false
-    phone.center.afterCall = { @MainActor count in
-      guard count == late else { return }
-      isNewer = true
-      phone.saved.update { Change.times.apply(to: &$0.preferences) }
+      let late = phone.center.calls + moment
+      var newer: Task<Void, Never>?
+      phone.center.afterCall = { @MainActor count in
+        guard count == late else { return }
+        happened = true
+        phone.saved.update { Change.times.apply(to: &$0.preferences) }
+        var isComplete = false
+        newer = Task {
+          await phone.openSalah()
+          isComplete = true
+        }
+        var calls = 0
+        while !isComplete, calls != phone.center.calls {
+          calls = phone.center.calls
+          try? await Task.sleep(for: .milliseconds(50))
+        }
+      }
       await phone.openSalah()
+      await newer?.value
+      #expect(try await phone.center.contents == phone.wanted(), "Late: call \(moment)")
     }
-    await phone.openSalah()
-    #expect(isNewer)
-    #expect(try await phone.center.contents == phone.wanted())
+    #expect(moment > 60)
   }
 
   @Test func aTapOpensTodayAndClearingAnAlertRenewsThem() async throws {
@@ -875,24 +1042,23 @@ import WidgetKit
     var opened: [URL] = []
     var renewals = 0
     phone.service.onOpenURL = { opened.append($0) }
-    phone.service.onAlertCleared = { renewals += 1 }
+    phone.service.onRenew = { renewals += 1 }
     await phone.openSalah()
     let alert = try #require(
       phone.center.pendingIdentifiers.first(where: IOSNotificationService.owns))
-    for identifier in [alert, IOSLastCall.identifier, "another.app"] {
+    for identifier in [alert] + IOSLastCall.identifiers + ["another.app"] {
       await phone.service.respond(to: UNNotificationDefaultActionIdentifier, on: identifier)
       await phone.service.respond(to: UNNotificationDismissActionIdentifier, on: identifier)
     }
-    #expect(opened == Array(repeating: try #require(URL(string: "salah://today")), count: 2))
-    #expect(renewals == 2)
-    // iOS reports a cleared alert only for a category that asks for it.
-    let category = try #require(phone.center.categories.first)
-    #expect(phone.center.categories.count == 1)
-    #expect(category.options.contains(.customDismissAction))
-    #expect(
-      phone.center.pending.values.allSatisfy {
-        $0.content.categoryIdentifier == category.identifier
-      })
+    #expect(opened == Array(repeating: try #require(URL(string: "salah://today")), count: 3))
+    #expect(renewals == 3)
+    // iOS reports a cleared alert only for a category that asks for it. Only the notices have
+    // a button.
+    for request in phone.center.pending.values {
+      let category = try #require(phone.center.category(of: request.content))
+      #expect(category.options.contains(.customDismissAction))
+      #expect(category.actions.count == (IOSNotificationService.owns(request.identifier) ? 0 : 1))
+    }
   }
 
   /// The running app, from iOS's report of a cleared alert to the installed alerts.
@@ -1018,7 +1184,7 @@ import WidgetKit
       preferences.notifications[kind] = alerts
     }
     let clock = Clock(opened)
-    let center = PhoneNotificationCenter()
+    let center = PhoneNotificationCenter(now: { clock.now })
     let saved = SavedSettings(preferences.normalized())
     let deviceTimeZone = DeviceTimeZone(try #require(preferences.location).timeZone)
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1151,6 +1317,12 @@ import WidgetKit
     center.deliver(until: clock.now)
   }
 
+  /// Lets time pass until a notification has arrived.
+  func pass(until identifier: String) throws {
+    for _ in 0..<(80 * 24) where center.deliveryDate(of: identifier) == nil { pass(hours: 1) }
+    _ = try #require(center.deliveryDate(of: identifier))
+  }
+
   func identifier(_ alert: PlannedAlert) -> String {
     alert.id.requestIdentifier(prefix: IOSNotificationService.prefix)
   }
@@ -1258,7 +1430,8 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   private let lock = NSRecursiveLock()
   private var requests: [String: UNNotificationRequest] = [:]
   private var arrived: [(identifier: String, date: Date)] = []
-  private var shown: Set<String> = []
+  private var visible: [String: UNNotificationContent] = [:]
+  private let now: @Sendable () -> Date
   private var status: UNAuthorizationStatus = .authorized
   private var declared: Set<UNNotificationCategory> = []
   private var called = 0
@@ -1270,6 +1443,8 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   private var lowers = false
   private var limit: Int?
   private var keepsOlder = false
+
+  init(now: @escaping @Sendable () -> Date) { self.now = now }
 
   /// Stores every alert as an ordinary one, whatever was asked.
   var lowersInterruptions: Bool {
@@ -1330,16 +1505,27 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
       return [
         Self.date(of: request).description, content.title, content.subtitle, content.body,
         lastCall.map { $0.installed == nil ? "unfinished" : $0.settings ?? "" } ?? "",
+        buttons(of: content).map(\.title).joined(separator: ", "),
         content.sound.map { $0 == .default ? "system" : "clip" } ?? "silent",
       ].joined(separator: " | ")
     }
   }
   var categories: Set<UNNotificationCategory> { lock.withLock { declared } }
+  func category(of content: UNNotificationContent) -> UNNotificationCategory? {
+    categories.first { $0.identifier == content.categoryIdentifier }
+  }
+  func buttons(of content: UNNotificationContent) -> [UNNotificationAction] {
+    category(of: content)?.actions ?? []
+  }
+  /// A notification that's still on the Lock Screen.
+  func shown(_ identifier: String) -> UNNotificationContent? {
+    lock.withLock { visible[identifier] }
+  }
 
   /// When a notification that's still on the Lock Screen arrived.
   func deliveryDate(of identifier: String) -> Date? {
     lock.withLock {
-      shown.contains(identifier) ? arrived.last { $0.identifier == identifier }?.date : nil
+      visible[identifier] == nil ? nil : arrived.last { $0.identifier == identifier }?.date
     }
   }
 
@@ -1349,11 +1535,14 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
         .filter { $0.date <= now }
         .sorted { ($0.date, $0.request.identifier) < ($1.date, $1.request.identifier) }
       for (request, date) in due {
-        requests[request.identifier] = nil
-        arrived.append((request.identifier, date))
-        shown.insert(request.identifier)
+        arrive(request, at: date)
       }
     }
+  }
+  private func arrive(_ request: UNNotificationRequest, at date: Date) {
+    requests[request.identifier] = nil
+    arrived.append((request.identifier, date))
+    visible[request.identifier] = request.content
   }
 
   static func date(of request: UNNotificationRequest) -> Date {
@@ -1391,7 +1580,7 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
     lock.withLock {
       guard status != .denied else { return false }
       let isNew = requests[request.identifier] == nil
-      if request.identifier != IOSLastCall.identifier,
+      if !IOSLastCall.identifiers.contains(request.identifier),
         isNew ? requests.count >= limit ?? .max : keepsOlder
       {
         return false
@@ -1403,6 +1592,11 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
         content.interruptionLevel = .active
         request = UNNotificationRequest(
           identifier: request.identifier, content: content, trigger: request.trigger)
+      }
+      // Without a trigger, it arrives at once.
+      guard request.trigger != nil else {
+        arrive(request, at: now())
+        return true
       }
       requests[request.identifier] = request
       if requests.count > 64,
@@ -1425,12 +1619,14 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   }
   func deliveredNotificationRecords() async -> [DeliveredNotificationRecord] {
     lock.withLock {
-      arrived.filter { shown.contains($0.identifier) }
+      arrived.filter { visible[$0.identifier] != nil }
         .map { DeliveredNotificationRecord(identifier: $0.identifier, date: $0.date) }
     }
   }
   func removeDeliveredNotifications(withIdentifiers identifiers: [String]) async {
-    await call({ self.lock.withLock { self.shown.subtract(identifiers) } }, ended: ())
+    await call(
+      { self.lock.withLock { for identifier in identifiers { self.visible[identifier] = nil } } },
+      ended: ())
   }
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool { true }
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {

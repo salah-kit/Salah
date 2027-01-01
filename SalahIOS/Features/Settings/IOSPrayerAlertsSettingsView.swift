@@ -67,8 +67,8 @@ struct IOSPrayerAlertsSettingsView: View {
             if let day = notifications.lastFullyScheduledDay(in: store.timeZone) {
               Text(
                 copy.format(
-                  "Scheduled through %@. Salah adds the next days by itself, and asks you to open it if it can’t.",
-                  "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويطلب منك فتحه إن تعذّر ذلك.",
+                  "Scheduled through %@. Salah adds the next days by itself, and tells you if it can’t.",
+                  "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك.",
                   day.start(in: store.timeZone).formatted(
                     Date.FormatStyle(
                       date: .abbreviated, time: .omitted, locale: store.locale,

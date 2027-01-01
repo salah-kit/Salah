@@ -11507,6 +11507,65 @@
         }
       }
     },
+    "Open Salah to renew them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "افتح تطبيق صلاة لتجديدها."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "এগুলো নবায়ন করতে Salah খুলুন।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Salah to renew them."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "برای تمدید آن‌ها Salah را باز کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ouvrez Salah pour les renouveler."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Buka Salah untuk memperbaruinya."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Buka Salah untuk memperbaharuinya."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Yenilemek için Salah’ı açın."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ان کی تجدید کے لیے Salah کھولیں۔"
+          }
+        }
+      }
+    },
     "Open Salah to set up prayer times": {
       "extractionState": "manual",
       "localizations": {
@@ -13336,6 +13395,65 @@
         }
       }
     },
+    "Renew Alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تجديد التنبيهات"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সতর্কতা নবায়ন করুন"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renew Alerts"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تمدید هشدارها"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Renouveler les alertes"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perbarui Peringatan"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perbaharui Peringatan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uyarıları Yenile"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنبیہات کی تجدید کریں"
+          }
+        }
+      }
+    },
     "Rule": {
       "extractionState": "manual",
       "localizations": {
@@ -13749,61 +13867,120 @@
         }
       }
     },
-    "Scheduled through %@. Salah adds the next days by itself, and asks you to open it if it can’t.": {
+    "Scheduled through %@. Salah adds the next days by itself, and tells you if it can’t.": {
       "extractionState": "manual",
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scheduled through %@. Salah adds the next days by itself, and asks you to open it if it can’t."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويطلب منك فتحه إن تعذّر ذلك."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Programmées jusqu’au %@. Salah ajoute lui-même les jours suivants et vous demande de l’ouvrir s’il n’y parvient pas."
-          }
-        },
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "%@ تک مقرر ہیں۔ Salah اگلے دن خود شامل کرتا ہے، اور نہ کر سکے تو آپ سے ایپ کھولنے کو کہتا ہے۔"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Dijadwalkan hingga %@. Salah menambahkan hari-hari berikutnya sendiri, dan meminta Anda membukanya jika tidak bisa."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "%@ tarihine kadar zamanlandı. Salah sonraki günleri kendisi ekler; ekleyemezse uygulamayı açmanızı ister."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "تا %@ زمان‌بندی شده است. Salah روزهای بعد را خودش اضافه می‌کند و اگر نتواند، از شما می‌خواهد آن را باز کنید."
+            "value": "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويخبرك إن تعذّر ذلك."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "%@ পর্যন্ত নির্ধারিত। Salah পরের দিনগুলো নিজেই যোগ করে, আর না পারলে আপনাকে অ্যাপটি খুলতে বলে।"
+            "value": "%@ পর্যন্ত নির্ধারিত। Salah পরের দিনগুলো নিজেই যোগ করে, আর না পারলে আপনাকে জানায়।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled through %@. Salah adds the next days by itself, and tells you if it can’t."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تا %@ زمان‌بندی شده است. Salah روزهای بعد را خودش اضافه می‌کند و اگر نتواند، به شما خبر می‌دهد."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Programmées jusqu’au %@. Salah ajoute lui-même les jours suivants et vous prévient s’il n’y parvient pas."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Dijadwalkan hingga %@. Salah menambahkan hari-hari berikutnya sendiri, dan memberi tahu Anda jika tidak bisa."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Dijadualkan sehingga %@. Salah menambah hari seterusnya dengan sendirinya, dan meminta anda membukanya jika tidak dapat."
+            "value": "Dijadualkan sehingga %@. Salah menambah hari seterusnya dengan sendirinya, dan memberitahu anda jika tidak dapat."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ tarihine kadar zamanlandı. Salah sonraki günleri kendisi ekler; ekleyemezse size haber verir."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ تک مقرر ہیں۔ Salah اگلے دن خود شامل کرتا ہے، اور نہ کر سکے تو آپ کو بتاتا ہے۔"
+          }
+        }
+      }
+    },
+    "Touch and hold, then tap Renew Alerts. Or open Salah.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "المس مطولًا ثم اضغط على «تجديد التنبيهات»، أو افتح تطبيق صلاة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "স্পর্শ করে ধরে রাখুন, তারপর “সতর্কতা নবায়ন করুন”-এ ট্যাপ করুন। অথবা Salah খুলুন।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch and hold, then tap Renew Alerts. Or open Salah."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لمس کنید و نگه دارید، سپس روی «تمدید هشدارها» ضربه بزنید. یا Salah را باز کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Touchez de manière prolongée, puis touchez « Renouveler les alertes ». Ou ouvrez Salah."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sentuh dan tahan, lalu ketuk Perbarui Peringatan. Atau buka Salah."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sentuh dan tahan, kemudian ketik Perbaharui Peringatan. Atau buka Salah."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Basılı tutun, ardından Uyarıları Yenile’ye dokunun. Ya da Salah’ı açın."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دبا کر رکھیں، پھر ”تنبیہات کی تجدید کریں“ پر ٹیپ کریں۔ یا Salah کھولیں۔"
           }
         }
       }
@@ -13863,65 +14040,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Peringatan solat anda akan berhenti tidak lama lagi"
-          }
-        }
-      }
-    },
-    "Open Salah to keep them coming.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Salah to keep them coming."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "افتح تطبيق صلاة لتستمر."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ouvrez Salah pour continuer à les recevoir."
-          }
-        },
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "انہیں جاری رکھنے کے لیے Salah کھولیں۔"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Buka Salah agar tetap menerimanya."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Devam etmeleri için Salah’ı açın."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "برای ادامه آن‌ها Salah را باز کنید."
-          }
-        },
-        "bn": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "চালু রাখতে Salah খুলুন।"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Buka Salah untuk terus menerimanya."
           }
         }
       }
@@ -19173,6 +19291,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Peringatan solat anda disimpan. Hidupkan pemberitahuan dalam Seting untuk menerimanya. Fokus dan Ringkasan Berjadual mungkin melambatkan penghantaran."
+          }
+        }
+      }
+    },
+    "Your prayer alerts have stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "توقفت تنبيهات الصلاة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার নামাজের সতর্কতা বন্ধ হয়ে গেছে"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your prayer alerts have stopped"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشدارهای نماز شما متوقف شده‌اند"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos alertes de prière se sont arrêtées"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan salat Anda telah berhenti"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan solat anda telah berhenti"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz uyarılarınız durdu"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی نماز کی تنبیہات رک گئی ہیں"
           }
         }
       }

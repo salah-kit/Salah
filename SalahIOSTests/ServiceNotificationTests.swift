@@ -66,11 +66,11 @@ import Testing
     #expect(service.status == .denied)
     #expect(service.report?.confirmed.isEmpty == true)
     #expect(service.lastFullyScheduledDay(in: zone) == nil)
-    // The last call stays. Once notifications are allowed again, it asks the person to open
-    // Salah, which brings the alerts back.
+    // The notices stay. Once notifications are allowed again, they ask the person to renew the
+    // alerts, which brings those back.
     #expect(
       Set(try await center.pendingNotificationRequests().map(\.identifier))
-        == ["unrelated", IOSLastCall.identifier])
+        == ["unrelated", IOSLastCall.identifier, IOSLastCall.endedIdentifier])
   }
 
   @Test func coverageShowsOnlyDaysWhoseEveryAlertIsInstalled() async throws {
@@ -89,7 +89,7 @@ import Testing
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
       schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
-    // The 63 nearest alerts are fifteen a day for four days, so the first one missing is on
+    // The 62 nearest alerts are fifteen a day for four days, so the first one missing is on
     // Oct 10.
     let coverage = try #require(service.report?.confirmedCoveredUntil)
     #expect(CivilDay(containing: coverage, in: zone) == CivilDay(year: 2026, month: 10, day: 10))

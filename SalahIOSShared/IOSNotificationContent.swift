@@ -25,18 +25,19 @@ nonisolated enum IOSNotificationPolicy {
 
 /// The words of Salah's notifications, in the app's language.
 nonisolated struct IOSPrayerNotificationContent: Sendable {
-  /// The category of everything Salah sends, whose alerts tell Salah when one is cleared.
+  /// The category of the alerts, which tells Salah when one is cleared.
   static let category = "salah.prayer"
-  static var categories: Set<UNNotificationCategory> {
-    [
-      UNNotificationCategory(
-        identifier: category, actions: [], intentIdentifiers: [], options: .customDismissAction)
-    ]
-  }
+  /// The category of the notices (`IOSLastCall`), which also have a button.
+  static let renewalCategory = "salah.renewal"
+  static let renewAction = "renew"
 
   let locale: Locale
   let locationName: String
   let timeZone: TimeZone
+  let isMuted: Bool
+  /// Whether the person has left the place the alerts are for. Then only an open Salah can renew
+  /// them, and the notices have no button.
+  var hasLeftPlace = false
 
   /// - Parameter systemLanguage: The language of a person who follows the device's. The widget
   ///   extension knows one chosen for Salah in the Settings app only from what the app published.
@@ -50,6 +51,23 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
     locationName =
       preferences.placeName(languageCode: locale.language.languageCode?.identifier ?? "en") ?? ""
     timeZone = preferences.location?.timeZone ?? .current
+    isMuted = preferences.muteSounds
+  }
+
+  /// What iOS has to know before it shows any of them.
+  var categories: Set<UNNotificationCategory> {
+    // iOS runs Salah in the background for a button that doesn't ask to open it.
+    let renew = UNNotificationAction(
+      identifier: Self.renewAction,
+      title: IOSL10n.text("Renew Alerts", arabic: "تجديد التنبيهات", locale: locale))
+    return [
+      UNNotificationCategory(
+        identifier: Self.category, actions: [], intentIdentifiers: [],
+        options: .customDismissAction),
+      UNNotificationCategory(
+        identifier: Self.renewalCategory, actions: [renew], intentIdentifiers: [],
+        options: .customDismissAction),
+    ]
   }
 
   func make(_ alert: PlannedAlert) -> UNMutableNotificationContent {
@@ -99,17 +117,29 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
     return content
   }
 
-  /// The request to open Salah before its alerts run out (`IOSLastCall`).
-  func lastCall(muted: Bool) -> UNMutableNotificationContent {
+  /// A notice that asks the person to renew the alerts (`IOSLastCall`).
+  ///
+  /// - Parameter hasEnded: Whether they have stopped by then.
+  func lastCall(hasEnded: Bool) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
-    content.title = IOSL10n.text(
-      "Your prayer alerts are about to stop", arabic: "تنبيهات الصلاة على وشك التوقف",
-      locale: locale)
-    content.body = IOSL10n.text(
-      "Open Salah to keep them coming.", arabic: "افتح تطبيق صلاة لتستمر.", locale: locale)
-    content.sound = muted ? nil : .default
-    content.categoryIdentifier = Self.category
-    content.interruptionLevel = .timeSensitive
+    content.title =
+      hasEnded
+      ? IOSL10n.text(
+        "Your prayer alerts have stopped", arabic: "توقفت تنبيهات الصلاة", locale: locale)
+      : IOSL10n.text(
+        "Your prayer alerts are about to stop", arabic: "تنبيهات الصلاة على وشك التوقف",
+        locale: locale)
+    content.body =
+      hasLeftPlace
+      ? IOSL10n.text(
+        "Open Salah to renew them.", arabic: "افتح تطبيق صلاة لتجديدها.", locale: locale)
+      : IOSL10n.text(
+        "Touch and hold, then tap Renew Alerts. Or open Salah.",
+        arabic: "المس مطولًا ثم اضغط على «تجديد التنبيهات»، أو افتح تطبيق صلاة.", locale: locale)
+    content.sound = isMuted ? nil : .default
+    content.categoryIdentifier = hasLeftPlace ? Self.category : Self.renewalCategory
+    // iOS reports one cleared notification, but not a cleared stack. So each stands alone.
+    content.threadIdentifier = hasEnded ? "salah.ended" : "salah.last-call"
     content.relevanceScore = 1
     return content
   }

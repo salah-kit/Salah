@@ -38,10 +38,6 @@ actor IOSAlertRenewal {
 
   static let system = IOSAlertRenewal(center: UNUserNotificationCenter.current())
 
-  /// Alerts last for days, so renewing them twice a day is plenty, and the other timelines
-  /// cost only a look at the pending requests.
-  static let interval: TimeInterval = 12 * 3_600
-
   private let center: any IOSAlertCenter
   private let load: @Sendable () -> Saved?
   private let now: @Sendable () -> Date
@@ -71,8 +67,8 @@ actor IOSAlertRenewal {
 
   nonisolated func renewInBackground() { Task { await renewIfDue() } }
 
-  /// Renews the alerts unless the saved settings' alerts were installed in the last twelve
-  /// hours, and returns once they're in place. Widgets that ask together share one renewal.
+  /// Renews the alerts if there's anything to do, and returns once they're in place. Widgets
+  /// that ask together share one renewal, and the others find nothing left to do.
   ///
   /// iOS suspends an extension as soon as that has delivered what it was started for. So each
   /// start asks for the time to finish, also one that finds a renewal iOS had suspended.
@@ -102,39 +98,39 @@ actor IOSAlertRenewal {
       else { return }
       let isDue = isDue(saved.preferences, pending)
       guard again || isDue else { return }
-      let started = now()
       let guarded = IOSRenewalCenter(center) { [load] in load() == saved }
-      _ = try? await IOSAlertInstaller(
+      let installation = try? await IOSAlertInstaller(
         center: guarded, now: now, deviceTimeZone: deviceTimeZone
       ).install(
         saved.preferences, schedule: schedule,
         content: IOSPrayerNotificationContent(
           preferences: saved.preferences, systemLanguage: saved.systemLanguage),
-        from: started, isOpen: false, hasClip: { saved.clips?.contains($0) ?? true })
+        from: now(), isOpen: false, hasClip: { saved.clips?.contains($0) ?? true })
       // The settings changed meanwhile, and the app installs the new ones. One old alert may
       // have been on its way to iOS just then, so another round makes sure that none is left.
-      // iOS can also have suspended the extension for days, and the plan ends that much earlier.
-      again = guarded.refused || load() != saved || !isRecent(started)
+      // iOS can also have suspended the extension for days, until alerts of the plan were due.
+      let first = installation?.plan.alerts.first
+      again = guarded.refused || load() != saved || first.map { $0.fireDate <= now() } ?? false
       guard again else { return }
     }
   }
 
-  /// Whether the pending alerts are old, or not all of them the saved settings': iOS or the
-  /// person can end Salah before it has installed new ones.
+  /// Whether there's anything to do: an alert has arrived and left its place to the next one, or
+  /// not all of them are the saved settings', because iOS or the person ended Salah before it
+  /// had installed those.
   private func isDue(_ preferences: IOSPreferences, _ pending: [UNNotificationRequest]) -> Bool {
+    let alerts = pending.filter { IOSAlertInstaller.owns($0.identifier) }.count
     guard preferences.hasEnabledAlerts else {
-      return pending.contains {
-        IOSAlertInstaller.owns($0.identifier) || $0.identifier == IOSLastCall.identifier
-      }
+      return alerts > 0 || pending.contains { IOSLastCall.identifiers.contains($0.identifier) }
     }
+    // Nothing prolongs the alerts of a place the person has left.
+    let isAway = preferences.hasLeftPlace(at: now(), deviceTimeZone: deviceTimeZone())
+    if isAway, alerts == 0 { return false }
     guard let last = IOSLastCall.Pending(in: pending), let installed = last.installed,
       last.settings == preferences.fingerprint
     else { return true }
-    return !isRecent(installed)
-  }
-
-  private func isRecent(_ installed: Date) -> Bool {
-    (0..<Self.interval).contains(now().timeIntervalSince(installed))
+    // With the clock set back, the installation lies ahead and says nothing.
+    return installed > now() || alerts < last.alerts ?? .max
   }
 }
 
@@ -185,8 +181,9 @@ nonisolated private final class IOSRenewalCenter: IOSAlertCenter {
     await center.removeDeliveredNotifications(withIdentifiers: identifiers)
   }
 
-  /// The categories are the same for all settings.
+  /// A button speaks the settings' language.
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+    guard allowsChange() else { return }
     center.setNotificationCategories(categories)
   }
 

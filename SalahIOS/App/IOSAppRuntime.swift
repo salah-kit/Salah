@@ -99,7 +99,7 @@ final class IOSAppRuntime {
       if previous != status { self.preferencesChanged() }
     }
     notifications.onOpenURL = { [weak self] url in self?.store.handle(url: url) }
-    notifications.onAlertCleared = { [weak self] in await self?.renewAlerts() }
+    notifications.onRenew = { [weak self] in await self?.renewAlerts() }
     audio.onPlaybackChanged = { [weak self] playing in
       guard let self else { return }
       if !playing {

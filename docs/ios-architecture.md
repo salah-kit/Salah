@@ -50,7 +50,7 @@ analytics or sync service between devices.
 
 [`IOSAlertInstaller`](../SalahIOSShared/IOSAlertInstaller.swift) uses SalahAlerts to
 install the nearest alerts of every kind. iOS holds 64 requests for an app; other
-notifications keep their places, one goes to the last call below, and alerts fill the
+notifications keep their places, two go to the notices below, and alerts fill the
 rest. No enabled alert is left out while a later one is installed, so all of them last
 equally long: about four days with reminders before and after every prayer, twelve with
 prayer times alone. Requests use the app's namespace and stable prayer identities.
@@ -69,8 +69,9 @@ one renews them:
 
 - iOS runs the widget extension for a widget's next timeline and also, without any Salah
   widget, after an update of the app.
-  [`IOSAlertRenewal`](../SalahIOSShared/IOSAlertRenewal.swift) renews alerts that were
-  installed more than twelve hours ago or for other settings than the saved ones. iOS
+  [`IOSAlertRenewal`](../SalahIOSShared/IOSAlertRenewal.swift) renews the alerts once one
+  has arrived, which leaves its place free, and when they're for other settings than the
+  saved ones: the extension finishes at its next start what the app couldn't. iOS
   suspends an extension as soon as it has delivered its timeline, so the renewal asks for
   the time to finish.
 - Clearing one alert starts the app in the background, even after it was swiped away in
@@ -85,12 +86,16 @@ time than the saved place. Only opening Salah finds where they are, so nothing e
 the alerts of the place they left. Changed settings still reach the ones iOS holds. A journey
 to a place with the same time goes unnoticed; every alert names the place it's for.
 
-[`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort: one
-notification that asks the person to open Salah, at least three hours before the first
-alert that isn't installed, and between nine in the morning and nine in the evening on the
-clock the device keeps when it's set. Each renewal moves it, so it arrives only when none of
-these ran in all that time. It's put right before the first alert of an installation changes,
-so alerts don't end without a word when iOS or the person ends Salah halfway.
+[`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort:
+notifications that ask the person to renew the alerts. One comes at least three hours before
+the first alert that isn't installed, the other a day after the last one, for somebody who
+missed it. Both keep between nine in the morning and nine in the evening on the clock the
+device keeps when they're set. Their button renews the alerts in the background, also from a
+paired watch, so not even then does anybody have to open Salah. After a journey it can't
+help, and they ask for Salah to be opened instead. Each renewal moves them, so they arrive
+only when nothing renewed the alerts in all that time. They're put right before the first
+alert of an installation changes, so alerts don't end without a word when iOS or the person
+ends Salah halfway.
 
 SalahKit's [RFC 0003](https://github.com/salah-kit/SalahKit/blob/main/docs/rfcs/0003-alerts.md)
 (§4.5) lets one process write a namespace, because two could install different plans.
@@ -100,8 +105,8 @@ sounds for the extension, which can't look into the app's folder. The extension 
 saved settings before every change it makes, and changes nothing once they're no longer the
 ones it started with: the app installs the new ones itself. It removes only alerts that were
 there when it began, because an open Salah can be adding others. The last call names the
-settings its alerts belong to, so the extension finishes an installation that the app
-couldn't.
+settings its alerts belong to and how many there were, so the extension can tell whether
+there's anything to do.
 
 At-time content requests Time Sensitive presentation. The app target's entitlement is
 generated from [`project.yml`](../project.yml); the widget target does not request it.

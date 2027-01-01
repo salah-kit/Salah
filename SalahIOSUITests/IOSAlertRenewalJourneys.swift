@@ -70,7 +70,7 @@ nonisolated final class IOSAlertRenewalJourneys: XCTestCase {
   @MainActor
   private func waitForEveryAlert(in app: XCUIApplication) {
     let count = require("alerts.scheduledCount", in: app, timeout: 30)
-    XCTAssertTrue(waitUntil(timeout: 60) { count.value as? String == "63" }, "\(count.value ?? "")")
+    XCTAssertTrue(waitUntil(timeout: 60) { count.value as? String == "62" }, "\(count.value ?? "")")
   }
 
   @MainActor

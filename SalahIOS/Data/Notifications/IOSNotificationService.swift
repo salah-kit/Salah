@@ -24,8 +24,9 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   private(set) var isRefreshing = false
   var onAuthorizationChanged: ((IOSPermissionStatus) -> Void)?
   var onOpenURL: ((URL) -> Void)?
-  /// The person cleared an alert, for which iOS runs Salah in the background.
-  var onAlertCleared: (() async -> Void)?
+  /// The person cleared a notification or tapped the button that renews the alerts. iOS runs
+  /// Salah in the background for either.
+  var onRenew: (() async -> Void)?
 
   @ObservationIgnored private let center: any IOSNotificationCenter
   @ObservationIgnored private let installer: IOSAlertInstaller
@@ -34,6 +35,8 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   @ObservationIgnored private var generation: UInt = 0
   @ObservationIgnored private let usesSystemCenter: Bool
   @ObservationIgnored private var muteSounds = false
+  /// The settings of the newest refresh.
+  @ObservationIgnored private var preferences = IOSPreferences()
   // The root service and app intents share one update pump, so the most recent plan wins.
   private static let systemInstaller = IOSAlertInstaller(
     center: UNUserNotificationCenter.current())
@@ -98,6 +101,7 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     let now = now ?? self.now()
     generation &+= 1
     let mine = generation
+    self.preferences = preferences
     muteSounds = preferences.muteSounds
     if usesSystemCenter {
       Self.systemGeneration &+= 1
@@ -222,17 +226,37 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  /// A tap opens Today. Clearing an alert opens nothing, but iOS runs Salah for it, even one
-  /// that was swiped away in the app switcher, and may suspend it as soon as this returns.
+  /// A tap opens Today. Clearing a notification and the notices' button open nothing, but iOS
+  /// runs Salah for them, even one that was swiped away in the app switcher, and may suspend it
+  /// as soon as this returns.
   func respond(to action: String, on identifier: String) async {
-    guard Self.owns(identifier) || identifier == IOSLastCall.identifier else { return }
+    guard Self.owns(identifier) || IOSLastCall.identifiers.contains(identifier) else { return }
     switch action {
     case UNNotificationDefaultActionIdentifier:
       if let url = URL(string: "salah://today") { onOpenURL?(url) }
     case UNNotificationDismissActionIdentifier:
-      await onAlertCleared?()
+      await onRenew?()
+    case IOSPrayerNotificationContent.renewAction:
+      await onRenew?()
+      await askToOpenSalah(insteadOf: identifier)
     default: break
     }
+  }
+
+  /// The button can't renew the alerts of a place the person has left since. Its notice is gone
+  /// once it's tapped, so it comes back at once and asks for Salah to be opened instead.
+  private func askToOpenSalah(insteadOf identifier: String) async {
+    guard preferences.hasEnabledAlerts,
+      let pending = try? await center.pendingNotificationRequests(),
+      IOSLastCall.Pending(in: pending) == nil
+    else { return }
+    var content = IOSPrayerNotificationContent(preferences: preferences)
+    content.hasLeftPlace = true
+    try? await center.add(
+      UNNotificationRequest(
+        identifier: identifier,
+        content: content.lastCall(hasEnded: identifier == IOSLastCall.endedIdentifier),
+        trigger: nil))
   }
 }
 
