@@ -170,4 +170,76 @@ struct TVTopShelfTests {
     #expect(mirror.load() == nil)
     #expect(reloads == 7)
   }
+
+  /// While Salah is open, its clock asks for new images once at each moment of the day they
+  /// change, and at no second around it. Each of the clock's three conditions has a moment that
+  /// only it sees: sunrise changes the sky alone, Dhuhr the next prayer, and midnight the day.
+  @Test(.timeLimit(.minutes(1)))
+  func theClockReloadsOnceAtEachMomentTheBannersChange() async throws {
+    let time = SteppedTime(TVFixtures.date("2026-06-02T00:00:00+03:00"))
+    var reloads = 0
+    // Muted, so no adhan comes due while the clock steps.
+    let runtime = TVFixtures.runtime(
+      TVFixtures.preferences { $0.muteSounds = true }, clock: TVClock(real: { time.now })
+    ) { reloads += 1 }
+    runtime.activate()
+    #expect(reloads == 1)
+    reloads = 0
+
+    let midnight = TVFixtures.date("2026-06-03T00:00:00+03:00")
+    let events = try #require(runtime.store.display?.listedDay?.events)
+    var moments = [midnight: "midnight"]
+    for event in events { moments[event.time] = event.kind.rawValue }
+    // Every ten minutes of the day, and every second close to a moment.
+    var steps = Set((0...150).map { time.now.addingTimeInterval(Double($0) * 600) })
+    for moment in moments.keys {
+      steps.formUnion((-3...3).map { moment.addingTimeInterval(Double($0)) })
+    }
+    var upcoming = steps.sorted()[...]
+
+    var shown = Shown(runtime.store)
+    var changes: [String] = []
+    await runtime.runClock(pause: {
+      let now = Shown(runtime.store)
+      if reloads > 0 || now != shown {
+        let moment = moments[time.now] ?? time.now.formatted(.iso8601)
+        changes.append("\(moment): \(now.changes(since: shown)), reloads: \(reloads)")
+      }
+      shown = now
+      reloads = 0
+      guard let next = upcoming.popFirst() else { throw CancellationError() }
+      time.now = next
+    })
+    #expect(
+      changes == [
+        "fajr: next prayer and sky, reloads: 1",
+        "sunrise: sky, reloads: 1",
+        "dhuhr: next prayer, reloads: 1",
+        "asr: next prayer and sky, reloads: 1",
+        "maghrib: next prayer and sky, reloads: 1",
+        "isha: next prayer and sky, reloads: 1",
+        "midnight: day, reloads: 1",
+      ])
+  }
+
+  /// What the banners show that changes with time alone.
+  private struct Shown: Equatable {
+    let nextPrayer: String?
+    let sky: SalahPhase?
+    let day: CivilDay
+
+    init(_ store: IOSAppStore) {
+      nextPrayer = store.display?.prayerState?.nextPrayer?.id
+      sky = store.display?.phase
+      day = store.today
+    }
+
+    func changes(since earlier: Shown) -> String {
+      var changes: [String] = []
+      if nextPrayer != earlier.nextPrayer { changes.append("next prayer") }
+      if sky != earlier.sky { changes.append("sky") }
+      if day != earlier.day { changes.append("day") }
+      return changes.joined(separator: " and ")
+    }
+  }
 }

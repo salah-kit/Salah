@@ -86,7 +86,11 @@ final class TVAppRuntime {
     updateKeepsScreenOn()
   }
 
-  func runClock() async {
+  /// Keeps the times current while Salah is active. A test steps its clock in `pause`, so it
+  /// runs this same loop without waiting for real seconds.
+  func runClock(
+    pause: @MainActor () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
+  ) async {
     while !Task.isCancelled {
       let previousDay = store.today
       store.tick()
@@ -98,7 +102,7 @@ final class TVAppRuntime {
         // Sunrise changes the Today banner's sky but not the next prayer.
         publishTopShelf()
       }
-      do { try await Task.sleep(for: .seconds(1)) } catch { return }
+      do { try await pause() } catch { return }
     }
   }
 

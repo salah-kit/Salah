@@ -2,6 +2,8 @@ import CoreLocation
 import Foundation
 import SalahAlerts
 import SalahCore
+import SalahWidgets
+import Synchronization
 
 /// The test bundle compiles the app's sources and resources, so resources resolve to it.
 final class TVTestResources: NSObject {
@@ -69,6 +71,37 @@ enum TVFixtures {
     let repository = IOSUserDefaultsPreferencesRepository(defaults: defaults())
     if let preferences { try? repository.save(preferences) }
     return repository
+  }
+
+  /// The app's own runtime, with preferences, defaults and a Top Shelf mirror of its own.
+  /// `reloads` is called instead of asking the system for new images.
+  @MainActor
+  static func runtime(
+    _ preferences: IOSPreferences?, clock: TVClock,
+    location: TVLocationService = TVLocationService(),
+    idleTimer: RecordingIdleTimer = .init(), defaults: UserDefaults = defaults(),
+    reloads: @escaping @MainActor () -> Void = {}
+  ) -> TVAppRuntime {
+    TVTestResources.use()
+    let configuration = TVLaunchConfiguration(
+      repository: repository(preferences), defaults: defaults, clock: clock)
+    let suite = "com.omarkhaled.salah.tvOS.unit." + UUID().uuidString
+    return TVAppRuntime(
+      configuration: configuration, location: location, idleTimer: idleTimer,
+      topShelf: TVTopShelfPublisher(
+        settings: SharedValue(appGroup: suite, key: "settings"), reload: reloads))
+  }
+}
+
+/// A real time the test steps, for a `TVClock`.
+nonisolated final class SteppedTime: Sendable {
+  private let date: Mutex<Date>
+
+  init(_ date: Date) { self.date = Mutex(date) }
+
+  var now: Date {
+    get { date.withLock { $0 } }
+    set { date.withLock { $0 = newValue } }
   }
 }
 

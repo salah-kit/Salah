@@ -10,15 +10,24 @@ nonisolated struct TVClock: Sendable {
   var launch: Date
   /// Whether the clock stays at `start`.
   var frozen: Bool
+  /// The real time. A test steps one of its own instead.
+  var real: @Sendable () -> Date
 
-  init(start: Date? = nil, launch: Date = Date(), frozen: Bool = false) {
+  init(
+    start: Date? = nil, launch: Date = Date(), frozen: Bool = false,
+    real: @escaping @Sendable () -> Date = { Date() }
+  ) {
     self.start = start
     self.launch = launch
     self.frozen = frozen && start != nil
+    self.real = real
   }
 
+  /// The app's instant now.
+  func now() -> Date { now(at: real()) }
+
   /// The app's instant at the real instant `real`.
-  func now(at real: Date = Date()) -> Date {
+  func now(at real: Date) -> Date {
     guard let start else { return real }
     return frozen ? start : start.addingTimeInterval(real.timeIntervalSince(launch))
   }

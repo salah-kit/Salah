@@ -1,7 +1,6 @@
 import Foundation
 import SalahAlerts
 import SalahCore
-import SalahWidgets
 import Testing
 
 @Suite("The adhan while Salah is open", .serialized)
@@ -151,15 +150,9 @@ struct TVAdhanTests {
     defaults: UserDefaults = TVFixtures.defaults(),
     reloads: @escaping @MainActor () -> Void = {}
   ) -> TVAppRuntime {
-    TVTestResources.use()
-    let configuration = TVLaunchConfiguration(
-      repository: TVFixtures.repository(preferences), defaults: defaults,
-      clock: TVClock(start: TVFixtures.date(text), frozen: true))
-    let suite = "com.omarkhaled.salah.tvOS.unit." + UUID().uuidString
-    return TVAppRuntime(
-      configuration: configuration, idleTimer: idleTimer,
-      topShelf: TVTopShelfPublisher(
-        settings: SharedValue(appGroup: suite, key: "settings"), reload: reloads))
+    TVFixtures.runtime(
+      preferences, clock: TVClock(start: TVFixtures.date(text), frozen: true),
+      idleTimer: idleTimer, defaults: defaults, reloads: reloads)
   }
 
   @Test func aDueAdhanPlaysAndTakesTheScreen() {
