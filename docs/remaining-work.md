@@ -13,7 +13,7 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 | With | Checks |
 |---|---|
-| A Mac | [#14] first, then [#11], [#12], [#15], [#16], [#28], [#38], [#45] and [#46], [#54], [#64] |
+| A Mac | [#14] first, then [#11], [#12], [#15], [#16], [#28], [#38], [#43], [#46], [#54], [#64] |
 | A Mac that runs macOS 14, 15 or 26, or a MacBook with a notch | [#86] |
 | An iPhone and an iPad | [#65], and StandBy in [#28] |
 | An iPhone Duo | [#67], with its simulator checks |
@@ -27,7 +27,7 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 ### Checks on a real Mac
 
 - [#11]: after the Mac sleeps through a prayer, the adhan plays once on waking within five
-  minutes of the prayer, and a reminder more than two minutes late is skipped.
+  minutes of the prayer, with one banner, and a reminder more than two minutes late is skipped.
 - [#12]: setting the clock back doesn't deliver an alert a second time.
 - [#15]: the widget on a new user account, before Salah first runs.
 - [#16]: the widget moves to the next day overnight while Salah is quit. The first night
@@ -36,9 +36,12 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 - [#38]: the accented and vibrant rendering fix is on `main`, and the clear and tinted styles
   have been seen on a real desktop. What's left is the widget in vibrant rendering itself, and
   its states beyond the idle one.
-- [#45] and [#46]: the fixes are on `main` with regression tests. What's left is watching
-  macOS deliver a notification while Salah handles the same alert, which only a real
-  notification center shows.
+- [#43]: with Time Sensitive on, and again after switching it off in System Settings, Salah's
+  log counts every scheduled alert as confirmed, and the next refresh adds none of them again.
+  The fix is on `main` with regression tests. Only an app with the Time Sensitive entitlement
+  can show it.
+- [#46]: a refresh just after a prayer's time leaves the alert that macOS is delivering alone.
+  The fix is on `main` with regression tests, and a real notification center has to confirm it.
 - [#54]: the large desktop widget redraws after Salah quits while the adhan plays.
 - [#64]: notification banners show the place under the title, stack by day, keep the title
   with previews hidden, and open Today when clicked.
@@ -50,9 +53,6 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 ### Open bugs
 
-- [#43]: capability-aware priority matching is implemented so macOS requests confirm when
-  Time Sensitive is off; verify read-back confirmation on a real signed Mac with Time
-  Sensitive enabled in System Settings.
 - [#28]: the extra-large desktop widget measured 704 × 344 pt, but its faces still draw at
   715 × 342; moving them needs new visual baselines. The banner's Before and After variants
   still need measuring on a Mac.
@@ -181,7 +181,6 @@ Store record, and distribution signing covers its bundle identifiers,
 [#38]: https://github.com/salah-kit/Salah/issues/38
 [#40]: https://github.com/salah-kit/Salah/issues/40
 [#43]: https://github.com/salah-kit/Salah/issues/43
-[#45]: https://github.com/salah-kit/Salah/issues/45
 [#46]: https://github.com/salah-kit/Salah/issues/46
 [#54]: https://github.com/salah-kit/Salah/issues/54
 [#64]: https://github.com/salah-kit/Salah/issues/64
