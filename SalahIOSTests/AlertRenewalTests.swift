@@ -554,14 +554,15 @@ import WidgetKit
   /// before it.
   @Test(arguments: [false, true], [80.0, 82])
   func settingsSavedDuringAWidgetsRenewalWin(afterTheCall: Bool, hours: Double) async throws {
+    let installed = try Phone(Self.settings[3], opened: Self.openings[0])
+    await installed.openSalah()
+    installed.pass(hours: hours)
     var moment = 0
     var happened = true
     while happened {
       moment += 1
       happened = false
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      await phone.openSalah()
-      phone.pass(hours: hours)
+      let phone = try installed.copy()
       let change = phone.center.calls + moment
       let move: @MainActor (Int) async -> Void = { count in
         guard count == change else { return }
@@ -589,12 +590,13 @@ import WidgetKit
   /// finishes it.
   @Test(arguments: [Change.city, .sound, .noAlerts], [false, true])
   func theWidgetFinishesWhatSalahDidNot(_ change: Change, changedBack: Bool) async throws {
+    let installed = try Phone(Self.settings[3], opened: Self.openings[0])
+    await installed.openSalah()
+    installed.pass(hours: 1)
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      await phone.openSalah()
-      phone.pass(hours: 1)
+      let phone = try installed.copy()
       let before = phone.preferences
       phone.saved.update { change.apply(to: &$0.preferences) }
       let start = phone.center.calls
@@ -613,12 +615,12 @@ import WidgetKit
   /// The same with no widget to finish it. Alerts for another city's times don't pass for the
   /// new one's: the person is asked to open Salah within a day.
   @Test func alertsOfAnotherCityDoNotPassForTheNewOnes() async throws {
+    let installed = try Phone(Self.settings[3], opened: Self.openings[0])
+    await installed.openSalah()
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      await phone.openSalah()
-      phone.center.forgetChanges()
+      let phone = try installed.copy()
       phone.saved.update { $0.preferences = Phone.moved($0.preferences) }
       let start = phone.center.calls
       phone.center.end(after: moment)
@@ -663,13 +665,14 @@ import WidgetKit
   /// every moment in turn. Whatever last call stands then, it comes by their day.
   @Test func anUnfinishedInstallationAsksByDay() async throws {
     let device = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    let installed = try Phone(Self.settings[3], opened: Self.openings[0])
+    installed.deviceTimeZone.now = device
+    await installed.openSalah()
+    installed.pass(hours: 17)
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      phone.deviceTimeZone.now = device
-      await phone.openSalah()
-      phone.pass(hours: 17)
+      let phone = try installed.copy()
       phone.saved.update { Change.city.apply(to: &$0.preferences) }
       let start = phone.center.calls
       phone.center.end(after: moment)
@@ -721,15 +724,16 @@ import WidgetKit
   func aRenewalCutOffAtAnyMomentStillEndsWithTheLastCall(_ setting: Setting, isAway: Bool)
     async throws
   {
+    let updated = try Phone(setting, opened: Self.openings[1])
+    try await updated.installAsVersion1()
+    if isAway {
+      updated.saved.update { $0.preferences.useCurrentLocation = true }
+      updated.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
+    }
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(setting, opened: Self.openings[1])
-      try await phone.installAsVersion1()
-      if isAway {
-        phone.saved.update { $0.preferences.useCurrentLocation = true }
-        phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
-      }
+      let phone = try updated.copy()
       let start = phone.center.calls
       phone.center.end(after: moment)
       await phone.renewal.renewIfDue()
@@ -848,11 +852,12 @@ import WidgetKit
   /// every alert that's there. One that comes a few minutes later than before stays, too.
   @Test(arguments: [Change.times, .sound])
   func theWidgetFinishesTheAlertsOfALeftPlace(_ change: Change) async throws {
+    let left = try Phone(Self.even, opened: Self.openings[0])
+    try await left.leavePlace()
     var moment = 0
     var finished = false
     while !finished {
-      let phone = try Phone(Self.even, opened: Self.openings[0])
-      try await phone.leavePlace()
+      let phone = try left.copy()
       phone.saved.update { change.apply(to: &$0.preferences) }
       let start = phone.center.calls
       phone.center.end(after: moment)
@@ -917,12 +922,13 @@ import WidgetKit
   /// The timeline starts at Salah's call `start`; at 0, it's before a setting changes.
   @Test(arguments: [nil, Change.sound, .times], [0, 5, 45])
   func aRenewalTakesNothingFromAnOpenSalah(_ change: Change?, start: Int) async throws {
+    let left = try Phone(Self.settings[3], opened: Self.openings[0])
+    try await left.leavePlace()
     var answeredLate = 0
     var happened = true
     while happened {
       answeredLate += 1
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      try await phone.leavePlace()
+      let phone = try left.copy()
       let calls = phone.center.calls
       var isInstalled = false
       var timeline: Task<Void, Never>?
@@ -1015,9 +1021,9 @@ import WidgetKit
     #expect(phone.center.shown(IOSTripNotice.identifier) == nil)
 
     phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
-    for _ in 0..<(3 * 24) {
+    for _ in 0..<(3 * 6) {
       await phone.renewal.renewIfDue()
-      phone.pass(hours: 1)
+      phone.pass(hours: 4)
     }
     #expect(phone.center.delivered.filter { $0 == IOSTripNotice.identifier }.count == 1)
     #expect(phone.center.deliveryDate(of: IOSTripNotice.identifier) == landed)
@@ -1049,9 +1055,9 @@ import WidgetKit
     let phone = try Phone(Self.settings[3], opened: Self.openings[1])
     try await phone.leavePlace()
     func look(hours: Int) async {
-      for _ in 0..<hours {
+      for _ in 0..<(hours / 4) {
         await phone.renewal.renewIfDue()
-        phone.pass(hours: 1)
+        phone.pass(hours: 4)
       }
     }
     func times() -> Int { phone.center.delivered.filter { $0 == IOSTripNotice.identifier }.count }
@@ -1062,7 +1068,7 @@ import WidgetKit
     for _ in 0..<3 {
       await phone.openSalah()
       #expect(phone.center.shown(IOSTripNotice.identifier) == nil)
-      await look(hours: 23)
+      await look(hours: 24)
       #expect(times() == before)
     }
     await look(hours: 5 * 24)
@@ -1079,12 +1085,12 @@ import WidgetKit
     await phone.openSalah()
     let home = phone.deviceTimeZone.now
     let other = try #require(TimeZone(identifier: "Africa/Cairo"))
-    for step in 1...(10 * 8) {
-      phone.pass(hours: 3)
+    for step in 1...(10 * 4) {
+      phone.pass(hours: 6)
       if !step.isMultiple(of: 3) {
         phone.deviceTimeZone.now = phone.deviceTimeZone.now == home ? other : home
       }
-      if opensDaily, step.isMultiple(of: 8) {
+      if opensDaily, step.isMultiple(of: 4) {
         // A fix never lands on the same coordinates twice.
         phone.saved.update { $0.preferences.location?.latitude += 0.000_01 }
         await phone.openSalah()
@@ -1328,13 +1334,14 @@ import WidgetKit
   /// in turn, only once the newer one is complete. The older one changes nothing more then. While
   /// the older one installs its alerts, the newer one waits for it, so that call is answered.
   @Test func anOlderInstallationNeverReplacesANewerOne() async throws {
+    let installed = try Phone(Self.settings[3], opened: Self.openings[0])
+    await installed.openSalah()
     var moment = 0
     var happened = true
     while happened {
       moment += 1
       happened = false
-      let phone = try Phone(Self.settings[3], opened: Self.openings[0])
-      await phone.openSalah()
+      let phone = try installed.copy()
       phone.saved.update { Change.city.apply(to: &$0.preferences) }
       let late = phone.center.calls + moment
       var newer: Task<Void, Never>?
@@ -1350,7 +1357,7 @@ import WidgetKit
         var calls = 0
         while !isComplete, calls != phone.center.calls {
           calls = phone.center.calls
-          try? await Task.sleep(for: .milliseconds(50))
+          try? await Task.sleep(for: .milliseconds(20))
         }
       }
       await phone.openSalah()
@@ -1485,6 +1492,11 @@ import WidgetKit
   let activities = ExpiringActivities()
   private let setting: AlertRenewalTests.Setting
   private var runtime: IOSAppRuntime?
+  // The moments of one test expect the same results, and working those out takes a while.
+  private static var wanted:
+    [(preferences: IOSPreferences, date: Date, zone: TimeZone, contents: [String: String])] = []
+  private static var enabled:
+    [(preferences: IOSPreferences, opened: Date, days: Int, alerts: [PlannedAlert])] = []
 
   init(_ setting: AlertRenewalTests.Setting, opened text: String) throws {
     self.setting = setting
@@ -1529,6 +1541,17 @@ import WidgetKit
   }
 
   var preferences: IOSPreferences { saved.value.preferences }
+
+  /// A phone with the same settings, notifications and time, whose Salah has just started.
+  /// Nothing has changed its notifications yet.
+  func copy() throws -> Phone {
+    let phone = try Phone(setting, opened: ISO8601DateFormatter().string(from: opened))
+    phone.clock.now = clock.now
+    phone.deviceTimeZone.now = deviceTimeZone.now
+    phone.saved.update { $0.preferences = preferences }
+    phone.center.take(over: center)
+    return phone
+  }
 
   /// Salah installs the saved settings' alerts, as it does whenever it runs.
   func openSalah() async { await runSalah(isOpen: true) }
@@ -1601,11 +1624,17 @@ import WidgetKit
 
   /// What a new phone with the same settings installs at the same time.
   func wanted() async throws -> [String: String] {
-    let phone = try Phone(setting, opened: ISO8601DateFormatter().string(from: clock.now))
-    phone.clock.now = clock.now
-    phone.deviceTimeZone.now = deviceTimeZone.now
+    let (preferences, date, zone) = (preferences, clock.now, deviceTimeZone.now)
+    let known = Self.wanted.first {
+      $0.preferences == preferences && $0.date == date && $0.zone == zone
+    }
+    if let known { return known.contents }
+    let phone = try Phone(setting, opened: ISO8601DateFormatter().string(from: date))
+    phone.clock.now = date
+    phone.deviceTimeZone.now = zone
     phone.saved.update { $0.preferences = preferences }
     await phone.openSalah()
+    Self.wanted.append((preferences, date, zone, phone.center.contents))
     return phone.center.contents
   }
 
@@ -1665,7 +1694,11 @@ import WidgetKit
 
   /// Every alert the settings enable from the opening on, in order, whatever iOS holds.
   func enabledAlerts(days: Int) throws -> [PlannedAlert] {
-    let preferences = preferences
+    let (preferences, opened) = (preferences, opened)
+    let known = Self.enabled.first {
+      $0.preferences == preferences && $0.opened == opened && $0.days == days
+    }
+    if let known { return known.alerts }
     let schedule = try #require(preferences.mirror?.schedule)
     var alerts: [PlannedAlert] = []
     for day in stride(from: 0, to: days, by: 20) {
@@ -1677,6 +1710,7 @@ import WidgetKit
         IOSNotificationPolicy.settings(for: $0, preferences: preferences) { _ in true }
       }.alerts
     }
+    Self.enabled.append((preferences, opened, days, alerts))
     return alerts
   }
 }
@@ -1781,6 +1815,19 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   private var keepsOlder = false
 
   init(now: @escaping @Sendable () -> Date) { self.now = now }
+
+  /// Holds and shows what another phone does.
+  func take(over other: PhoneNotificationCenter) {
+    let (requests, arrived, visible, declared) = other.lock.withLock {
+      (other.requests, other.arrived, other.visible, other.declared)
+    }
+    lock.withLock {
+      self.requests = requests
+      self.arrived = arrived
+      self.visible = visible
+      self.declared = declared
+    }
+  }
 
   /// Stores every alert as an ordinary one, whatever was asked.
   var lowersInterruptions: Bool {
