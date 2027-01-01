@@ -148,6 +148,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Prayer alerts on iPhone and iPad keep coming without opening Salah: a Salah widget, an
+  update of Salah, clearing an alert or background work schedules the next days. When none
+  of them could, one notification asks you to open Salah before the alerts end. With the
+  current location on, open Salah after you travel to a place with another local time:
+  until then, the alerts of the place you left aren't extended.
+- Reminders before and after a prayer last as long as the prayer's own alert on iPhone and
+  iPad, instead of ending two days after Salah was last opened. In return, prayer-time
+  alerts with reminders on are scheduled four to six days ahead rather than eight to ten.
+- Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
+  are being scheduled.
+- A background refresh on iPhone and iPad ends only once the alerts are scheduled.
 - The Mac window title follows the selected language immediately. Settings switches with
   descriptions are centered beside both lines of text.
 - On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.

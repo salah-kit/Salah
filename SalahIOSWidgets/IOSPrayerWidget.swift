@@ -48,6 +48,9 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
   private static let logger = Logger(
     subsystem: "com.omarkhaled.salah.Widgets", category: "provider")
 
+  /// A widget's next timeline is also the moment to renew the alerts.
+  var renewal = IOSAlertRenewal.system
+
   /// What a redacted widget is drawn from before its first timeline: the sample's layout.
   func placeholder(in context: Context) -> SalahWidgetEntry { IOSWidgetSample.entry() }
 
@@ -101,22 +104,27 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
   func getTimeline(
     in context: Context, completion: @escaping @Sendable (Timeline<SalahWidgetEntry>) -> Void
   ) {
+    completion(timeline(for: context.family))
+  }
+
+  func timeline(for family: WidgetFamily) -> Timeline<SalahWidgetEntry> {
     let started = ContinuousClock.now
     let timeline = IOSSurfaceTimeline.makeForPublication(
       settings: SharedValue.settings.load(), now: Date(),
-      cadence: Self.cadence(for: context.family),
+      cadence: Self.cadence(for: family),
       loadSession: { SharedValue<IOSPlaybackSession>.iosPlayback.load() })
     let policy: TimelineReloadPolicy
     switch timeline.reload {
     case .never: policy = .never
     case .after(let date): policy = .after(date)
     }
-    let family = String(describing: context.family)
     let planning = ContinuousClock.now - started
     Self.logger.info(
-      "Planned \(timeline.entries.count, privacy: .public) entries for \(family, privacy: .public) in \(planning, privacy: .public)"
+      "Planned \(timeline.entries.count, privacy: .public) entries for \(String(describing: family), privacy: .public) in \(planning, privacy: .public)"
     )
-    completion(Timeline(entries: timeline.entries, policy: policy))
+    // iOS can suspend the extension once it has the timeline.
+    renewal.renewInBackground()
+    return Timeline(entries: timeline.entries, policy: policy)
   }
 }
 

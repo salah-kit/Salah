@@ -188,6 +188,16 @@ TEST_RUNNER_SALAH_TEST_DUO_FOLD=1 xcodebuild test -project Salah.xcodeproj \
 
 Delete the simulator when you're done.
 
+The alert renewal journey checks that prayer alerts keep coming without opening Salah. On a
+new iPhone simulator it swipes the app away, installs an update, clears an alert that arrives,
+and reads in the system log what the app and its widget extension installed. It drives the
+system's own interface and takes several minutes, so CI doesn't run it; run it when you change
+how alerts are installed or renewed:
+
+```sh
+bash scripts/alert-renewal-journey.sh
+```
+
 To build a simulator app without running tests:
 
 ```sh
@@ -218,8 +228,8 @@ starts from an explicit app action and uses the background audio mode to continu
 the app leaves the foreground. The optional du'a uses speech synthesis after a built-in
 or imported adhan and lasts at most two minutes. Shared playback and external Stop
 controls cover the whole session, up to thirty-two minutes including the du'a.
-Background refresh replenishes the rolling schedule when iOS grants execution time;
-the system controls when it runs.
+A widget's timelines, an update of the app, a cleared alert and background work renew the
+scheduled alerts; the system controls when widgets and background work run.
 
 ### tvOS
 

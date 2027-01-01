@@ -9,7 +9,8 @@ struct SalahIOSApp: App {
   init() {
     let runtime = IOSAppRuntime()
     _runtime = State(initialValue: runtime)
-    runtime.registerBackgroundRefresh()
+    runtime.registerBackgroundWork()
+    runtime.renewAlertsAfterLaunch()
   }
 
   var body: some Scene {
@@ -29,8 +30,10 @@ struct SalahIOSApp: App {
         }
         .task(id: scenePhase) {
           if scenePhase == .active {
+            // The countdown runs from the start, also while the alerts are being scheduled.
+            async let clock: Void = runtime.runClock()
             await runtime.activate()
-            await runtime.runClock()
+            await clock
           } else {
             runtime.deactivate(inBackground: scenePhase == .background)
           }

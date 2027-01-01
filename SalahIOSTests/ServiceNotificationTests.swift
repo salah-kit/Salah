@@ -23,7 +23,7 @@ import Testing
     }
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
     let pending = try await center.pendingNotificationRequests()
     #expect(pending.count <= 64)
     #expect(pending.filter { IOSNotificationService.owns($0.identifier) }.count <= 52)
@@ -33,7 +33,7 @@ import Testing
       pending.filter { IOSNotificationService.owns($0.identifier) }.map(\.identifier))
     preferences.muteSounds = true
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
     let muted = try await center.pendingNotificationRequests().filter {
       IOSNotificationService.owns($0.identifier)
     }
@@ -57,16 +57,20 @@ import Testing
     let evening = now.addingTimeInterval(9 * 3_600)
     let service = IOSNotificationService(center: center, files: files, now: { evening })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: evening)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: evening, isOpen: true)
     #expect(service.lastFullyScheduledDay(in: zone) != nil)
     center.insertExternal("unrelated")
     center.setAuthorization(.denied)
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: evening)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: evening, isOpen: true)
     #expect(service.status == .denied)
     #expect(service.report?.confirmed.isEmpty == true)
     #expect(service.lastFullyScheduledDay(in: zone) == nil)
-    #expect(try await center.pendingNotificationRequests().map(\.identifier) == ["unrelated"])
+    // The last call stays. Once notifications are allowed again, it asks the person to open
+    // Salah, which brings the alerts back.
+    #expect(
+      Set(try await center.pendingNotificationRequests().map(\.identifier))
+        == ["unrelated", IOSLastCall.identifier])
   }
 
   @Test func coverageShowsOnlyDaysWhoseEveryAlertIsInstalled() async throws {
@@ -84,11 +88,12 @@ import Testing
     let zone = try #require(preferences.location?.timeZone)
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
-    // Every kind is reserved for two days, so the reminders stop during Oct 8's afternoon.
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
+    // The 63 nearest alerts are fifteen a day for four days, so the first one missing is on
+    // Oct 10.
     let coverage = try #require(service.report?.confirmedCoveredUntil)
-    #expect(CivilDay(containing: coverage, in: zone) == CivilDay(year: 2026, month: 10, day: 8))
-    #expect(service.lastFullyScheduledDay(in: zone) == CivilDay(year: 2026, month: 10, day: 7))
+    #expect(CivilDay(containing: coverage, in: zone) == CivilDay(year: 2026, month: 10, day: 10))
+    #expect(service.lastFullyScheduledDay(in: zone) == CivilDay(year: 2026, month: 10, day: 9))
 
     let today = CivilDay(year: 2026, month: 10, day: 6)
     func report(coveredUntil: Date) -> NotificationApplyReport {
@@ -115,12 +120,13 @@ import Testing
     var preferences = preferences()
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
     preferences.muteSounds = true
     let muted = preferences
     // A scene that leaves the foreground cancels the refresh that superseded the others.
     let refresh = Task {
-      await service.refresh(schedule: muted.mirror?.schedule, preferences: muted, now: now)
+      await service.refresh(
+        schedule: muted.mirror?.schedule, preferences: muted, now: now, isOpen: true)
     }
     refresh.cancel()
     await refresh.value
@@ -142,10 +148,10 @@ import Testing
     let preferences = preferences()
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
     let installed = try await center.pendingNotificationRequests().map(\.identifier).sorted()
     #expect(!installed.isEmpty)
-    await service.refresh(schedule: nil, preferences: IOSPreferences(), now: now)
+    await service.refresh(schedule: nil, preferences: IOSPreferences(), now: now, isOpen: true)
     let kept = try await center.pendingNotificationRequests().map(\.identifier).sorted()
     #expect(kept == installed)
   }
@@ -160,7 +166,7 @@ import Testing
     let preferences = preferences()
     let service = IOSNotificationService(center: center, files: files, now: { now })
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, now: now)
+      schedule: preferences.mirror?.schedule, preferences: preferences, now: now, isOpen: true)
     #expect(service.report?.confirmed.isEmpty == true)
     #expect(service.report?.failures.isEmpty == false)
     #expect(service.errorMessage != nil)

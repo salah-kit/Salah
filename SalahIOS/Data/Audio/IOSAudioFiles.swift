@@ -34,7 +34,7 @@ nonisolated struct IOSAudioFiles: Sendable {
   let audioDirectory: URL
   let soundsDirectory: URL
   let resourcesDirectory: URL?
-  static let softToneName = "salah-soft-tone.caf"
+  static let softToneName = IOSNotificationClip.softToneName
   static let notificationMaximumDuration = 29.0
 
   init(fileManager: FileManager = .default) {
@@ -150,45 +150,28 @@ nonisolated struct IOSAudioFiles: Sendable {
   }
 
   func notificationSound(for sound: IOSSound, muted: Bool) -> AlertSound {
-    guard !muted else { return .none }
-    switch sound {
-    case .none: return .none
-    case .system: return .system
-    case .adhan, .adhan2, .fajrAdhan:
-      guard let filename = Self.builtInFilename(for: sound) else { return .system }
-      let name = Self.clipName(for: filename)
-      return FileManager.default.fileExists(
-        atPath: soundsDirectory.appendingPathComponent(name).path)
-        ? .named(name) : .system
-    case .softTone:
-      return FileManager.default.fileExists(
-        atPath: soundsDirectory.appendingPathComponent(Self.softToneName).path)
-        ? .named(Self.softToneName) : .system
-    case .custom(let filename):
-      guard Self.isManagedFilename(filename) else { return .system }
-      let name = Self.clipName(for: filename)
-      return FileManager.default.fileExists(
-        atPath: soundsDirectory.appendingPathComponent(name).path)
-        ? .named(name) : .system
-    }
+    IOSNotificationClip.sound(for: sound, muted: muted, hasClip: hasClip(named:))
+  }
+
+  func hasClip(named name: String) -> Bool {
+    FileManager.default.fileExists(atPath: soundsDirectory.appendingPathComponent(name).path)
+  }
+
+  /// Every clip that's ready, for the widget extension, which can't look into this folder.
+  func clipNames() -> [String] {
+    ((try? FileManager.default.contentsOfDirectory(atPath: soundsDirectory.path)) ?? []).sorted()
   }
 
   static func isManagedFilename(_ name: String) -> Bool {
-    !name.isEmpty && name == URL(fileURLWithPath: name).lastPathComponent && !name.contains("..")
-      && !name.contains("/") && !name.contains("\\")
+    IOSNotificationClip.isManagedFilename(name)
   }
 
   static func clipName(for filename: String) -> String {
-    URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent + "-notification.caf"
+    IOSNotificationClip.name(forRecording: filename)
   }
 
   static func builtInFilename(for sound: IOSSound) -> String? {
-    switch sound {
-    case .adhan: "adhan-ahmed-khalaf.mp3"
-    case .adhan2: "adhan-ahmed-khalaf-2.mp3"
-    case .fajrAdhan: "fajr-adhan-ahmed-khalaf.mp3"
-    default: nil
-    }
+    IOSNotificationClip.builtInFilename(for: sound)
   }
 
   private func createNotificationClip(from source: URL, to destination: URL) throws {

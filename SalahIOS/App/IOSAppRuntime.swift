@@ -1,4 +1,3 @@
-import BackgroundTasks
 import Foundation
 import Observation
 import SalahCore
@@ -47,16 +46,24 @@ final class IOSAppRuntime {
   /// moment under Control Center or a system alert.
   @ObservationIgnored private var returning = true
   @ObservationIgnored private let isTesting: Bool
-  static let refreshIdentifier = "com.omarkhaled.salah.iOS.refresh"
+  @ObservationIgnored private let backgroundWork: IOSBackgroundWork
 
-  init(configuration: IOSLaunchConfiguration = IOSLaunchConfiguration()) {
+  /// A test passes doubles for what iOS owns.
+  init(
+    configuration: IOSLaunchConfiguration = IOSLaunchConfiguration(),
+    notifications: IOSNotificationService = IOSNotificationService(),
+    activities: IOSActivityCoordinator = IOSActivityCoordinator(),
+    watch: IOSWatchSync = IOSWatchSync(),
+    backgroundWork: IOSBackgroundWork = IOSBackgroundWork()
+  ) {
     store = IOSAppStore(repository: configuration.repository, now: configuration.now)
     location = IOSLocationService()
     citySearch = IOSCitySearchService()
-    notifications = IOSNotificationService()
+    self.notifications = notifications
     audio = IOSAudioService()
-    activities = IOSActivityCoordinator()
-    watch = IOSWatchSync()
+    self.activities = activities
+    self.watch = watch
+    self.backgroundWork = backgroundWork
     isTesting = configuration.isTesting
     placeNamer = configuration.isTesting ? IOSFixturePlaceNamer() : IOSMapKitPlaceNamer()
     connect()
@@ -82,6 +89,7 @@ final class IOSAppRuntime {
       if previous != status { self.preferencesChanged() }
     }
     notifications.onOpenURL = { [weak self] url in self?.store.handle(url: url) }
+    notifications.onAlertCleared = { [weak self] in await self?.renewAlerts() }
     audio.onPlaybackChanged = { [weak self] playing in
       guard let self else { return }
       if !playing {
@@ -124,16 +132,34 @@ final class IOSAppRuntime {
     await activities.refresh(
       settings: store.settings, isForeground: foreground, returning: returning)
     await refreshNotifications()
-    submitBackgroundRefresh()
+    submitBackgroundWork()
   }
 
   /// `inBackground` is false while the scene is only inactive, under Control Center or an alert.
   func deactivate(inBackground: Bool = true) {
+    // iOS can also start Salah in the background, for work Salah asked for. That start never
+    // leaves the foreground, and must not replace the request that caused it.
+    let leavesForeground = foreground
     foreground = false
     if inBackground { returning = true }
     location.stopHeading()
     citySearch.cancel()
-    submitBackgroundRefresh()
+    if leavesForeground { submitBackgroundWork() }
+  }
+
+  /// iOS starts Salah without showing it for a cleared alert, for the watch's request and for a
+  /// control. Each start renews the alerts, so they go on without anyone opening Salah.
+  func renewAlertsAfterLaunch() {
+    guard !isTesting else { return }
+    Task { await renewAlerts() }
+  }
+
+  /// Schedules the next days while Salah isn't on screen, and returns once they're in place.
+  func renewAlerts() async {
+    guard !isTesting else { return }
+    store.refresh()
+    await refreshNotifications()
+    if needsBackgroundWork { await backgroundWork.submitMissing() }
   }
 
   func runClock() async {
@@ -209,8 +235,12 @@ final class IOSAppRuntime {
     }
   }
 
+  /// iOS suspends Salah soon after it leaves the screen, which would cut a plan off halfway.
   private func refreshNotifications() async {
-    await notifications.refresh(schedule: store.schedule, preferences: store.preferences)
+    await IOSBackgroundTime.extend(for: "Schedule alerts") {
+      await notifications.refresh(
+        schedule: store.schedule, preferences: store.preferences, isOpen: foreground)
+    }
   }
 
   private func publishSettings() {
@@ -287,46 +317,33 @@ final class IOSAppRuntime {
     Task { await activities.start(settings: settings) }
   }
 
-  func registerBackgroundRefresh() {
+  func registerBackgroundWork() {
     guard !isTesting else { return }
-    BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshIdentifier, using: .main) {
-      [weak self] task in
-      Task { @MainActor [weak self] in
-        guard let self else {
-          task.setTaskCompleted(success: false)
-          return
-        }
-        let work = Task { @MainActor in
-          self.store.refresh()
-          // Ends an activity whose prayer has passed; a background wake never starts one.
-          // Without settings (preferences it couldn't read) it leaves the activity alone.
-          if let settings = self.store.settings {
-            await self.activities.refresh(settings: settings, isForeground: false)
-          }
-          await self.refreshNotifications()
-          self.publishSettings()
-          self.watch.send(self.store.preferences)
-          self.submitBackgroundRefresh()
-          // An expired task was completed by its expiration handler.
-          guard !Task.isCancelled else { return }
-          task.setTaskCompleted(success: true)
-        }
-        // iOS expects the task to end promptly once it expires, not after the work finishes.
-        task.expirationHandler = {
-          work.cancel()
-          task.setTaskCompleted(success: false)
-        }
+    backgroundWork.register { [weak self] identifier in
+      guard let self else { return }
+      // The next run first, so there is one even if iOS ends this one early.
+      self.submitBackgroundWork([identifier])
+      self.store.refresh()
+      // Ends an activity whose prayer has passed; a background wake never starts one.
+      // Without settings (preferences it couldn't read) it leaves the activity alone.
+      if let settings = self.store.settings {
+        await self.activities.refresh(settings: settings, isForeground: false)
       }
+      await self.refreshNotifications()
+      self.publishSettings()
+      self.watch.send(self.store.preferences)
     }
   }
 
-  private func submitBackgroundRefresh() {
-    // Unreadable preferences keep the refresh, so a later read can still recover them.
-    guard !isTesting, store.preferences.location != nil || store.storedPreferencesUnreadable
-    else { return }
-    let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
-    request.earliestBeginDate = Date().addingTimeInterval(6 * 60 * 60)
-    // iOS decides when refresh runs. Existing scheduled notifications remain valid if it declines.
-    try? BGTaskScheduler.shared.submit(request)
+  private func submitBackgroundWork(
+    _ identifiers: [String] = IOSBackgroundWork.identifiers
+  ) {
+    guard needsBackgroundWork else { return }
+    backgroundWork.submit(identifiers)
+  }
+
+  /// Unreadable preferences keep the work, so a later read can still recover them.
+  private var needsBackgroundWork: Bool {
+    !isTesting && (store.preferences.location != nil || store.storedPreferencesUnreadable)
   }
 }

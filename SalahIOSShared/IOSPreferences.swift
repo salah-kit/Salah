@@ -76,9 +76,19 @@ nonisolated struct IOSPreferences: Codable, Equatable, Sendable {
 
   /// The place's name in the selected language once Salah has looked it up, and as it was
   /// saved until then.
-  var placeName: String? {
+  var placeName: String? { placeName(languageCode: placeLanguageCode) }
+
+  func placeName(languageCode: String) -> String? {
     guard let location else { return nil }
-    return placeNames?.name(of: location, languageCode: placeLanguageCode) ?? location.name
+    return placeNames?.name(of: location, languageCode: languageCode) ?? location.name
+  }
+
+  /// Whether the person seems to have left the saved place while Salah follows their location:
+  /// the device keeps another time than the place. Only opening Salah finds the new place, so
+  /// nothing else should prolong the old one's alerts.
+  func hasLeftPlace(at date: Date, deviceTimeZone: TimeZone) -> Bool {
+    guard useCurrentLocation, let place = location?.timeZone else { return false }
+    return place.secondsFromGMT(for: date) != deviceTimeZone.secondsFromGMT(for: date)
   }
 
   /// Whether the place still needs a name in the selected language.

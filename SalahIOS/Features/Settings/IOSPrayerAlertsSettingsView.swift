@@ -67,14 +67,20 @@ struct IOSPrayerAlertsSettingsView: View {
             if let day = notifications.lastFullyScheduledDay(in: store.timeZone) {
               Text(
                 copy.format(
-                  "Scheduled through %@. Open Salah regularly to keep alerts up to date.",
-                  "التنبيهات مجدولة حتى %@. افتح التطبيق بين حين وآخر لتبقى محدّثة.",
+                  "Scheduled through %@. Salah adds the next days by itself, and asks you to open it if it can’t.",
+                  "التنبيهات مجدولة حتى %@. يضيف تطبيق صلاة الأيام التالية تلقائيًا، ويطلب منك فتحه إن تعذّر ذلك.",
                   day.start(in: store.timeZone).formatted(
                     Date.FormatStyle(
                       date: .abbreviated, time: .omitted, locale: store.locale,
                       timeZone: store.timeZone)))
               )
               .accessibilityIdentifier("alerts.coverage")
+              if store.preferences.useCurrentLocation {
+                Text(
+                  copy.text(
+                    "After you travel, open Salah to update your location.",
+                    "بعد السفر، افتح تطبيق صلاة لتحديث موقعك."))
+              }
             }
           }
         }
@@ -85,7 +91,8 @@ struct IOSPrayerAlertsSettingsView: View {
             .foregroundStyle(IOSTheme.labelSecondary)
           Button(copy.text("Try again", "حاول مجددًا")) {
             Task {
-              await notifications.refresh(schedule: store.schedule, preferences: store.preferences)
+              await notifications.refresh(
+                schedule: store.schedule, preferences: store.preferences, isOpen: true)
             }
           }
           .accessibilityIdentifier("alerts.retryScheduling")

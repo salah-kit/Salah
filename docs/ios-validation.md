@@ -32,6 +32,12 @@ separate and uses fresh app installations for permission cases.
 - Permission journeys use the actual system prompts, including Allow, Don't Allow and
   returning after notification access changes in Settings. Production storage journeys
   use the actual App Group rather than an isolated preferences fixture.
+- The alert renewal journey
+  ([`scripts/alert-renewal-journey.sh`](../scripts/alert-renewal-journey.sh)) swipes Salah
+  away and checks in the system log that the alerts are installed again without opening it:
+  by the widget extension after an update, with no widget placed, and by Salah after one of
+  the extension's alerts is cleared. Unit tests cover a widget's timeline, end an
+  installation at every point and renew the alerts for two months.
 
 A rendered widget test covers the view it draws. Actual placement and interaction in
 Home Screen, Lock Screen, Control Center and Live Activity hosts are separate checks;
@@ -72,11 +78,16 @@ Keep the build's commit and OS version with any reported native-host evidence.
   from an explicit action; it is not launched by a scheduled notification. iOS and the
   person's notification, Focus, Silent Mode and Time Sensitive settings determine
   presentation and audibility.
-- Planning considers fourteen days and installs at most sixty pending prayer alerts.
-  The covered time range depends on enabled reminders. Opening the app replenishes
-  the plan; background refresh can also replenish it when iOS grants execution time.
-  There is no fixed refresh interval or promise of indefinite delivery without opening
-  the app.
+- iOS holds 64 pending notifications for an app. How many days they cover depends on the
+  enabled alerts: about four with reminders before and after every prayer, twelve with
+  prayer times alone. Opening the app, a widget's next timeline, an update of the app,
+  clearing an alert and background work renew them. iOS decides when widgets and
+  background work run, and reports one cleared alert but not Clear All, so there is no
+  promise of indefinite delivery without opening the app. When nothing has renewed the
+  alerts and they are about to end, one notification asks the person to open Salah.
+- With the current location on, Salah finds a new place only while it's open. After a
+  journey to a place with another local time, nothing else prolongs the old place's alerts.
+  Where the local time is the same, they go on, and each names the place it's for.
 - A device without heading hardware shows the calculated Qibla bearing rather than a
   working compass. Simulator bearing checks do not establish physical sensor accuracy.
 - Live Activities, Dynamic Island, Control Center and widget presentation follow the

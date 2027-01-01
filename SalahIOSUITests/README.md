@@ -18,6 +18,9 @@ read the saved changes. Screenshots are kept as result-bundle attachments.
   skips unless the simulator is in its pose.
 - `IOSProductionJourneys` completes first-run setup and verifies shared-container
   persistence without Debug launch overrides. Run it after a fresh installation.
+- `IOSAlertRenewalJourneys` swipes Salah away and clears an alert in Notification Center.
+  Its tests skip unless `scripts/alert-renewal-journey.sh` runs them, which prepares the
+  simulator for each and checks what was installed.
 - `IOSPermissionJourneys` answers the actual SpringBoard alerts and completes onboarding.
   Run each method separately after a fresh app installation, since XCTest cannot reset
   iOS notification authorization. The allow journey needs a simulated location, for example

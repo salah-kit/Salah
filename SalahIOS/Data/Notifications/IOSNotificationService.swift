@@ -2,21 +2,21 @@ import Foundation
 import Observation
 import SalahAlerts
 import SalahCore
+import SalahWidgets
 @preconcurrency import UserNotifications
 
 /// Authorization and native presentation stay in the app, outside the prayer planner.
-nonisolated protocol IOSNotificationCenter: AlertNotificationCenter {
+nonisolated protocol IOSNotificationCenter: IOSAlertCenter {
   var delegate: (any UNUserNotificationCenterDelegate)? { get set }
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
-  func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
 }
 
 extension UNUserNotificationCenter: IOSNotificationCenter {}
 
 @MainActor @Observable
 final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
-  nonisolated static let prefix = "com.omarkhaled.salah.ios."
-  nonisolated static let namespace = "prayers"
+  nonisolated static let prefix = IOSAlertInstaller.prefix
+  nonisolated static let namespace = IOSAlertInstaller.namespace
   private(set) var status: IOSPermissionStatus = .notDetermined
   private(set) var report: NotificationApplyReport?
   private(set) var plan: NotificationPlan?
@@ -24,37 +24,41 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   private(set) var isRefreshing = false
   var onAuthorizationChanged: ((IOSPermissionStatus) -> Void)?
   var onOpenURL: ((URL) -> Void)?
+  /// The person cleared an alert, for which iOS runs Salah in the background.
+  var onAlertCleared: (() async -> Void)?
 
   @ObservationIgnored private let center: any IOSNotificationCenter
-  @ObservationIgnored private let scheduler: NotificationScheduler
+  @ObservationIgnored private let installer: IOSAlertInstaller
   @ObservationIgnored private let files: IOSAudioFiles
+  @ObservationIgnored private let now: @Sendable () -> Date
   @ObservationIgnored private var generation: UInt = 0
   @ObservationIgnored private let usesSystemCenter: Bool
   @ObservationIgnored private var muteSounds = false
   // The root service and app intents share one update pump, so the most recent plan wins.
-  private static let systemScheduler = NotificationScheduler(
-    identifierPrefix: prefix, namespace: namespace, center: UNUserNotificationCenter.current())
+  private static let systemInstaller = IOSAlertInstaller(
+    center: UNUserNotificationCenter.current())
   private static var systemGeneration: UInt = 0
   private static var systemMuteSounds = false
+  /// The newest refresh, which every refresh it replaced waits for.
+  @ObservationIgnored private var ownNewest: Task<Void, Never>?
+  private static var systemNewest: Task<Void, Never>?
 
   init(
     center: any IOSNotificationCenter = UNUserNotificationCenter.current(),
     files: IOSAudioFiles = IOSAudioFiles(), installDelegate: Bool = true,
-    now: @escaping @Sendable () -> Date = { Date() }
+    now: @escaping @Sendable () -> Date = { Date() },
+    deviceTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent }
   ) {
     self.center = center
     self.files = files
+    self.now = now
     usesSystemCenter = center is UNUserNotificationCenter
-    scheduler =
+    installer =
       usesSystemCenter
-      ? Self.systemScheduler
-      : NotificationScheduler(
-        identifierPrefix: Self.prefix, namespace: Self.namespace, center: center, now: now)
+      ? Self.systemInstaller
+      : IOSAlertInstaller(center: center, now: now, deviceTimeZone: deviceTimeZone)
     super.init()
     if installDelegate { center.delegate = self }
-    center.setNotificationCategories([
-      UNNotificationCategory(identifier: "salah.prayer", actions: [], intentIdentifiers: [])
-    ])
     do { try files.prepareSounds() } catch {
       errorMessage = "Sound files could not be prepared. Try reopening Salah."
     }
@@ -83,9 +87,15 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   ///
   /// A newer refresh supersedes this one. Cancellation doesn't stop it: it has already
   /// superseded older refreshes, so stopping would leave no plan installed.
+  ///
+  /// It returns once the newest plan is installed, even when that's a newer refresh's: iOS can
+  /// suspend Salah as soon as the background work that waits for this one ends.
+  ///
+  /// - Parameter isOpen: Whether the person has Salah open (`IOSAlertInstaller.install`).
   func refresh(
-    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date = Date()
+    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date? = nil, isOpen: Bool
   ) async {
+    let now = now ?? self.now()
     generation &+= 1
     let mine = generation
     muteSounds = preferences.muteSounds
@@ -95,35 +105,45 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
     let systemMine = Self.systemGeneration
     isRefreshing = true
+    var awaited = Task {
+      await install(
+        schedule: schedule, preferences: preferences, now: now, isOpen: isOpen, mine: mine,
+        systemMine: systemMine)
+    }
+    newest = awaited
+    await awaited.value
+    while let newest, newest != awaited {
+      awaited = newest
+      await newest.value
+    }
+  }
+
+  private var newest: Task<Void, Never>? {
+    get { usesSystemCenter ? Self.systemNewest : ownNewest }
+    set { if usesSystemCenter { Self.systemNewest = newValue } else { ownNewest = newValue } }
+  }
+
+  private func install(
+    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date, isOpen: Bool, mine: UInt,
+    systemMine: UInt
+  ) async {
     defer { if generation == mine { isRefreshing = false } }
     await refreshAuthorization()
     guard isCurrent(mine, system: systemMine) else { return }
     // Without a location there's nothing to plan. Before setup nothing is installed, and when the
     // stored settings can't be read, the installed alerts are still the user's, so they stay.
     guard let schedule else { return }
+    if usesSystemCenter { _ = try? SharedValue.notificationClips.save(files.clipNames()) }
     do {
-      // Reserve room for other app notifications without ever exceeding the 64 total.
-      let pending = try await center.pendingNotificationRequests()
-      guard isCurrent(mine, system: systemMine) else { return }
-      let others = pending.filter { !Self.owns($0.identifier) }.count
-      let budget = max(0, min(60, 64 - others))
-      let planner = AlertPlanner()
-      let end = now.addingTimeInterval(14 * 86_400)
-      let alertSchedule = try planner.schedule(
-        schedule, namespace: Self.namespace, from: now, to: end,
-        maximumReminderOffset: .seconds(120 * 60)
-      ) { subject in
-        IOSNotificationPolicy.settings(for: subject, preferences: preferences, files: files)
-      }
-      let plan = planner.notificationPlan(
-        alertSchedule, from: now, budget: AlertBudget(maxPending: budget))
-      let content = IOSPrayerNotificationContent(preferences: preferences)
-      guard isCurrent(mine, system: systemMine) else { return }
-      let report = try await scheduler.apply(plan) { content.make($0) }
-      guard isCurrent(mine, system: systemMine) else { return }
-      self.plan = plan
-      self.report = report
-      if !report.failures.isEmpty && status == .authorized {
+      let installation = try await installer.install(
+        preferences, schedule: schedule,
+        content: IOSPrayerNotificationContent(preferences: preferences), from: now,
+        isOpen: isOpen, hasClip: files.hasClip(named:),
+        isCurrent: { await self.isCurrent(mine, system: systemMine) })
+      guard let installation, isCurrent(mine, system: systemMine) else { return }
+      plan = installation.plan
+      report = installation.report
+      if !installation.report.failures.isEmpty && status == .authorized {
         errorMessage = "Some alerts could not be scheduled. Open Salah again to retry."
       } else {
         errorMessage = nil
@@ -137,7 +157,8 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   /// Used by the app-process Control Center intent, including when no scene is active.
   static func refreshFromPreferences(_ preferences: IOSPreferences) async {
     let service = IOSNotificationService(installDelegate: false)
-    await service.refresh(schedule: preferences.mirror?.schedule, preferences: preferences)
+    await service.refresh(
+      schedule: preferences.mirror?.schedule, preferences: preferences, isOpen: false)
   }
 
   /// The last day the current report fully covers. Without notification access nothing is
@@ -163,7 +184,7 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   }
 
   nonisolated static func owns(_ identifier: String) -> Bool {
-    NotificationIdentity(requestIdentifier: identifier, prefix: prefix)?.namespace == namespace
+    IOSAlertInstaller.owns(identifier)
   }
 
   nonisolated static func permission(_ status: UNAuthorizationStatus) -> IOSPermissionStatus {
@@ -192,89 +213,30 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    guard Self.owns(response.notification.request.identifier),
-      response.actionIdentifier == UNNotificationDefaultActionIdentifier
-    else {
-      completionHandler()
-      return
-    }
+    let identifier = response.notification.request.identifier
+    let action = response.actionIdentifier
+    let completion = UncheckedCompletion(handler: completionHandler)
     Task { @MainActor [weak self] in
-      if let url = URL(string: "salah://today") { self?.onOpenURL?(url) }
+      await self?.respond(to: action, on: identifier)
+      completion.handler()
     }
-    completionHandler()
+  }
+
+  /// A tap opens Today. Clearing an alert opens nothing, but iOS runs Salah for it, even one
+  /// that was swiped away in the app switcher, and may suspend it as soon as this returns.
+  func respond(to action: String, on identifier: String) async {
+    guard Self.owns(identifier) || identifier == IOSLastCall.identifier else { return }
+    switch action {
+    case UNNotificationDefaultActionIdentifier:
+      if let url = URL(string: "salah://today") { onOpenURL?(url) }
+    case UNNotificationDismissActionIdentifier:
+      await onAlertCleared?()
+    default: break
+    }
   }
 }
 
-nonisolated enum IOSNotificationPolicy {
-  static func settings(
-    for subject: AlertSubject, preferences: IOSPreferences, files: IOSAudioFiles
-  ) -> AlertSettings {
-    let value = preferences.alerts(for: subject.prayer, observance: subject.observance).normalized()
-    return AlertSettings(
-      atTime: value.atTime,
-      before: value.beforeEnabled ? .seconds(value.beforeMinutes * 60) : nil,
-      after: value.afterEnabled ? .seconds(value.afterMinutes * 60) : nil,
-      sound: files.notificationSound(for: value.sound, muted: preferences.muteSounds),
-      beforeSound: files.notificationSound(for: value.beforeSound, muted: preferences.muteSounds),
-      afterSound: files.notificationSound(for: value.afterSound, muted: preferences.muteSounds))
-  }
-}
-
-nonisolated struct IOSPrayerNotificationContent: Sendable {
-  let locale: Locale
-  let locationName: String
-  let timeZone: TimeZone
-
-  init(preferences: IOSPreferences) {
-    locale = preferences.language.locale
-    locationName = preferences.placeName ?? ""
-    timeZone = preferences.location?.timeZone ?? .current
-  }
-
-  func make(_ alert: PlannedAlert) -> UNMutableNotificationContent {
-    let names = PrayerNames(locale: locale)
-    let name = names.name(of: alert.event)
-    let time = DateFormatter()
-    time.locale = locale
-    time.timeZone = timeZone
-    time.dateStyle = .none
-    time.timeStyle = .short
-    let minutes = Int(abs(alert.fireDate.timeIntervalSince(alert.event.time) / 60).rounded())
-    let isArabic = locale.language.languageCode?.identifier == "ar"
-    let content = UNMutableNotificationContent()
-    content.title = name
-    content.subtitle = locationName
-    switch alert.kind {
-    case .atTime:
-      content.body = IOSL10n.format(
-        "It’s time for %@ (%@).", arabic: "حان وقت %@ (%@).", locale: locale,
-        arguments: name, time.string(from: alert.event.time))
-    case .before:
-      // Arabic's noun follows the count ("دقيقتين", "٣ دقائق"), which `%lld` can't vary.
-      content.body =
-        isArabic
-        ? String(
-          format: "يحين وقت %@ بعد %@، الساعة %@.", name,
-          IOSL10n.arabicMinutes(minutes, locale: locale), time.string(from: alert.event.time))
-        : IOSL10n.format(
-          "%@ in %lld minutes, at %@.", locale: locale,
-          arguments: name, minutes, time.string(from: alert.event.time))
-    case .after:
-      content.body =
-        isArabic
-        ? String(format: "دخل وقت %@ منذ %@.", name, IOSL10n.arabicMinutes(minutes, locale: locale))
-        : IOSL10n.format(
-          "%@ began %lld minutes ago.", locale: locale, arguments: name, minutes)
-    }
-    content.sound = alert.sound.notificationSound
-    content.categoryIdentifier = "salah.prayer"
-    content.threadIdentifier = "salah.prayers.\(alert.event.scheduleDay)"
-    content.userInfo = [
-      "prayer": alert.event.kind.rawValue, "kind": alert.kind.rawValue,
-      "owningDay": alert.event.scheduleDay.description, "offsetMinutes": minutes,
-    ]
-    content.interruptionLevel = alert.kind == .atTime ? .timeSensitive : .active
-    content.relevanceScore = alert.kind == .atTime ? 1 : 0.5
-    return content
-  }
+/// UserNotifications' completion handler, carried to the main actor, where iOS expects it.
+nonisolated private struct UncheckedCompletion: @unchecked Sendable {
+  let handler: () -> Void
 }

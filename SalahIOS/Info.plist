@@ -7,6 +7,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.omarkhaled.salah.iOS.refresh</string>
+		<string>com.omarkhaled.salah.iOS.processing</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Salah</string>
@@ -37,6 +38,7 @@
 	<array>
 		<string>audio</string>
 		<string>fetch</string>
+		<string>processing</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

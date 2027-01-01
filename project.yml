@@ -672,6 +672,7 @@ targets:
       - path: SalahIOS/Data/Location/IOSCitySearchService.swift
       - path: SalahIOS/Data/Location/IOSMapLocation.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
+      - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
       - path: Shared/SalahWidgetTimeline.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
@@ -766,6 +767,7 @@ targets:
       - path: SalahIOS/Data/Location/IOSCitySearchService.swift
       - path: SalahIOS/Data/Location/IOSMapLocation.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
+      - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
       - path: Shared/SalahWidgetTimeline.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
@@ -838,6 +840,7 @@ targets:
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Features/Today/IOSPrayerPresentation.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
+      - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
       - path: SalahIOSShared/WatchPreferencesMessage.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3
@@ -948,6 +951,7 @@ targets:
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Features/Today/IOSPrayerPresentation.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
+      - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
       - path: SalahIOSShared/WatchPreferencesMessage.swift
       - path: SalahIOS/Resources/Audio/adhan-ahmed-khalaf.mp3

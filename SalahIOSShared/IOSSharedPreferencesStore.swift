@@ -21,6 +21,11 @@ nonisolated struct IOSSharedPreferencesStore: Sendable {
   }
 
   let directory: URL?
+  private static let fileName = "preferences-v1.json"
+
+  private static func folder(in directory: URL) -> URL {
+    directory.appendingPathComponent("Library/Application Support/Salah", isDirectory: true)
+  }
 
   nonisolated private struct Envelope: Codable {
     var schemaVersion: Int
@@ -29,6 +34,14 @@ nonisolated struct IOSSharedPreferencesStore: Sendable {
   nonisolated private struct Version: Decodable { var schemaVersion: Int }
 
   func load() throws -> IOSPreferences? { try locked { try read(from: $0) } }
+
+  /// Reads without the lock, for a widget, which iOS can suspend at any moment: iOS terminates a
+  /// process that sleeps with a lock on a shared file. A save replaces the whole file, so this
+  /// never finds half of one.
+  func peek() throws -> IOSPreferences? {
+    guard let directory else { throw IOSPreferencesStorageError.appGroupUnavailable }
+    return try read(from: Self.folder(in: directory).appendingPathComponent(Self.fileName))
+  }
 
   func save(_ preferences: IOSPreferences) throws {
     try locked { url in
@@ -71,8 +84,7 @@ nonisolated struct IOSSharedPreferencesStore: Sendable {
 
   private func locked<T>(_ operation: (URL) throws -> T) throws -> T {
     guard let directory else { throw IOSPreferencesStorageError.appGroupUnavailable }
-    let folder = directory.appendingPathComponent(
-      "Library/Application Support/Salah", isDirectory: true)
+    let folder = Self.folder(in: directory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let lockURL = folder.appendingPathComponent("preferences.lock")
     let descriptor = open(lockURL.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
@@ -80,7 +92,7 @@ nonisolated struct IOSSharedPreferencesStore: Sendable {
     defer { close(descriptor) }
     guard flock(descriptor, LOCK_EX) == 0 else { throw IOSPreferencesStorageError.lockFailed }
     defer { flock(descriptor, LOCK_UN) }
-    return try operation(folder.appendingPathComponent("preferences-v1.json"))
+    return try operation(folder.appendingPathComponent(Self.fileName))
   }
 
   private func read(from url: URL) throws -> IOSPreferences? {

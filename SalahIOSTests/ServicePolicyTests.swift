@@ -406,7 +406,7 @@ struct ServicePolicyTests {
     let friday = CivilDay(year: 2026, month: 10, day: 23)
     let subject = AlertSubject(scheduleDay: friday, prayer: .dhuhr, observance: .jumuah)
     let inherited = IOSNotificationPolicy.settings(
-      for: subject, preferences: preferences, files: files)
+      for: subject, preferences: preferences, hasClip: files.hasClip(named:))
     #expect(inherited.atTime)
     #expect(inherited.before == .seconds(600))
     #expect(inherited.after == .seconds(300))
@@ -417,11 +417,12 @@ struct ServicePolicyTests {
     preferences.jumuahAlerts = IOSPrayerAlertSettings(
       atTime: false, beforeEnabled: true, beforeMinutes: 30)
     let override = IOSNotificationPolicy.settings(
-      for: subject, preferences: preferences, files: files)
+      for: subject, preferences: preferences, hasClip: files.hasClip(named:))
     #expect(!override.atTime)
     #expect(override.before == .seconds(1_800))
     preferences.muteSounds = true
-    let muted = IOSNotificationPolicy.settings(for: subject, preferences: preferences, files: files)
+    let muted = IOSNotificationPolicy.settings(
+      for: subject, preferences: preferences, hasClip: files.hasClip(named:))
     #expect(muted.before == override.before)
     #expect(muted.atTime == override.atTime)
     #expect(muted.sound == .none && muted.beforeSound == .none && muted.afterSound == .none)
@@ -434,13 +435,14 @@ struct ServicePolicyTests {
     let day = CivilDay(year: 2026, month: 10, day: 23)
     let files = temporaryFiles()
     let settings = IOSNotificationPolicy.settings(
-      for: AlertSubject(scheduleDay: day, prayer: .fajr), preferences: preferences, files: files)
+      for: AlertSubject(scheduleDay: day, prayer: .fajr), preferences: preferences,
+      hasClip: files.hasClip(named:))
     #expect(settings.before == .seconds(60))
     #expect(settings.after == .seconds(7_200))
     #expect(
       !IOSNotificationPolicy.settings(
         for: AlertSubject(scheduleDay: day, prayer: .sunrise), preferences: preferences,
-        files: files
+        hasClip: files.hasClip(named:)
       ).atTime)
   }
 

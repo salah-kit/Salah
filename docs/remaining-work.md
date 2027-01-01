@@ -82,7 +82,9 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
   - setup and the current location with Precise Location off;
   - notifications while locked, with Mute on and off;
   - full adhan playback and Stop, a route change and an interruption;
-  - background refresh across days;
+  - alerts renewed across days without opening Salah: by an update from the App Store, by a
+    widget, by clearing one alert on the iPhone or a paired watch, and by background work,
+    with the widget's alerts still Time Sensitive and playing the chosen sounds;
   - widgets, Live Activities and the Dynamic Island at a real prayer boundary.
 - [#28]: StandBy's real widget size.
 - [#93]: the widget gallery and a newly placed widget, a language change reaching the widgets,

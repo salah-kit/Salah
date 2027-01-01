@@ -15,8 +15,8 @@ composition and feature implementation.
 | [`SalahIOS/Data`](../SalahIOS/Data) | Adapts storage, Core Location, MapKit, UserNotifications, audio and ActivityKit to the app. Permissions and device capability stay here. |
 | [`SalahIOS/DesignSystem`](../SalahIOS/DesignSystem) | Provides semantic color, typography, sky, prayer-row, hero, card and recovery components. Feature views supply state and actions. |
 | [`SalahIOS/Features`](../SalahIOS/Features) | Presents Today, Times, Qibla, setup and settings. Features read the store and request actions from the services supplied by the app's composition root. |
-| [`SalahIOSShared`](../SalahIOSShared) | Contains preferences, transactional shared storage, localization, intent and Live Activity contracts used by both iOS processes. |
-| [`SalahIOSWidgets`](../SalahIOSWidgets) | Builds Home Screen and Lock Screen timelines, Live Activity and Dynamic Island presentations, and Control Center controls. It derives times from mirrored settings rather than requiring a running app. |
+| [`SalahIOSShared`](../SalahIOSShared) | Contains preferences, transactional shared storage, localization, alert installation, intent and Live Activity contracts used by both iOS processes. |
+| [`SalahIOSWidgets`](../SalahIOSWidgets) | Builds Home Screen and Lock Screen timelines, Live Activity and Dynamic Island presentations, and Control Center controls. It derives times from mirrored settings rather than requiring a running app, and renews the alerts. |
 
 Portable models in [`Shared`](../Shared) provide the prayer source, display state,
 settings mirror, timeline and palette. The iOS targets select these files explicitly;
@@ -48,18 +48,61 @@ analytics or sync service between devices.
 
 ## Notifications and audio
 
+[`IOSAlertInstaller`](../SalahIOSShared/IOSAlertInstaller.swift) uses SalahAlerts to
+install the nearest alerts of every kind. iOS holds 64 requests for an app; other
+notifications keep their places, one goes to the last call below, and alerts fill the
+rest. No enabled alert is left out while a later one is installed, so all of them last
+equally long: about four days with reminders before and after every prayer, twelve with
+prayer times alone. Requests use the app's namespace and stable prayer identities.
+Replanning replaces owned requests without withdrawing unrelated notifications; request
+read-back reports installation, rather than claiming delivery or audible playback.
 [`IOSNotificationService`](../SalahIOS/Data/Notifications/IOSNotificationService.swift)
-uses SalahAlerts to plan a rolling fourteen-day schedule. It reserves space for other
-app notifications and installs at most sixty prayer requests within the system budget.
-Requests use the app's namespace and stable prayer identities. Replanning replaces
-owned requests without withdrawing unrelated notifications; request read-back reports
-installation, rather than claiming delivery or audible playback.
+owns permission, presentation and responses in the app.
 
 At-time, before and after slots have independent enablement, offsets and sound choices.
 Jumu'ah inherits Dhuhr unless its Friday override is enabled. Mute silences sounds while
 retaining alerts. Launch, activation, location, preference and time-zone changes replan
-the schedule. A registered background refresh requests another opportunity to replenish
-it; iOS determines when that opportunity occurs.
+the schedule.
+
+Nobody has to open Salah for the next alerts. iOS runs Salah in several ways, and each
+one renews them:
+
+- iOS runs the widget extension for a widget's next timeline and also, without any Salah
+  widget, after an update of the app.
+  [`IOSAlertRenewal`](../SalahIOSShared/IOSAlertRenewal.swift) renews alerts that were
+  installed more than twelve hours ago or for other settings than the saved ones. iOS
+  suspends an extension as soon as it has delivered its timeline, so the renewal asks for
+  the time to finish.
+- Clearing one alert starts the app in the background, even after it was swiped away in
+  the app switcher. iOS doesn't report Clear All. Every installation registers the
+  notification category that asks for this, so it works after an update nobody has opened.
+- [`IOSBackgroundWork`](../SalahIOS/App/IOSBackgroundWork.swift) asks iOS for a refresh
+  and a processing task. iOS determines whether and when they run.
+- Any other background start, such as a control or the watch's request.
+
+One case needs the person: Salah follows their location, and the device now keeps another
+time than the saved place. Only opening Salah finds where they are, so nothing else prolongs
+the alerts of the place they left. Changed settings still reach the ones iOS holds. A journey
+to a place with the same time goes unnoticed; every alert names the place it's for.
+
+[`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort: one
+notification that asks the person to open Salah, at least three hours before the first
+alert that isn't installed, and between nine in the morning and nine in the evening on the
+clock the device keeps when it's set. Each renewal moves it, so it arrives only when none of
+these ran in all that time. It's put right before the first alert of an installation changes,
+so alerts don't end without a word when iOS or the person ends Salah halfway.
+
+SalahKit's [RFC 0003](https://github.com/salah-kit/SalahKit/blob/main/docs/rfcs/0003-alerts.md)
+(§4.5) lets one process write a namespace, because two could install different plans.
+Here the plan follows from the saved settings, the sounds the app has prepared and the
+time alone, so both processes install the same one. The app publishes the names of its
+sounds for the extension, which can't look into the app's folder. The extension looks at the
+saved settings before every change it makes, and changes nothing once they're no longer the
+ones it started with: the app installs the new ones itself. It removes only alerts that were
+there when it began, because an open Salah can be adding others. The last call names the
+settings its alerts belong to, so the extension finishes an installation that the app
+couldn't.
+
 At-time content requests Time Sensitive presentation. The app target's entitlement is
 generated from [`project.yml`](../project.yml); the widget target does not request it.
 
