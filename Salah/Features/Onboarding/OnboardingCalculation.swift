@@ -21,12 +21,15 @@ struct CalculationMethodChoices: View {
         row: OptionRow(
           title: suggested.map(name) ?? text("settings.calc.autoDetect"),
           badge: suggested == nil ? nil : text("onboarding.calculation.suggested"),
-          detail: suggested.map(detail), isSelected: session.usesSuggestion),
+          detail: suggested.map { detail($0) },
+          spokenDetail: suggested.map { detail($0, spoken: true) },
+          isSelected: session.usesSuggestion),
         identifier: "onboarding.calculation.suggestion", action: session.useSuggestion)
       OptionDivider(hasSymbol: false)
       OptionButton(
         row: OptionRow(
           title: name(session.otherMethod), detail: detail(session.otherMethod),
+          spokenDetail: detail(session.otherMethod, spoken: true),
           isSelected: !session.usesSuggestion),
         identifier: "onboarding.calculation.other", action: session.useOtherMethod)
       OptionDivider(hasSymbol: false)
@@ -66,11 +69,11 @@ struct CalculationMethodChoices: View {
     localizedString(dynamicKey: method.titleKey, locale: locale)
   }
 
-  private func detail(_ method: MethodPreference) -> String {
+  private func detail(_ method: MethodPreference, spoken: Bool = false) -> String {
     CalculationMethodText.detail(
       method.method?.parameters
         ?? session.preferences.calculationChoices.calculationSettings.parameters,
-      locale: locale)
+      spoken: spoken, locale: locale)
   }
 }
 
@@ -128,8 +131,11 @@ enum CalculationMethodText {
       locale: locale, country, name)
   }
 
-  /// "Fajr 18.5°, Isha 90 min after Maghrib": what the method calculates with.
-  static func detail(_ parameters: CalculationParameters, locale: Locale) -> String {
+  /// "Fajr 18.5°, Isha 90 min after Maghrib": what the method calculates with. For
+  /// VoiceOver it's `spoken`: "90 minutes".
+  static func detail(
+    _ parameters: CalculationParameters, spoken: Bool = false, locale: Locale
+  ) -> String {
     func number(_ value: Double) -> String {
       value.formatted(.number.locale(locale).precision(.fractionLength(0...1)))
     }
@@ -146,7 +152,10 @@ enum CalculationMethodText {
       switch parameters.isha {
       case .angle(let degrees): text("onboarding.calculation.ishaAngle", degrees)
       case .minutesAfterMaghrib(let minutes):
-        text("onboarding.calculation.ishaMinutes", Double(minutes))
+        text(
+          spoken
+            ? "onboarding.calculation.ishaMinutes.spoken" : "onboarding.calculation.ishaMinutes",
+          Double(minutes))
       case .moonsightingCommittee:
         localizedString("onboarding.calculation.ishaSeasonal", locale: locale)
       }

@@ -755,15 +755,18 @@ struct SpokenInterfaceTests {
     }
 
     func readWelcomeAndNote() {
-      var flow = OnboardingFlow(asksForLocation: true, asksForNotifications: true)
-      func welcome(_ flow: OnboardingFlow) -> some View {
-        OnboardingView(
-          flow: flow, allowLocation: {}, allowNotifications: { true }, chooseCity: {},
-          deferNotifications: {}, finish: { _ in })
+      let preferences = Preferences(defaults: ScratchDefaults().defaults)
+      let session = OnboardingSession.answered(preferences, language: language)
+      preferences.findMakkah()
+      for page in session.flow.pages {
+        add(
+          "Welcome, \(page)",
+          until: [text(page == .ready ? "onboarding.ready.start" : "onboarding.continue")],
+          showing: page == .ready ? session.display(at: BaselineWelcome.moment) : nil,
+          OnboardingView(session: session)
+            .environment(\.salahTimerPause, BaselineWelcome.moment))
+        _ = session.flow.advance()
       }
-      add("Welcome", until: [text("onboarding.continue")], welcome(flow))
-      _ = flow.advance()
-      add("Welcome, notifications", until: [text("onboarding.continue")], welcome(flow))
       add("Closing note", until: [text("note.gotIt")], CloseNoteView {})
     }
 

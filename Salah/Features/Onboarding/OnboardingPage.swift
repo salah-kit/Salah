@@ -89,7 +89,8 @@ struct OnboardingPage: View {
       let next = display?.prayerState?.nextPrayer
       if let display, let next {
         layout(
-          title: text("onboarding.ready.title"), message: Self.nextPrayer(next, in: display)
+          title: text("onboarding.ready.title"), message: Self.nextPrayer(next, in: display),
+          spoken: Self.nextPrayer(next, in: display, spoken: true)
         ) {
           // The sky is the time of day's now, as in the dropdown; the glyph is the prayer's.
           let colors = SalahColors(phase: display.phase, scheme: scheme, contrast: contrast)
@@ -114,20 +115,25 @@ struct OnboardingPage: View {
     }
   }
 
-  /// "Next prayer: Asr at 3:35 PM, in 2:16.", at least a minute ahead.
-  static func nextPrayer(_ event: PrayerEvent, in display: SalahDisplay) -> String {
+  /// "Next prayer: Asr at 3:35 PM, in 2:16.", at least a minute ahead. For VoiceOver it's
+  /// `spoken`: "in 2 hours, 16 minutes".
+  static func nextPrayer(
+    _ event: PrayerEvent, in display: SalahDisplay, spoken: Bool = false
+  ) -> String {
     String(
       format: localizedString("onboarding.ready.next", locale: display.locale),
       locale: display.locale, display.name(of: event), display.timeText(of: event),
       MenuDuration.until(
-        max(60, event.time.timeIntervalSince(display.date)), locale: display.locale
+        max(60, event.time.timeIntervalSince(display.date)), spoken: spoken,
+        locale: display.locale
       ).bidiIsolated)
   }
 
   // MARK: - Pieces
 
+  /// VoiceOver says `spoken` instead of `message` when given.
   private func layout(
-    title: String, message: String, @ViewBuilder art: () -> some View,
+    title: String, message: String, spoken: String? = nil, @ViewBuilder art: () -> some View,
     @ViewBuilder content: () -> some View = { EmptyView() }
   ) -> some View {
     VStack(spacing: 14) {
@@ -139,6 +145,7 @@ struct OnboardingPage: View {
         .multilineTextAlignment(.center)
         .frame(width: 380)
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(Text(spoken ?? message, in: locale))
         .accessibilityIdentifier("onboarding.message")
       content()
     }

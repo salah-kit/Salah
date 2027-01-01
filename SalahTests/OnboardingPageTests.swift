@@ -220,15 +220,21 @@ struct OnboardingPageTests {
   @Test func readyInEnglish() async throws {
     let session = makeSession(.english)
     await session.goOn()
-    func sentence(_ hour: Int, _ minute: Int, _ second: Int = 0) throws -> String {
+    func sentence(
+      _ hour: Int, _ minute: Int, _ second: Int = 0, spoken: Bool = false
+    ) throws -> String {
       let display = try #require(session.display(at: Fixture.date(hour, minute, second)))
-      return OnboardingPage.nextPrayer(try #require(display.prayerState?.nextPrayer), in: display)
+      let next = try #require(display.prayerState?.nextPrayer)
+      return OnboardingPage.nextPrayer(next, in: display, spoken: spoken)
         .filter { !$0.unicodeScalars.contains { $0.properties.isBidiControl } }
         .replacing("\u{202F}", with: " ")
     }
     #expect(try sentence(13, 19) == "Next prayer: Asr at 3:35 PM, in 2:16.")
     #expect(try sentence(15, 34, 30) == "Next prayer: Asr at 3:35 PM, in 1 min.")
     #expect(try sentence(23, 0) == "Next prayer: Fajr at 4:11 AM, in 5:11.")
+    #expect(
+      try sentence(13, 19, spoken: true)
+        == "Next prayer: Asr at 3:35 PM, in 2 hours, 16 minutes.")
   }
 
   /// Calculation says which method Salah suggests and for where, as far as it knows.
@@ -250,12 +256,17 @@ struct OnboardingPageTests {
 
   /// A method's detail is what Salah calculates with.
   @Test func aMethodsDetailNamesItsAngles() {
-    func detail(_ method: MethodPreference, _ language: AppLanguage = .english) -> String {
-      CalculationMethodText.detail(method.method!.parameters, locale: language.locale)
-        .filter { !$0.unicodeScalars.contains { $0.properties.isBidiControl } }
+    func detail(
+      _ method: MethodPreference, _ language: AppLanguage = .english, spoken: Bool = false
+    ) -> String {
+      CalculationMethodText.detail(
+        method.method!.parameters, spoken: spoken, locale: language.locale
+      )
+      .filter { !$0.unicodeScalars.contains { $0.properties.isBidiControl } }
     }
     #expect(detail(.muslimWorldLeague) == "Fajr 18°, Isha 17°")
     #expect(detail(.ummAlQura) == "Fajr 18.5°, Isha 90 min after Maghrib")
+    #expect(detail(.ummAlQura, spoken: true) == "Fajr 18.5°, Isha 90 minutes after Maghrib")
     for language in AppLanguage.concreteCases {
       for method in MethodPreference.allCases where method.method != nil {
         #expect(!detail(method, language).contains("%"), "\(language) \(method)")

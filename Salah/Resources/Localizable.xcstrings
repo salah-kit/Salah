@@ -3269,6 +3269,65 @@
         }
       }
     },
+    "onboarding.calculation.ishaMinutes.spoken": {
+      "comment": "What VoiceOver says for onboarding.calculation.ishaMinutes: the minutes as a word.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "العشاء بعد المغرب بـ%@ دقيقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isha %@ minutes after Maghrib"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isha %@ minutes après Maghrib"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مغرب کے %@ منٹ بعد عشاء"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isya %@ menit setelah Magrib"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Akşamdan %@ dakika sonra yatsı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عشا %@ دقیقه پس از مغرب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "মাগরিবের %@ মিনিট পর এশা"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isyak %@ minit selepas Maghrib"
+          }
+        }
+      }
+    },
     "onboarding.calculation.ishaSeasonal": {
       "comment": "Isha of the Moonsighting Committee's method.",
       "localizations": {

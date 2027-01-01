@@ -36,6 +36,8 @@ struct OptionRow: View {
   /// Beside the title, such as Suggested.
   var badge: String?
   var detail: String?
+  /// What VoiceOver says instead of `detail` when given.
+  var spokenDetail: String?
   var isSelected = false
 
   @Environment(\.locale) private var locale
@@ -67,6 +69,7 @@ struct OptionRow: View {
         }
         if let detail {
           Text(detail, in: locale).font(.subheadline).foregroundStyle(palette.smallText.color)
+            .accessibilityLabel(Text(spokenDetail ?? detail, in: locale))
         }
       }
       .fixedSize(horizontal: false, vertical: true)
