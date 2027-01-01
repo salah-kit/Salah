@@ -1,5 +1,7 @@
 import Foundation
+import SalahCalculation
 import SalahCore
+import SalahTimes
 import SalahUI
 import SwiftUI
 import Testing
@@ -33,7 +35,8 @@ struct WidgetActivityTests {
     #expect(session.playing(at: now.addingTimeInterval(89)) == playback)
     #expect(session.playing(at: now.addingTimeInterval(90)) == nil)
     #expect(session.playing(at: now.addingTimeInterval(-1)) == nil)
-    let timeline = IOSSurfaceTimeline.make(settings: settings, session: session, now: now)
+    let timeline = IOSSurfaceTimeline.make(
+      settings: settings, session: session, now: now, cadence: .homeScreen)
     guard case .schedule(let first) = try #require(timeline.entries.first).content else {
       Issue.record("Expected the computed schedule")
       return
@@ -45,7 +48,7 @@ struct WidgetActivityTests {
       return
     }
     #expect(after.playback == nil)
-    #expect(timeline.entries.count <= SalahWidgetTimeline.entryLimit)
+    #expect(timeline.entries.count <= timeline.cadence.entryLimit)
   }
 
   @Test func stopDuringPlanningDoesNotPublishTheCapturedSession() throws {
@@ -56,13 +59,14 @@ struct WidgetActivityTests {
       playback: SalahPlayback(event: prayer, slot: .alert), startedAt: now, duration: 90)
     var planned = false
     let timeline = IOSSurfaceTimeline.makeForPublication(
-      settings: settings, now: now,
+      settings: settings, now: now, cadence: .homeScreen,
       loadSession: {
         #expect(planned)
         return session
       },
       planSchedule: { settings, now in
-        let result = SalahWidgetTimeline.make(settings: settings, playback: nil, now: now)
+        let result = SalahWidgetTimeline.make(
+          settings: settings, playback: nil, now: now, cadence: .homeScreen)
         session = nil
         planned = true
         return result
@@ -79,7 +83,8 @@ struct WidgetActivityTests {
     let prayer = try event(.asr, settings: settings)
     let session = IOSPlaybackSession(
       playback: SalahPlayback(event: prayer, slot: .alert), startedAt: prayer.time, duration: 60)
-    let timeline = IOSSurfaceTimeline.make(settings: nil, session: session, now: prayer.time)
+    let timeline = IOSSurfaceTimeline.make(
+      settings: nil, session: session, now: prayer.time, cadence: .homeScreen)
     #expect(timeline.entries.count == 1)
     guard case .setupNeeded = timeline.entries[0].content else {
       Issue.record("A new install must prompt for setup")
@@ -451,68 +456,153 @@ struct WidgetActivityTests {
   }
 
   /// WidgetKit draws every entry of a timeline before it shows the first, so a newly added
-  /// widget waits on its placeholder for all of them. The faces that count down and fill
-  /// their bar by themselves take an entry only where what they show changes.
-  @Test func selfRunningFacesPlanADozenEntriesAtStateChangesOnly() throws {
-    for family in [WidgetFamily.systemSmall, .systemMedium, .systemLarge] {
-      #expect(IOSPrayerWidgetProvider.cadence(for: family) == .stateChanges, "\(family)")
-    }
-    for family in [
-      WidgetFamily.systemExtraLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular,
-    ] {
-      #expect(IOSPrayerWidgetProvider.cadence(for: family) == .steps, "\(family)")
-    }
-    #expect(SalahWidgetTimeline.Cadence.stateChanges.entryLimit == 12)
-
+  /// widget waits on its placeholder for all of them. The faces count down and fill their ring
+  /// or bar by themselves, so they take an entry only where what they show changes: no entry
+  /// repeats the face before it.
+  @Test(arguments: [
+    WidgetFamily.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryCircular,
+    .accessoryRectangular,
+  ])
+  func aFaceTakesAnEntryOnlyWhereItChanges(family: WidgetFamily) throws {
     let settings = try settings()
-    let asr = try event(.asr, settings: settings)
-    let now = asr.time.addingTimeInterval(-(2 * 3_600 + 16 * 60))
-    let live = IOSSurfaceTimeline.make(
-      settings: settings, session: nil, now: now, cadence: .stateChanges)
-    let stepped = IOSSurfaceTimeline.make(settings: settings, session: nil, now: now)
-    #expect(live.entries.count == 12)
-    #expect(stepped.entries.count == SalahWidgetTimeline.entryLimit)
-    #expect(live.cadence == .stateChanges)
-
-    // What a face shows without its timers: the focus, its tone, the listed day and the rows.
+    let cadence = IOSPrayerWidgetProvider.cadence(for: family)
+    let onLockScreen = ![.systemSmall, .systemMedium, .systemLarge].contains(family)
+    // What a face shows without its timers. The Lock Screen's shows one prayer; the Home
+    // Screen's also its approach, the listed day and the rows.
     func shown(_ entry: SalahWidgetEntry) -> [String] {
       guard case .schedule(let display) = entry.content else { return ["expired"] }
+      let prayer = display.focus.map { "\($0.event.id) \($0.isCountUp)" } ?? "none"
+      if onLockScreen { return [prayer] }
       return [
-        display.focus.map { "\($0.event.id) \($0.isCountUp)" } ?? "none",
-        "\(display.prayerState?.isApproaching == true)",
+        prayer, "\(display.prayerState?.isApproaching == true)",
         "\(String(describing: display.listedDay?.day))",
         "\(WidgetTimes.rows(of: display).map { "\($0.event.id) \($0.role)" })",
       ]
     }
-    let faces = live.entries.map(shown)
-    #expect(zip(faces, faces.dropFirst()).allSatisfy { $0 != $1 })
-    // The stepped cadence repeats one face many times over, which is the work this avoids.
-    let steppedFaces = stepped.entries.map(shown)
-    #expect(zip(steppedFaces, steppedFaces.dropFirst()).contains { $0 == $1 })
-    // A quarter of the entries still last longer, and the timeline reloads halfway through.
-    let end = try #require(live.entries.last).date
-    #expect(end > (try #require(stepped.entries.last).date))
-    #expect(end.timeIntervalSince(now) >= 8 * 3_600)
-    guard case .expired = try #require(live.entries.last).content else {
-      Issue.record("A timeline cut at its entry limit must end by asking for a refresh")
-      return
+    let first = try event(.fajr, settings: settings).time
+    for hours in 0..<48 {
+      let now = first.addingTimeInterval(Double(hours) * 3_600 + 7 * 60)
+      let timeline = IOSSurfaceTimeline.make(
+        settings: settings, session: nil, now: now, cadence: cadence)
+      #expect(timeline.entries.count == cadence.entryLimit)
+      let faces = timeline.entries.map(shown)
+      #expect(zip(faces, faces.dropFirst()).allSatisfy { $0 != $1 }, "\(family) at \(now)")
+      let end = try #require(timeline.entries.last)
+      #expect(end.date.timeIntervalSince(now) >= 3.5 * 3_600)
+      guard case .expired = end.content else {
+        Issue.record("A timeline cut at its entry limit must end by asking for a refresh")
+        return
+      }
+      guard case .after(let reload) = timeline.reload else {
+        Issue.record("A planned timeline asks for its successor")
+        return
+      }
+      #expect(reload > now && reload < end.date)
     }
-    guard case .after(let reload) = live.reload else {
-      Issue.record("A planned timeline asks for its successor")
-      return
-    }
-    #expect(reload > now && reload < end)
   }
 
-  /// A playing prayer's Stop face and the schedule after it fit the same dozen entries.
+  /// The extra-large face's sun is drawn for one moment. By day, that's never more than half an
+  /// hour ago until the reload the timeline asks for.
+  @Test(arguments: WidgetReloadCostTests.places)
+  func theExtraLargeFacesSunIsAtMostHalfAnHourBehind(place: PrayerLocation) throws {
+    try expectTheSunToMove(
+      try WidgetReloadCostTests.settings(at: place), from: WidgetWithoutReloadTests.moments)
+  }
+
+  /// The same where the next prayers aren't all known: London's June without an adjustment has
+  /// neither Fajr nor Isha, and Tehran's method in Stockholm has no Isha for weeks.
+  @Test func theSunMovesOnDaysWithoutEveryPrayer() throws {
+    let june = (0..<60).map {
+      Date(timeIntervalSince1970: 1_781_481_600 + Double($0) * 4 * 3_600 + 1_800)
+    }
+    var london = try WidgetReloadCostTests.settings(at: WidgetReloadCostTests.places[1])
+    london.calculation.parameters.highLatitudeRule = .disabled
+    try expectTheSunToMove(london, from: june)
+    var stockholm = try WidgetReloadCostTests.settings(
+      at: WidgetWithoutReloadTests.place("Stockholm", 59.3293, 18.0686, "Europe/Stockholm", "SE"))
+    stockholm.calculation = CalculationSettings(parameters: CalculationMethod.tehran.parameters)
+    try expectTheSunToMove(stockholm, from: june)
+  }
+
+  private func expectTheSunToMove(_ settings: SalahSettings, from moments: [Date]) throws {
+    var steps = 0
+    for now in moments {
+      let timeline = IOSSurfaceTimeline.make(
+        settings: settings, session: nil, now: now,
+        cadence: IOSPrayerWidgetProvider.cadence(for: .systemExtraLarge))
+      guard case .after(let reload) = timeline.reload else {
+        Issue.record("A planned timeline asks for its successor")
+        return
+      }
+      for (entry, next) in zip(timeline.entries, timeline.entries.dropFirst())
+      where entry.date < reload {
+        guard case .schedule(let display) = entry.content, let day = display.listedDay,
+          let sunrise = day[.sunrise]?.time, let sunset = day[.maghrib]?.time
+        else { continue }
+        // What of this entry's time the sun is up.
+        let end = min(next.date, reload, sunset)
+        guard max(entry.date, sunrise) < end else { continue }
+        #expect(end.timeIntervalSince(max(entry.date, sunrise)) <= 30 * 60, "\(entry.date)")
+        steps += 1
+      }
+    }
+    #expect(steps > 200)
+  }
+
+  /// While something plays, the widget asks for its next timeline no later than the schedule alone
+  /// would: until then the face shows every change.
+  @Test(arguments: [WidgetFamily.systemSmall, .systemExtraLarge])
+  func playbackNeverPutsOffTheReload(family: WidgetFamily) throws {
+    let settings = try WidgetReloadCostTests.settings(at: WidgetReloadCostTests.places[0])
+    for now in WidgetReloadCostTests.moments {
+      let focus = try #require(
+        SalahDisplay(date: now, settings: settings, schedule: settings.schedule).focus)
+      let session = IOSPlaybackSession(
+        playback: SalahPlayback(event: focus.event, slot: .alert), startedAt: now, duration: 30)
+      let reloads = [nil, session].map {
+        IOSSurfaceTimeline.make(
+          settings: settings, session: $0, now: now,
+          cadence: IOSPrayerWidgetProvider.cadence(for: family)
+        ).reload
+      }
+      guard case .after(let schedule) = reloads[0], case .after(let playing) = reloads[1] else {
+        Issue.record("A planned timeline asks for its successor")
+        return
+      }
+      #expect(playing <= schedule, "\(now)")
+    }
+  }
+
+  /// The Lock Screen's faces have no Stop. Half an hour of Quran from before Dhuhr to after it
+  /// leaves their "Now" and the countdown to Asr alone.
+  @Test func theLockScreenKeepsItsScheduleWhileSomethingPlays() throws {
+    let settings = try settings()
+    let dhuhr = try event(.dhuhr, settings: settings)
+    let now = dhuhr.time.addingTimeInterval(-10 * 60)
+    let session = IOSPlaybackSession(
+      playback: SalahPlayback(event: dhuhr, slot: .preReminder), startedAt: now,
+      duration: 30 * 60)
+    for family in [WidgetFamily.accessoryInline, .accessoryCircular, .accessoryRectangular] {
+      let timelines = [nil, session].map {
+        IOSSurfaceTimeline.make(
+          settings: settings, session: $0, now: now,
+          cadence: IOSPrayerWidgetProvider.cadence(for: family))
+      }
+      #expect(timelines[0].entries.map(\.date) == timelines[1].entries.map(\.date), "\(family)")
+      #expect(timelines[0].reload == timelines[1].reload)
+      #expect(timelines[1].entries.contains { $0.date == dhuhr.time })
+    }
+  }
+
+  /// A playing prayer's Stop face and the schedule after it fit the same entry limit.
   @Test func playbackKeepsASelfRunningTimelineInsideItsEntryLimit() throws {
     let settings = try settings()
     let asr = try event(.asr, settings: settings)
     let session = IOSPlaybackSession(
       playback: SalahPlayback(event: asr, slot: .alert), startedAt: asr.time, duration: 90)
     let timeline = IOSSurfaceTimeline.make(
-      settings: settings, session: session, now: asr.time, cadence: .stateChanges)
-    #expect(timeline.entries.count <= 12)
+      settings: settings, session: session, now: asr.time, cadence: .homeScreen)
+    #expect(timeline.entries.count <= SalahWidgetTimeline.Cadence.homeScreen.entryLimit)
     guard case .schedule(let first) = try #require(timeline.entries.first).content else {
       Issue.record("Expected the computed schedule")
       return

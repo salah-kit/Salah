@@ -89,6 +89,35 @@ nonisolated extension SalahSettings {
   }
 }
 
+nonisolated extension SalahSettings {
+  /// Whether every widget and complication looks the same with `other`, so that none needs to be
+  /// drawn again.
+  ///
+  /// No face shows an alert. The coordinates show only through the prayer times, and a location
+  /// fix never lands on the same ones twice. The times are whole minutes, so even a few meters can
+  /// change one, and kilometers may not. A timeline that's on a screen now ends before the third
+  /// day does.
+  func looksTheSame(as other: SalahSettings, at now: Date) -> Bool {
+    shown == other.shown
+      && (location == other.location || days(from: now) == other.days(from: now))
+  }
+
+  private var shown: SalahSettings {
+    var shown = self
+    shown.alerts = [:]
+    shown.jumuahAlerts = nil
+    shown.location.latitude = 0
+    shown.location.longitude = 0
+    return shown
+  }
+
+  private func days(from now: Date) -> [PrayerDayAvailability] {
+    let schedule = schedule
+    let today = CivilDay(containing: now, in: location.timeZone)
+    return (0..<3).map { schedule.day(today.adding(days: $0)) }
+  }
+}
+
 nonisolated extension SharedValue where Value == SalahSettings {
   /// The settings mirror in Salah's App Group. The app writes it; the extension reads it.
   static var settings: Self {

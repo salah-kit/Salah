@@ -3,6 +3,34 @@ import SalahCore
 import SalahUI
 import SwiftUI
 
+/// How much of the time from the previous prayer to the next has passed, for the rings and bars of
+/// the Lock Screen and the watch.
+nonisolated enum IOSAccessoryProgress: Equatable {
+  /// The system fills it by itself over this time, so it needs no entry of its own to move.
+  case running(ClosedRange<Date>)
+  /// It stays at this share: on a face that stands still, as in the gallery, and while no next
+  /// prayer is known.
+  case still(Double)
+
+  init(of display: SalahDisplay, pause: Date?) {
+    guard let state = display.prayerState, let next = state.next?.time else {
+      self = .still(0)
+      return
+    }
+    let start = state.previous?.time ?? display.date
+    guard start < next else {
+      self = .still(0)
+      return
+    }
+    if pause == nil, display.date < next {
+      self = .running(start...next)
+    } else {
+      let passed = display.date.timeIntervalSince(start) / next.timeIntervalSince(start)
+      self = .still(min(1, max(0, passed)))
+    }
+  }
+}
+
 /// Direction does not identify a language: Persian, Urdu and Arabic use their own catalog copy.
 nonisolated enum IOSAccessoryCopy {
   /// The inline host extracts one text value rather than laying out sibling views.
@@ -28,9 +56,8 @@ nonisolated enum IOSAccessoryCopy {
   static func clockText(
     display: SalahDisplay, focus: SalahDisplay.Focus, pause: Date? = nil, bundle: Bundle = .main
   ) -> Text {
-    let duration = timer(display: display, focus: focus, pause: pause)
-    // Isolated, so the sign stays before its digits in a right-to-left line.
-    if focus.isCountUp { return Text("\u{2066}+\(duration)\u{2069}") }
+    let duration = signedTimer(display: display, focus: focus, pause: pause)
+    if focus.isCountUp { return duration }
     let sides = countdownSides(locale: display.locale, bundle: bundle)
     // A right-to-left isolate keeps "بعد" before the digits on a left-to-right device.
     let rtl = display.locale.language.characterDirection == .rightToLeft
@@ -39,13 +66,22 @@ nonisolated enum IOSAccessoryCopy {
       "\(Text(verbatim: open + sides.before))\(duration)\(Text(verbatim: sides.after + close))")
   }
 
+  /// The countdown to a prayer, or the time since it began behind a "+".
+  @MainActor
+  static func signedTimer(
+    display: SalahDisplay, focus: SalahDisplay.Focus, pause: Date? = nil
+  ) -> Text {
+    let duration = timer(display: display, focus: focus, pause: pause)
+    // Isolated, so the sign stays before its digits in a right-to-left line.
+    return focus.isCountUp ? Text("\u{2066}+\(duration)\u{2069}") : duration
+  }
+
+  /// The time to a prayer or since it began, without a sign: a ring tells the two apart by its fill.
   @MainActor
   static func timer(display: SalahDisplay, focus: SalahDisplay.Focus, pause: Date? = nil) -> Text {
     if let pause {
       return Text(
-        verbatim: display.text.duration(
-          abs(focus.event.time.timeIntervalSince(pause)),
-          direction: focus.isCountUp ? .elapsed : .remaining))
+        verbatim: display.text.duration(abs(focus.event.time.timeIntervalSince(pause))))
     }
     return liveTimer(display: display, focus: focus)
   }

@@ -322,6 +322,7 @@ private struct WidgetEyebrow: View {
         .font(.system(size: 11, weight: .semibold))
         .foregroundStyle(style.onBadge)
         .lineBox(13)
+        .writtenOut()
         .padding(.horizontal, 7)
         .padding(.vertical, 1)
         .background(Capsule().fill(style.badge))
@@ -331,6 +332,7 @@ private struct WidgetEyebrow: View {
         .foregroundStyle(hero.kind == .justStarted ? style.mark : style.secondary)
         .lineLimit(1)
         .lineBox(13)
+        .writtenOut()
     }
   }
 }
@@ -347,6 +349,7 @@ private struct WidgetFooter: View {
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .lineBox(16)
+      .writtenOut()
   }
 }
 
@@ -382,6 +385,7 @@ private struct SmallFace: View {
           .lineLimit(1)
           .minimumScaleFactor(0.7)
           .lineBox(28)
+          .writtenOut()
         WidgetTimer(hero: hero, date: display.date, size: 22, style: style)
         WidgetFooter(hero: hero, style: style)
       }
@@ -416,6 +420,7 @@ private struct MediumFace: View {
               .lineLimit(1)
               .minimumScaleFactor(0.7)
               .lineBox(28)
+              .writtenOut()
             WidgetTimer(hero: hero, date: display.date, size: 22, style: style)
             WidgetFooter(hero: hero, style: style)
           }
@@ -459,6 +464,7 @@ private struct LargeFace: View {
               .lineLimit(1)
               .minimumScaleFactor(0.7)
               .lineBox(34)
+              .writtenOut()
               .layoutPriority(1)
             WidgetTimer(hero: hero, date: display.date, size: 28, style: style, trailing: true)
           }
@@ -500,6 +506,7 @@ private struct ExtraLargeFace: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .lineBox(34)
+            .writtenOut()
           WidgetTimer(hero: hero, date: display.date, size: 28, style: style)
             .frame(width: 170, alignment: .leading)
         }
@@ -602,16 +609,11 @@ private struct WidgetHeader: View {
         .lineBox(16)
         .privacySensitive()
     }
+    .writtenOut()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       Text(verbatim: "\(header.hijriDay) \(header.hijriMonth) \(year), \(header.location)"))
   }
-}
-
-extension EnvironmentValues {
-  /// The layout direction the system gave the widget or activity, before the face took its
-  /// own language's.
-  @Entry var hostLayoutDirection: LayoutDirection = .leftToRight
 }
 
 /// The system's timer progress bar, filling from the face's leading edge.
@@ -758,6 +760,7 @@ nonisolated struct WidgetTimes: View {
               .fill(style.track)
           }
         }
+        .writtenOut()
         // One element and one label a row: the smaller faces drop the day period, and
         // VoiceOver says it: "Fajr, 5:03 AM".
         .accessibilityElement(children: .ignore)

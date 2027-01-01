@@ -50,6 +50,9 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
 
   /// A widget's next timeline is also the moment to renew the alerts.
   var renewal = IOSAlertRenewal.system
+  var settings = SharedValue<SalahSettings>.settings
+  /// Where each size notes when its entries end.
+  var runOut = SalahWidgetRunOut()
 
   /// What a redacted widget is drawn from before its first timeline: the sample's layout.
   func placeholder(in context: Context) -> SalahWidgetEntry { IOSWidgetSample.entry() }
@@ -86,18 +89,15 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
           playback: loadSession()?.playing(at: now))))
   }
 
-  /// How often a family's timeline needs a new entry.
+  /// Where a family's timeline needs a new entry: where what its face shows changes.
   ///
-  /// The small, medium and large faces count down and fill their progress bar by themselves,
-  /// so they change only with the schedule's state. WidgetKit draws every entry of a timeline
-  /// before it shows the first one; a dozen entries reach the Home Screen far sooner than the
-  /// four dozen a stepped timeline holds, which left a newly added widget on its placeholder.
-  /// The accessories' gauges and the extra-large face's sun arc are drawn for one moment,
-  /// so those families keep the steps.
+  /// Every face counts down and fills its ring or bar by itself. Only the extra-large face's
+  /// sun is drawn for one moment.
   static func cadence(for family: WidgetFamily) -> SalahWidgetTimeline.Cadence {
     switch family {
-    case .systemSmall, .systemMedium, .systemLarge: .stateChanges
-    default: .steps
+    case .accessoryInline, .accessoryCircular, .accessoryRectangular: .accessory
+    case .systemExtraLarge: .sunArc
+    default: .homeScreen
     }
   }
 
@@ -110,7 +110,7 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
   func timeline(for family: WidgetFamily) -> Timeline<SalahWidgetEntry> {
     let started = ContinuousClock.now
     let timeline = IOSSurfaceTimeline.makeForPublication(
-      settings: SharedValue.settings.load(), now: Date(),
+      settings: settings.load(), now: Date(),
       cadence: Self.cadence(for: family),
       loadSession: { SharedValue<IOSPlaybackSession>.iosPlayback.load() })
     let policy: TimelineReloadPolicy
@@ -122,6 +122,7 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
     Self.logger.info(
       "Planned \(timeline.entries.count, privacy: .public) entries for \(String(describing: family), privacy: .public) in \(planning, privacy: .public)"
     )
+    runOut.record(timeline, for: String(describing: family))
     // iOS can suspend the extension once it has the timeline.
     renewal.renewInBackground()
     return Timeline(entries: timeline.entries, policy: policy)
@@ -149,8 +150,6 @@ struct IOSPrayerWidgetView: View {
   let entry: SalahWidgetEntry
   @Environment(\.widgetFamily) private var family
   @Environment(\.locale) private var locale
-  /// The device's direction, which the face replaces with its language's.
-  @Environment(\.layoutDirection) private var hostDirection
 
   private var isAccessory: Bool {
     [.accessoryInline, .accessoryCircular, .accessoryRectangular].contains(family)
@@ -168,7 +167,8 @@ struct IOSPrayerWidgetView: View {
         message(
           title: IOSL10n.text(
             "Open Salah to set up prayer times",
-            arabic: "افتح تطبيق صلاة لضبط المواقيت", locale: locale)
+            arabic: "افتح تطبيق صلاة لضبط المواقيت", locale: locale,
+            bundle: AppResources.bundle)
         )
         .widgetURL(IOSSurfaceLink.location)
       }
@@ -177,7 +177,8 @@ struct IOSPrayerWidgetView: View {
         message(
           title: IOSL10n.text(
             "Times need updating.\nOpen Salah to refresh.",
-            arabic: "يلزم التحديث.\nافتح تطبيق صلاة لتحديث المواقيت.", locale: settings.locale)
+            arabic: "يلزم التحديث.\nافتح تطبيق صلاة لتحديث المواقيت.", locale: settings.locale,
+            bundle: AppResources.bundle)
         )
         .widgetURL(IOSSurfaceLink.today)
       }
@@ -212,7 +213,8 @@ struct IOSPrayerWidgetView: View {
       message(
         title: IOSL10n.text(
           "Times unavailable.\nOpen Salah to retry.",
-          arabic: "تعذّر عرض المواقيت.\nافتح تطبيق صلاة وأعد المحاولة.", locale: display.locale)
+          arabic: "تعذّر عرض المواقيت.\nافتح تطبيق صلاة وأعد المحاولة.", locale: display.locale,
+          bundle: AppResources.bundle)
       )
       .widgetURL(IOSSurfaceLink.location)
     case .schedule:
@@ -243,13 +245,7 @@ struct IOSPrayerWidgetView: View {
     settings: SalahSettings?, phase: SalahPhase, @ViewBuilder content: () -> Content
   ) -> some View {
     content()
-      .environment(\.locale, settings?.locale ?? locale)
-      .environment(\.hostLayoutDirection, hostDirection)
-      .environment(
-        \.layoutDirection,
-        (settings?.locale ?? locale).language.characterDirection == .rightToLeft
-          ? .rightToLeft : .leftToRight
-      )
+      .modifier(WidgetLanguage(chosen: settings?.locale))
       .salahColorScheme(settings?.appearance.colorScheme)
       .containerBackground(for: .widget) {
         if !isAccessory {
@@ -271,7 +267,7 @@ extension WidgetFamily {
 }
 
 /// Accessories remain legible in system-vibrant rendering and never expose a compact Stop action.
-private struct IOSAccessoryFace: View {
+struct IOSAccessoryFace: View {
   let display: SalahDisplay
   let family: WidgetFamily
   @Environment(\.salahTimerPause) private var pause
@@ -285,18 +281,8 @@ private struct IOSAccessoryFace: View {
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(accessibilityLabel)
       case .accessoryCircular:
-        Gauge(value: progress) {
-          PrayerGlyph(kind: focus.event.kind, observance: focus.event.observance)
-        } currentValueLabel: {
-          VStack(spacing: 1) {
-            PrayerGlyph(kind: focus.event.kind, observance: focus.event.observance).font(.caption)
-            IOSAccessoryTimer(display: display, focus: focus)
-              .font(.caption2.weight(.semibold))
-              .minimumScaleFactor(0.7)
-          }
-        }
-        .gaugeStyle(.accessoryCircularCapacity)
-        .accessibilityLabel(accessibilityLabel)
+        ring(focus: focus)
+          .accessibilityLabel(accessibilityLabel)
       default:
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 4) {
@@ -306,12 +292,18 @@ private struct IOSAccessoryFace: View {
             Spacer(minLength: 2)
             Text(verbatim: display.timeText(of: focus.event)).font(.caption2)
           }
+          .writtenOut()
           IOSAccessoryCopy.clockText(display: display, focus: focus, pause: pause)
             .font(.title3.weight(.medium)).monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-          ProgressView(value: progress).tint(.primary)
+            // The stack asks a line that may shrink how little height it needs, and the answer is
+            // a layout for every size it tries: 40 percent of this face in Arabic. Up to the
+            // largest text size here its three lines always fit, so only the width may shrink it.
+            .fixedSize(horizontal: false, vertical: true)
+          bar
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
@@ -325,12 +317,41 @@ private struct IOSAccessoryFace: View {
     IOSAccessoryCopy.accessibilityLabel(display: display, pause: pause)
   }
 
-  private var progress: Double {
-    guard let state = display.prayerState, let next = state.next else { return 0 }
-    let start = state.previous?.time ?? display.date
-    let interval = next.time.timeIntervalSince(start)
-    guard interval > 0 else { return 0 }
-    return min(1, max(0, display.date.timeIntervalSince(start) / interval))
+  private var progress: IOSAccessoryProgress { IOSAccessoryProgress(of: display, pause: pause) }
+
+  @ViewBuilder
+  private func ring(focus: SalahDisplay.Focus) -> some View {
+    let glyph = PrayerGlyph(kind: focus.event.kind, observance: focus.event.observance)
+    let reading = VStack(spacing: 1) {
+      glyph.font(.caption)
+      IOSAccessoryTimer(display: display, focus: focus)
+        .font(.caption2.weight(.semibold))
+        .minimumScaleFactor(0.7)
+    }
+    switch progress {
+    case .running(let span):
+      ProgressView(timerInterval: span, countsDown: false) {
+        glyph
+      } currentValueLabel: {
+        reading
+      }
+      .progressViewStyle(.circular)
+    case .still(let share):
+      Gauge(value: share) {
+        glyph
+      } currentValueLabel: {
+        reading
+      }
+      .gaugeStyle(.accessoryCircularCapacity)
+    }
+  }
+
+  @ViewBuilder
+  private var bar: some View {
+    switch progress {
+    case .running(let span): IOSRunningProgress(span: span, tint: AnyShapeStyle(.primary))
+    case .still(let share): ProgressView(value: share).tint(.primary)
+    }
   }
 }
 

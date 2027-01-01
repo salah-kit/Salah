@@ -601,6 +601,7 @@ targets:
       - path: SalahIOSWidgets/IOSWidgetSunArc.swift
       - path: SalahIOSWidgets/IOSPrayerWidget.swift
       - path: SalahIOSWidgets/IOSAccessoryCopy.swift
+      - path: SalahIOSWidgets/WidgetLanguage.swift
       - path: SalahIOSWidgets/PrayerGlyph.swift
       - path: SalahIOSWidgets/IOSPrayerLiveActivity.swift
     dependencies:
@@ -917,6 +918,7 @@ targets:
       # The accessory families' wording, glyphs and live timers, shared with the iPhone's Lock
       # Screen.
       - path: SalahIOSWidgets/IOSAccessoryCopy.swift
+      - path: SalahIOSWidgets/WidgetLanguage.swift
       - path: SalahIOSWidgets/PrayerGlyph.swift
     dependencies:
       - sdk: WidgetKit.framework
@@ -974,6 +976,7 @@ targets:
         buildPhase: resources
       - path: SalahWatchWidgets/WatchComplication.swift
       - path: SalahIOSWidgets/IOSAccessoryCopy.swift
+      - path: SalahIOSWidgets/WidgetLanguage.swift
       - path: SalahIOSWidgets/PrayerGlyph.swift
       - path: SalahWatchTests
       - path: SalahTests/Support/HeldVoiceLookup.swift

@@ -112,7 +112,7 @@ struct WatchRuntimeTests {
 
   private func runtime(
     _ preferences: IOSPreferences?, at text: String, reloads: RecordingReloads = .init(),
-    value: SharedValue<SalahSettings>? = nil
+    value: SharedValue<SalahSettings>? = nil, claimRunOut: @escaping () -> Bool = { false }
   ) -> WatchAppRuntime {
     let configuration = WatchLaunchConfiguration(
       repository: WatchFixtures.repository(preferences),
@@ -120,7 +120,9 @@ struct WatchRuntimeTests {
     return WatchAppRuntime(
       configuration: configuration,
       receiver: WatchPreferencesReceiver(session: nil, defaults: WatchFixtures.defaults()),
-      complications: WatchComplicationPublisher(value: value ?? reloads.value()),
+      complications: WatchComplicationPublisher(
+        value: value ?? reloads.value(), claimRunOut: claimRunOut,
+        reload: { reloads.record([$0]) }),
       notificationCenter: nil)
   }
 
@@ -145,6 +147,82 @@ struct WatchRuntimeTests {
     runtime.receiver.receive(
       WatchFixtures.context(WatchFixtures.preferences(), sentAt: "2026-10-12T12:05:00Z"))
     #expect(reloads.reloads.count == 1)
+  }
+
+  /// "Open Salah to refresh the times" is all a complication can say once it has run out. Opening
+  /// Salah reloads it then, also when Salah was still running and nothing else has changed. A start
+  /// in the background doesn't, because watchOS can turn down what Salah asks for there. Neither
+  /// does a second publication while Salah stays open.
+  @Test func onlyOpeningSalahReloadsComplicationsThatRanOut() throws {
+    let suite = "com.omarkhaled.salah.watchOS.unit.runout." + UUID().uuidString
+    defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+    let sizes = SalahWidgetRunOut(value: SharedValue(appGroup: suite, key: "runsOut"))
+    var clock = WatchFixtures.date("2026-10-12T12:19:00Z")
+    let preferences = WatchFixtures.preferences()
+    let settings = try #require(preferences.mirror)
+    let reloads = RecordingReloads()
+    let value = reloads.value()
+    func start() -> WatchAppRuntime {
+      self.runtime(
+        preferences, at: "2026-10-12T12:19:00Z", reloads: reloads, value: value,
+        claimRunOut: { sizes.claim(at: clock) })
+    }
+    func leave(_ runtime: WatchAppRuntime) {
+      runtime.deactivate()
+      clock += 60
+    }
+
+    _ = start()
+    #expect(reloads.reloads.count == 1, "The complications' first settings")
+    sizes.record(
+      SalahWidgetTimeline(
+        entries: [SalahWidgetEntry(date: clock, content: .expired(settings))], reload: .never),
+      for: "accessoryCorner")
+    for _ in 1...2 {
+      _ = start()
+      clock += 3_600
+    }
+    #expect(reloads.reloads.count == 1)
+
+    let runtime = start()
+    runtime.activate()
+    #expect(reloads.reloads == Array(repeating: [WatchComplicationKind.prayer], count: 2))
+    clock += 21
+    runtime.receiver.receive(
+      WatchFixtures.context(
+        WatchFixtures.preferences { $0.duaEnabled.toggle() }, sentAt: "2026-10-12T14:20:00Z"))
+    #expect(runtime.store.preferences.duaEnabled != preferences.duaEnabled, "It published again")
+    #expect(reloads.reloads.count == 2)
+    leave(runtime)
+    runtime.activate()
+    #expect(reloads.reloads.count == 3, "watchOS can stop a reload, so it's asked once more")
+    leave(runtime)
+    runtime.activate()
+    #expect(reloads.reloads.count == 3)
+  }
+
+  /// A reload draws every placed complication again, and none shows an alert.
+  @Test func aChangedAlertReloadsNoComplication() throws {
+    let reloads = RecordingReloads()
+    let value = reloads.value()
+    let publisher = WatchComplicationPublisher(
+      value: value, claimRunOut: { false }, reload: { reloads.record([$0]) })
+    let now = WatchFixtures.date("2026-10-12T12:19:00Z")
+    var settings = try #require(WatchFixtures.preferences().mirror)
+    #expect(try publisher.publish(settings, at: now))
+    #expect(reloads.reloads.count == 1)
+
+    settings.alerts[.asr] = PrayerAlerts(alert: true, beforeMinutes: 25)
+    #expect(try publisher.publish(settings, at: now))
+    #expect(value.load() == settings)
+    #expect(reloads.reloads.count == 1)
+
+    settings.hijriOffset += 1
+    #expect(try publisher.publish(settings, at: now))
+    #expect(reloads.reloads.count == 2)
+
+    #expect(try publisher.publish(nil, at: now))
+    #expect(reloads.reloads.count == 3, "Without settings the complications ask for the iPhone")
   }
 
   @Test func aDueAdhanPlaysOnTheFirstPage() throws {

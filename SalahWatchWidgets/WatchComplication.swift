@@ -8,7 +8,7 @@ import WidgetKit
 
 extension SalahWidgetEntry: TimelineEntry {
   /// The Smart Stack raises the complication from 15 minutes before a prayer until 15 minutes
-  /// after it begins.
+  /// after it begins. The tail of a timeline shows neither, so its entries don't raise it.
   var relevance: TimelineEntryRelevance? {
     guard case .schedule(let display) = content, let state = display.prayerState else {
       return nil
@@ -21,13 +21,17 @@ extension SalahWidgetEntry: TimelineEntry {
 /// The complications calculate their own schedule from the settings the watch app mirrors
 /// into its App Group, so they keep counting down while the watch app and the iPhone are away.
 struct WatchComplicationProvider: TimelineProvider {
+  var settings = SharedValue<SalahSettings>.settings
+  /// Where each size notes when its entries end.
+  var runOut = SalahWidgetRunOut()
+
   func placeholder(in context: Context) -> SalahWidgetEntry { Self.sampleEntry(at: .now) }
 
   func getSnapshot(
     in context: Context, completion: @escaping @Sendable (SalahWidgetEntry) -> Void
   ) {
     let now = Date()
-    guard let settings = SharedValue.settings.load() else {
+    guard let settings = settings.load() else {
       completion(
         context.isPreview ? Self.sampleEntry(at: now) : .init(date: now, content: .setupNeeded))
       return
@@ -39,20 +43,34 @@ struct WatchComplicationProvider: TimelineProvider {
           SalahDisplay(date: now, settings: settings, schedule: settings.schedule))))
   }
 
+  /// What a size plans: an entry only where its face changes, and for the rectangle also where
+  /// the Smart Stack raises it.
+  static func timeline(
+    for family: WidgetFamily, settings: SalahSettings?, now: Date
+  ) -> SalahWidgetTimeline {
+    SalahWidgetTimeline.make(
+      settings: settings, playback: nil, now: now,
+      cadence: family == .accessoryRectangular ? .smartStack : .accessory)
+  }
+
   func getTimeline(
     in context: Context, completion: @escaping @Sendable (Timeline<SalahWidgetEntry>) -> Void
   ) {
-    let timeline = SalahWidgetTimeline.make(
-      settings: SharedValue.settings.load(), playback: nil, now: Date())
+    completion(timeline(for: context.family))
+  }
+
+  func timeline(for family: WidgetFamily) -> Timeline<SalahWidgetEntry> {
+    let timeline = Self.timeline(for: family, settings: settings.load(), now: Date())
+    runOut.record(timeline, for: family.description)
     Self.log.notice(
-      "Timeline in \(context.family.description, privacy: .public): \(timeline.entries.count, privacy: .public) entries, first \(Self.state(of: timeline.entries.first), privacy: .public)"
+      "Timeline in \(family.description, privacy: .public): \(timeline.entries.count, privacy: .public) entries, first \(Self.state(of: timeline.entries.first), privacy: .public)"
     )
     let policy: TimelineReloadPolicy
     switch timeline.reload {
     case .never: policy = .never
     case .after(let date): policy = .after(date)
     }
-    completion(Timeline(entries: timeline.entries, policy: policy))
+    return Timeline(entries: timeline.entries, policy: policy)
   }
 
   /// When WidgetKit asked for a timeline and what it got, without the place: diagnostics, and
@@ -94,8 +112,8 @@ struct WatchPrayerComplication: Widget {
 }
 
 /// One complication in its family: the next prayer's glyph, name, time and live countdown, or
-/// why there's none. On a tinted watch face the gauges, the countdown and the progress take
-/// the face's accent.
+/// why there's none. On a tinted watch face the ring, the countdown and the progress take the
+/// face's accent.
 struct WatchComplicationView: View {
   let entry: SalahWidgetEntry
   @Environment(\.widgetFamily) private var family
@@ -110,13 +128,8 @@ struct WatchComplicationView: View {
   }
 
   var body: some View {
-    let locale = settings?.locale ?? locale
     content
-      .environment(\.locale, locale)
-      .environment(
-        \.layoutDirection,
-        locale.language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
-      )
+      .modifier(WidgetLanguage(chosen: settings?.locale))
       .widgetURL(URL(string: "salah://now"))
       .containerBackground(for: .widget) {}
   }
@@ -177,16 +190,18 @@ nonisolated enum WatchComplicationCopy {
     WatchCopy(locale: locale)("Open Salah to refresh the times", "افتح تطبيق صلاة لتحديث المواقيت")
   }
 
-  /// The share of the time from the previous prayer to the next that has passed, for the
-  /// gauges and the progress bar.
-  static func progress(display: SalahDisplay) -> Double {
-    guard let state = display.prayerState, let next = state.next else { return 0 }
-    let start = state.previous?.time ?? display.date
-    let interval = next.time.timeIntervalSince(start)
-    guard interval > 0 else { return 0 }
-    return min(1, max(0, display.date.timeIntervalSince(start) / interval))
+  /// The corner's line along the watch's edge: the countdown, or the time since the prayer began,
+  /// and the prayer's name. The edge cuts a line that's too long at its end, such as the French
+  /// "Lever du soleil", so the time comes first. There's no room for a gauge beside them: one that
+  /// fills by itself would show only one of the two.
+  @MainActor
+  static func corner(
+    display: SalahDisplay, focus: SalahDisplay.Focus, pause: Date? = nil
+  ) -> Text {
+    let clock = IOSAccessoryCopy.signedTimer(display: display, focus: focus, pause: pause)
+      .monospacedDigit()
+    return Text("\(clock)\(Text(verbatim: " " + display.name(of: focus.event)))")
   }
-
 }
 
 /// The focus in each accessory family, as the iPhone's Lock Screen draws it, and the watch's
@@ -195,11 +210,14 @@ struct WatchAccessoryFace: View {
   let display: SalahDisplay
   let focus: SalahDisplay.Focus
   let family: WidgetFamily
+  @Environment(\.layoutDirection) private var direction
+  /// The watch's own direction, which the system's running bar follows.
+  @Environment(\.hostLayoutDirection) private var hostDirection
   @Environment(\.salahTimerPause) private var pause
   @Environment(\.widgetRenderingMode) private var renderingMode
   @Environment(\.colorSchemeContrast) private var contrast
 
-  private var progress: Double { WatchComplicationCopy.progress(display: display) }
+  private var progress: IOSAccessoryProgress { IOSAccessoryProgress(of: display, pause: pause) }
   private var name: String { display.name(of: focus.event) }
   /// Gold in full color; the face's own accent when the face is tinted.
   private var accent: Color {
@@ -215,34 +233,16 @@ struct WatchAccessoryFace: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
     case .accessoryCircular:
-      Gauge(value: progress) {
-        glyph
-      } currentValueLabel: {
-        VStack(spacing: 1) {
-          glyph.font(.caption)
-          timer.font(.caption2.weight(.semibold))
-        }
-      }
-      .gaugeStyle(.accessoryCircularCapacity)
-      .tint(accent)
-      .widgetAccentable()
-      .accessibilityLabel(accessibilityLabel)
+      ring
+        .tint(accent)
+        .widgetAccentable()
+        .accessibilityLabel(accessibilityLabel)
     case .accessoryCorner:
       glyph
         .font(.title3)
         .widgetAccentable()
         .widgetLabel {
-          Gauge(value: progress) {
-            Text(verbatim: name)
-          } currentValueLabel: {
-            timerText
-          } minimumValueLabel: {
-            Text(verbatim: name)
-          } maximumValueLabel: {
-            timerText
-          }
-          .tint(accent)
-          .widgetAccentable()
+          WatchComplicationCopy.corner(display: display, focus: focus, pause: pause)
         }
         .accessibilityLabel(accessibilityLabel)
     default:
@@ -255,6 +255,7 @@ struct WatchAccessoryFace: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
+        .writtenOut()
         IOSAccessoryCopy.clockText(
           display: display, focus: focus, pause: pause, bundle: AppResources.bundle
         )
@@ -263,13 +264,53 @@ struct WatchAccessoryFace: View {
         .widgetAccentable()
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        ProgressView(value: progress)
+        bar
           .tint(accent)
           .widgetAccentable()
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(accessibilityLabel)
+    }
+  }
+
+  @ViewBuilder
+  private var ring: some View {
+    let reading = VStack(spacing: 1) {
+      glyph.font(.caption)
+      timer.font(.caption2.weight(.semibold))
+    }
+    switch progress {
+    case .running(let span):
+      ProgressView(timerInterval: span, countsDown: false) {
+        glyph
+      } currentValueLabel: {
+        reading
+      }
+      .progressViewStyle(.circular)
+    case .still(let share):
+      Gauge(value: share) {
+        glyph
+      } currentValueLabel: {
+        reading
+      }
+      .gaugeStyle(.accessoryCircularCapacity)
+    }
+  }
+
+  @ViewBuilder
+  private var bar: some View {
+    switch progress {
+    case .running(let span):
+      ProgressView(timerInterval: span, countsDown: false) {
+        EmptyView()
+      } currentValueLabel: {
+        EmptyView()
+      }
+      .progressViewStyle(.linear)
+      .scaleEffect(x: direction == hostDirection ? 1 : -1, y: 1)
+    case .still(let share):
+      ProgressView(value: share)
     }
   }
 
@@ -281,12 +322,9 @@ struct WatchAccessoryFace: View {
   }
 
   /// WidgetKit advances the timer itself, without asking for another entry.
-  private var timerText: Text {
-    IOSAccessoryCopy.timer(display: display, focus: focus, pause: pause).monospacedDigit()
-  }
-
   private var timer: some View {
-    timerText
+    IOSAccessoryCopy.timer(display: display, focus: focus, pause: pause)
+      .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.6)
   }

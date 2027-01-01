@@ -29,6 +29,9 @@ nonisolated enum SalahWidgetConstants {
   static let settingsKey = "SalahSettings.v2"
   /// The settings mirror's previous key, which the app removes from the App Group.
   static let retiredSettingsKey = "SalahSettings.v1"
+  /// When each placed size of the widget runs out: the ends of its last two timelines
+  /// (`[String: [Date]]`).
+  static let runsOutKey = "SalahWidgetRunsOut.v1"
   /// What's playing (`SalahPlayback`), or nothing.
   static let playbackKey = "SalahPlayback.v1"
   /// The widget's Stop button posts this signal; the running app stops playback.

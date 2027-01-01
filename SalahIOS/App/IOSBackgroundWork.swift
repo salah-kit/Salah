@@ -85,13 +85,24 @@ final class IOSBackgroundTime {
   private var identifier = UIBackgroundTaskIdentifier.invalid
 
   static func extend(for name: String, _ work: () async -> Void) async {
-    let time = IOSBackgroundTime()
-    time.identifier = UIApplication.shared.beginBackgroundTask(withName: name) { time.end() }
+    let time = IOSBackgroundTime(for: name)
     await work()
     time.end()
   }
 
-  private func end() {
+  /// Begins now. `onExpiry` runs when iOS takes the time back before ``end()``, with Salah about
+  /// to be suspended.
+  init(for name: String, onExpiry: @escaping @MainActor () -> Void = {}) {
+    identifier = UIApplication.shared.beginBackgroundTask(withName: name) {
+      onExpiry()
+      self.end()
+    }
+  }
+
+  /// Whether iOS granted any.
+  var isRunning: Bool { identifier != .invalid }
+
+  func end() {
     guard identifier != .invalid else { return }
     UIApplication.shared.endBackgroundTask(identifier)
     identifier = .invalid

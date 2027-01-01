@@ -54,22 +54,84 @@ nonisolated struct SalahWidgetTimeline: Sendable {
   /// promptly; the builder ends at the first omitted change and reloads halfway.
   static let entryLimit = 48
 
-  /// How often a timeline takes a new entry, and how many it may hold.
+  /// What a timeline shows when, and how many entries it may hold.
   ///
-  /// WidgetKit draws every entry several times over before it shows the first, so the entry
-  /// count is what a person waits for after adding a widget or changing a setting.
+  /// WidgetKit draws every entry of every placed size before it shows the first: up to four times
+  /// each on the Home Screen, twelve on the Lock Screen and two dozen on the watch, one after
+  /// another in one process. iOS records an extension that keeps a processor busy for 16 seconds
+  /// out of 20. So the entry count is both what a person waits for after adding a widget or
+  /// changing a setting and what the battery pays for.
+  ///
+  /// The system also reloads when it sees fit, which can be hours after it was asked, and at night
+  /// perhaps not at all. So a timeline has two parts. The first shows every change of the face, and
+  /// the system is asked for the next timeline where it ends. The tail after it has one entry for
+  /// each event that begins and each new day, so the name, the time, the countdown and the list
+  /// stay right for at least nine hours more, and until nine in the morning where the system was
+  /// asked at nine in the evening or later. It leaves out a prayer's approach, the count-up after
+  /// it and the sun's steps. Only in the far north, where several events can follow each other
+  /// within a few hours, is a tail sometimes shorter.
+  ///
+  /// The cadences here are the only ones: a face picks the one that matches what it shows, and
+  /// can't raise its limit.
   struct Cadence: Equatable, Sendable {
-    var strategy: RefreshStrategy
-    var entryLimit: Int
+    /// How long a timeline shows every change.
+    enum Detail: Equatable, Sendable {
+      /// To its end: the timeline has no tail, and reloads halfway.
+      case throughout
+      /// Until this many events have begun and given way to the next countdown, or the schedule no
+      /// longer knows what comes next. It ends one event earlier where the tail would otherwise be
+      /// too short for a night, and the sun's steps end it where the entries left are just enough
+      /// for the tail.
+      case events(Int)
+    }
 
-    /// For faces that draw the moment as static content, such as a gauge or the sun's place
-    /// on its arc: the countdown cadence, up to `SalahWidgetTimeline.entryLimit` entries.
+    let strategy: RefreshStrategy
+    /// Which changes of the schedule's state the face shows.
+    let policy: StatePolicy
+    /// Whether the face lists the day, which turns over at midnight.
+    let listsDay: Bool
+    let detail: Detail
+    /// The longest the face stands still in the detailed part while the sun is up, for a face
+    /// that draws the sun's place; `nil` for a face that moves by itself.
+    let sunStandsStill: Duration?
+    let entryLimit: Int
+
+    private init(
+      strategy: RefreshStrategy = .stateChanges, policy: StatePolicy = SalahDisplay.policy,
+      listsDay: Bool, detail: Detail, sunStandsStill: Duration? = nil, entryLimit: Int
+    ) {
+      self.strategy = strategy
+      self.policy = policy
+      self.listsDay = listsDay
+      self.detail = detail
+      self.sunStandsStill = sunStandsStill
+      self.entryLimit = entryLimit
+    }
+
+    /// For the Mac's faces, which draw a bar or the sun's place on its arc for one moment: the
+    /// countdown cadence, up to `SalahWidgetTimeline.entryLimit` entries.
     static let steps = Cadence(
-      strategy: SalahWidgetTimeline.strategy, entryLimit: SalahWidgetTimeline.entryLimit)
+      strategy: SalahWidgetTimeline.strategy, listsDay: true, detail: .throughout,
+      entryLimit: SalahWidgetTimeline.entryLimit)
 
-    /// For faces whose countdown and progress run by themselves: an entry only where the
-    /// state changes, which a dozen cover for most of a day.
-    static let stateChanges = Cadence(strategy: .stateChanges, entryLimit: 12)
+    /// For the small, medium and large faces: an entry where a prayer comes near, starts or has
+    /// started, and where the listed day turns over.
+    static let homeScreen = Cadence(listsDay: true, detail: .events(2), entryLimit: 12)
+
+    /// For the faces of the Lock Screen and the watch, which show one prayer, and neither its
+    /// approach nor the day: an entry where a prayer starts and where its count-up ends.
+    static let accessory = Cadence(
+      policy: StatePolicy(approaching: .zero, justStarted: SalahDisplay.policy.justStarted),
+      listsDay: false, detail: .events(2), entryLimit: 8)
+
+    /// For the watch's rectangle, which also sits in the Smart Stack. It looks the same while a
+    /// prayer comes near, but the Smart Stack raises it then, and learns it from an entry.
+    static let smartStack = Cadence(listsDay: false, detail: .events(2), entryLimit: 10)
+
+    /// For the iPad's extra-large face, whose sun stands still between entries. In half an hour
+    /// it moves about its own width.
+    static let sunArc = Cadence(
+      listsDay: true, detail: .events(2), sunStandsStill: .seconds(30 * 60), entryLimit: 17)
   }
 
   /// The entries, in date order.
@@ -87,10 +149,10 @@ nonisolated struct SalahWidgetTimeline: Sendable {
   /// Without settings, one setup entry and no reload until the app saves its settings.
   /// With settings, the extension builds its own schedule and SalahWidgets' timeline
   /// over the default 48-hour horizon at `cadence`, capped at its entry limit: an entry
-  /// wherever the state changes, the cadence's steps between them, an expired entry where
-  /// the archive ends, and a reload halfway there.
+  /// wherever the state changes, the cadence's steps between them, and an expired entry where
+  /// the archive ends. The reload comes by the time the cadence's tail begins, or halfway without
+  /// one.
   /// What's playing shows in the entries while it can still be playing.
-  /// The builder includes civil-day boundaries so the listed day turns over with the date.
   static func make(
     settings: SalahSettings?, playback: SalahPlayback?, now: Date, cadence: Cadence = .steps
   ) -> SalahWidgetTimeline {
@@ -116,10 +178,7 @@ nonisolated struct SalahWidgetTimeline: Sendable {
 
     let planned: PrayerTimeline
     do {
-      planned = try PrayerTimelineBuilder(
-        schedule: schedule, policy: SalahDisplay.policy, strategy: cadence.strategy,
-        includeDayBoundaries: true, limit: cadence.entryLimit
-      ).timeline(from: now)
+      planned = try cadence.plan(schedule, from: now)
     } catch {
       // Only an invalid horizon or strategy fails; show that the times need refreshing
       // until the app reloads the widget, as SalahWidgets' own WidgetKit timeline does.
@@ -192,7 +251,9 @@ nonisolated struct SalahWidgetTimeline: Sendable {
         Array(published.prefix(entryLimit - 1))
         + [SalahWidgetEntry(date: cutoff, content: .expired(settings))]
       planned.validUntil = cutoff
-      planned.reloadDate = first.date.addingTimeInterval(cutoff.timeIntervalSince(first.date) / 2)
+      planned.reloadDate = min(
+        planned.reloadDate,
+        first.date.addingTimeInterval(cutoff.timeIntervalSince(first.date) / 2))
     }
     planned.entries = published.compactMap { entry in
       switch entry.content {
@@ -206,6 +267,192 @@ nonisolated struct SalahWidgetTimeline: Sendable {
     }
     return SalahWidgetTimeline(
       entries: published, reload: .after(planned.reloadDate), planned: planned, cadence: cadence)
+  }
+}
+
+nonisolated extension SalahWidgetTimeline.Cadence {
+  /// The entries the sun's steps leave for the tail: where it begins, five events or new days, and
+  /// the one that says the times need updating.
+  private static let tailAfterSteps = 7
+
+  /// The timeline from `now`: every change until the detail ends, then the tail.
+  func plan(
+    _ schedule: PrayerSchedule, from now: Date
+  ) throws(RefreshPlanError) -> PrayerTimeline {
+    let planned = try PrayerTimelineBuilder(
+      schedule: schedule, policy: policy, strategy: strategy, includeDayBoundaries: listsDay,
+      limit: entryLimit
+    ).timeline(from: now)
+    guard case .events(let count) = detail, let end = detailEnd(of: planned, after: count) else {
+      return planned
+    }
+    let whole = try adding(tailFrom: end, to: planned, of: schedule)
+    guard whole.validUntil < Self.leastEnd(after: whole.reloadDate, in: schedule.location.timeZone),
+      count > 1, let earlier = detailEnd(of: planned, after: count - 1)
+    else { return whole }
+    return try adding(tailFrom: earlier, to: planned, of: schedule)
+  }
+
+  /// How long the tail should last at least, when the timeline asks for its reload at `reload`:
+  /// nine hours, and from nine in the evening on until nine in the morning. Someone who changes a
+  /// setting on a summer afternoon gets a timeline that asks late in the evening, and the system
+  /// may reload nothing before the morning.
+  private static func leastEnd(after reload: Date, in zone: TimeZone) -> Date {
+    let enough = reload.addingTimeInterval(9 * 3_600)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    guard calendar.component(.hour, from: reload) >= 21,
+      let morning = calendar.nextDate(
+        after: reload, matching: DateComponents(hour: 9), matchingPolicy: .nextTime)
+    else { return enough }
+    return max(enough, morning)
+  }
+
+  /// `planned` with the tail in place of everything from `end` on, or from where the sun's steps
+  /// leave it just enough entries.
+  private func adding(
+    tailFrom end: Date, to planned: PrayerTimeline, of schedule: PrayerSchedule
+  ) throws(RefreshPlanError) -> PrayerTimeline {
+    var planned = planned
+    var end = end
+    var entries = planned.entries.filter { $0.date < end }
+    if let sunStandsStill {
+      entries = filled(entries, until: end, atMost: sunStandsStill, in: schedule)
+      var most = entryLimit - Self.tailAfterSteps
+      if entries.count > most {
+        // The tail says neither "Now" nor that a prayer comes near, so it doesn't begin there.
+        while most > 1, entries[most].isNearAPrayer { most -= 1 }
+        end = entries[most].date
+        entries.removeSubrange(most...)
+      }
+    }
+    // An event that begins goes straight to the countdown to the next one.
+    let tail = try PrayerTimelineBuilder(
+      schedule: schedule, policy: StatePolicy(approaching: .zero, justStarted: .fixed(.zero)),
+      includeDayBoundaries: listsDay, limit: entryLimit - entries.count
+    ).timeline(from: end)
+    planned.entries = entries + tail.entries
+    planned.validUntil = tail.validUntil
+    planned.reloadDate = end
+    return planned
+  }
+
+  /// Where the detail ends at the latest: where `count` events have begun and given way to the next
+  /// countdown, or before that where the schedule stops knowing what comes next, as in a June
+  /// without Isha. `nil` when the entries end first.
+  ///
+  /// In the far north, sunrise can come so soon after Fajr that it begins during Fajr's count-up,
+  /// so more than `count` may have begun by then.
+  private func detailEnd(of planned: PrayerTimeline, after count: Int) -> Date? {
+    var begun = 0
+    for entry in planned.entries.dropFirst() {
+      guard case .schedule(let state) = entry.state else { return nil }
+      guard let prayers = state.prayerState else { return entry.date }
+      if prayers.previous?.time == entry.date { begun += 1 }
+      if begun >= count, prayers.justStarted == nil { return entry.date }
+    }
+    return nil
+  }
+
+  /// `entries` with the stretches longer than `longest` divided evenly, where the sun is up:
+  /// from Fajr to Isha.
+  private func filled(
+    _ entries: [PrayerTimeline.Entry], until end: Date, atMost longest: Duration,
+    in schedule: PrayerSchedule
+  ) -> [PrayerTimeline.Entry] {
+    let longest = TimeInterval(longest.components.seconds)
+    var filled: [PrayerTimeline.Entry] = []
+    for (index, entry) in entries.enumerated() {
+      filled.append(entry)
+      guard case .schedule(let state) = entry.state, state.prayerState?.next?.kind != .fajr else {
+        continue
+      }
+      let next = index + 1 < entries.count ? entries[index + 1].date : end
+      let stretch = next.timeIntervalSince(entry.date)
+      let parts = Int((stretch / longest).rounded(.up))
+      for part in 1..<max(1, parts) {
+        let date = entry.date.addingTimeInterval(stretch * Double(part) / Double(parts))
+        filled.append(
+          PrayerTimeline.Entry(
+            date: date,
+            state: .schedule(
+              schedule.state(
+                at: date, through: date.addingTimeInterval(SalahDisplay.lookahead), policy: policy)
+            )))
+      }
+    }
+    return filled
+  }
+}
+
+nonisolated extension PrayerTimeline.Entry {
+  /// Whether a prayer comes near or has just started.
+  fileprivate var isNearAPrayer: Bool {
+    guard case .schedule(let state) = state, let prayers = state.prayerState else { return false }
+    return prayers.isApproaching || prayers.justStarted != nil
+  }
+}
+
+/// When each placed size of the widget runs out of entries, unless it reloads before.
+///
+/// A size that has run out can only ask the person to open Salah, and opening it changes no
+/// setting that would reload a widget. So the extension notes the date with every timeline, and
+/// the app looks here when it opens.
+///
+/// The extension plans a timeline before the system draws it, and a reload the system stops leaves
+/// the timeline before it on the screen. So each size keeps the dates of its last two.
+nonisolated struct SalahWidgetRunOut: Sendable {
+  private static let writing = NSLock()
+  /// Where a claim is noted, beside the sizes.
+  private static let claimed = "claimed"
+
+  var value = SharedValue<[String: [Date]]>(
+    appGroup: SalahWidgetConstants.appGroupID, key: SalahWidgetConstants.runsOutKey)
+
+  /// Notes the date for a size, or that it waits for setup and has none.
+  func record(_ timeline: SalahWidgetTimeline, for size: String) {
+    // The system may ask for several sizes at once, and for one of them twice.
+    Self.writing.withLock {
+      var dates = value.load() ?? [:]
+      let noted = dates[size] ?? []
+      guard let end = timeline.runsOut else {
+        dates[size] = nil
+        _ = try? value.save(dates)
+        return
+      }
+      guard noted.last != end else { return }
+      dates[size] = noted.suffix(1) + [end]
+      _ = try? value.save(dates)
+    }
+  }
+
+  /// Whether a size has run out, for the caller to reload the widget.
+  ///
+  /// Saying so forgets every size. The reload makes each placed one note its date again. One
+  /// that's no longer on a screen doesn't, so it causes two reloads too many and not one every
+  /// time Salah opens.
+  ///
+  /// The system can stop that reload as well, and then the size goes on asking the person to open
+  /// Salah. So a later claim says so once more. Not within 20 seconds, when someone opens Salah
+  /// twice in a row: the system counts what two reloads cost together.
+  func claim(at now: Date = .now) -> Bool {
+    var dates = value.load() ?? [:]
+    let claimed = dates.removeValue(forKey: Self.claimed)?.last
+    if dates.values.joined().contains(where: { $0 <= now }) {
+      _ = try? value.save([Self.claimed: [now]])
+      return true
+    }
+    guard let claimed, now.timeIntervalSince(claimed) >= 20 else { return false }
+    _ = try? value.save(dates)
+    return true
+  }
+}
+
+nonisolated extension SalahWidgetTimeline {
+  /// The date of the entry that says the times need updating.
+  var runsOut: Date? {
+    guard let last = entries.last, case .expired = last.content else { return nil }
+    return last.date
   }
 }
 

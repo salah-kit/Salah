@@ -90,7 +90,16 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
 - [#28]: StandBy's real widget size.
 - [#93]: the widget gallery and a newly placed widget, a language change reaching the widgets,
   the Live Activity's bar direction and its return after a swipe, Stop on the first tap, and
-  the bar above the tab bar on iOS 26.0.
+  the bar above the tab bar on iOS 26.0. Also, over two days with Lock Screen widgets placed:
+  - the ring and the bar fill by themselves, and the widgets are right first thing in the
+    morning;
+  - on an iPhone with an Always-On display (14 Pro or later), they're as full on the dimmed Lock
+    Screen as on the lit one;
+  - with Salah in Arabic on an iPhone in English, and the other way round, they fill in the
+    direction Salah reads;
+  - iOS records no excessive processor use. Its reports are in Settings › Privacy & Security ›
+    Analytics & Improvements › Analytics Data, with names that begin with
+    `SalahIOSWidgets.cpu_resource`.
 
 ### Before a release
 
@@ -144,7 +153,9 @@ pending; the initial store release targets iOS and macOS.
   - the compass, its location request, and the tap on the wrist when facing the Qibla;
   - the adhan through the watch's speaker and through headphones, with the wrist down;
   - the complications on real faces in each family, full color and tinted, and the Smart
-    Stack around a prayer.
+    Stack around a prayer. Their rings and bars fill by themselves, also with the wrist down,
+    the corner shows the countdown, also beside a long prayer name, where the watch may leave out
+    the seconds, and the times are right in the morning.
 - [#27]: the icon in the App Switcher, which needs a person to double-press the Digital
   Crown.
 - The Apple Watch section of [#17]: VoiceOver through the pages, the Qibla dial and Stop.

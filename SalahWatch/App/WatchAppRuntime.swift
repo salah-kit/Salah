@@ -60,12 +60,14 @@ final class WatchAppRuntime {
     }
   }
 
-  /// Salah is on screen: plan the adhan and catch up with what arrived while it was away.
+  /// Salah is on screen: plan the adhan and catch up with what arrived while it was away. A
+  /// complication that has run out asks for this, and gets its new times here.
   func activate() {
     isActive = true
     store.refresh()
     replan(catchingUp: true)
     adhan.resync()
+    publishComplications(afterOpening: true)
     receiver.sessionActivated()
   }
 
@@ -146,12 +148,12 @@ final class WatchAppRuntime {
       schedule: store.schedule, preferences: store.preferences, catchingUp: catchingUp)
   }
 
-  private func publishComplications() {
+  private func publishComplications(afterOpening: Bool = false) {
     // When the stored preferences can't be read, the published settings are still the
     // person's, so they stay.
     guard !store.storedPreferencesUnreadable else { return }
     do {
-      try complications.publish(store.settings)
+      try complications.publish(store.settings, afterOpening: afterOpening)
       complicationError = nil
     } catch {
       complicationError = String(describing: error)

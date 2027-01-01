@@ -51,8 +51,9 @@ Salah up, and so do the complications.
 
 The watch stores its copy in its own defaults through the iOS repository, and mirrors its
 `SalahSettings` into its App Group, `group.com.omarkhaled.salah` on the watch, through
-SalahWidgets' `SharedValue`, reloading the complications when the mirror changes. A watch's
-App Group isn't shared with the iPhone: nothing on the iPhone reads it.
+SalahWidgets' `SharedValue`. A new mirror reloads the complications, unless only an alert changed or
+the place moved without changing a time. A watch's App Group isn't shared with the iPhone: nothing
+on the iPhone reads it.
 
 ## Alerts and the adhan
 
@@ -107,15 +108,27 @@ With the wrist down the watch redraws once a minute, so the countdown drops its 
 
 ## The complications
 
-One widget, in the accessory families a watch face offers: circular (a gauge from the
-previous prayer to the next around its glyph and countdown), rectangular (the glyph, name and
-time, the live countdown and the progress, which the Smart Stack shows too), inline (one line,
-"Asr in 2:16:00") and corner (the glyph, with a curved gauge and label). They calculate their
-own timeline with SalahWidgets' `PrayerTimelineBuilder`, through the timeline the iPhone's
-widgets use
-([`SalahWidgetTimeline`](../Shared/SalahWidgetTimeline.swift)); the countdown is a timer text
-that WidgetKit advances itself. Each entry's relevance raises the Smart Stack's card from 15
-minutes before a prayer until 15 minutes after it begins. A tap opens the first page.
+One widget, in the accessory families a watch face offers: circular (a ring around the glyph
+and countdown that fills from the previous prayer to the next), rectangular (the glyph, name
+and time, the live countdown and the progress, which the Smart Stack shows too), inline (one
+line, "Asr in 2:16:00") and corner (the glyph, with the countdown and the prayer's name along the
+edge, where a gauge would leave room for only one of them; the edge cuts off what's too long, so
+the countdown comes first). They calculate their own timeline with SalahWidgets'
+`PrayerTimelineBuilder`, through the timeline the iPhone's widgets use
+([`SalahWidgetTimeline`](../Shared/SalahWidgetTimeline.swift)).
+
+watchOS draws each entry of the rectangular face two dozen times and stops a reload that
+takes longer than 30 seconds, so the countdown, the ring and the bar are timers that the
+system runs, and an entry is planned only where a prayer starts or has started, and for the
+rectangle also where it comes near. After the next two events it's one entry for each event, which
+keeps the faces right when a reload comes late: for at least nine hours, and until nine in the
+morning when the reload is asked for at nine in the evening or later. Where that wouldn't fit, it
+begins after the first event. A face that has run out asks the person to open Salah. Opening it
+reloads the complications, and the next opening does so once more, because watchOS can stop a
+reload. A start in the background leaves that to the next opening, because watchOS can turn down a
+reload that Salah asks for there. The entries' relevance raises the Smart Stack's card from 15
+minutes before a prayer until 15 minutes after it begins; the one entry for each later event
+doesn't. A tap opens the first page.
 
 ## Verification boundaries
 

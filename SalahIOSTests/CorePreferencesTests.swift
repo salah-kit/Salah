@@ -262,6 +262,92 @@ struct CorePreferencesTests {
     #expect(stored.placeNames?.names == ["ar": "مكة المكرمة"])
   }
 
+  /// A new language and the place's name in it arrive a moment apart, and each publication
+  /// draws every placed widget again.
+  @Test @MainActor func changesThatBelongTogetherArePublishedOnce() async throws {
+    var publications = 0
+    let publication = IOSSettledAction(
+      after: .milliseconds(50), hold: { _ in {} }, action: { publications += 1 })
+    publication.request()
+    try await Task.sleep(for: .milliseconds(10))
+    publication.request()
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(publications == 1)
+
+    // Leaving the app publishes what still waits, and only then.
+    publication.request()
+    publication.finish()
+    #expect(publications == 2)
+    publication.finish()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(publications == 2)
+  }
+
+  /// Someone tries out one calculation method after another. Nobody sees a widget meanwhile, and
+  /// each publication draws all of them.
+  @Test @MainActor func changesInAnOpenSalahArePublishedOnceInAWhile() async throws {
+    var isOpen = true
+    var publications = 0
+    let publication = IOSSettledAction(
+      after: .milliseconds(10), atMostEvery: .seconds(60), whileOpen: { isOpen },
+      hold: { _ in {} }, action: { publications += 1 })
+    publication.request()
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(publications == 1, "The first change waits only for what belongs to it")
+    for _ in 0..<5 {
+      publication.request()
+      try await Task.sleep(for: .milliseconds(40))
+    }
+    #expect(publications == 1)
+    publication.finish()
+    #expect(publications == 2, "Leaving Salah publishes the last of them")
+
+    isOpen = false
+    publication.request()
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(publications == 3, "A control's change doesn't wait")
+  }
+
+  /// A control or a new time zone changes the settings while Salah isn't on screen. iOS can
+  /// suspend it then, so a change that waits has to keep Salah running.
+  @Test @MainActor func aWaitingPublicationKeepsSalahRunning() async throws {
+    var events: [String] = []
+    var expire: (@MainActor () -> Void)?
+    let publication = IOSSettledAction(
+      after: .milliseconds(50),
+      hold: { expired in
+        events.append("hold")
+        expire = expired
+        return { events.append("release") }
+      }, action: { events.append("publish") })
+
+    publication.request()
+    #expect(events == ["hold"], "The time begins with the request, not once the wait starts")
+    publication.request()
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(events == ["hold", "publish", "release"])
+
+    // iOS takes the time back before the wait is over.
+    events = []
+    publication.request()
+    let takeTimeBack = try #require(expire)
+    takeTimeBack()
+    #expect(events == ["hold", "publish", "release"])
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(events == ["hold", "publish", "release"])
+  }
+
+  /// Without any time to wait in, the change goes out at once.
+  @Test @MainActor func aPublicationWithoutTimeDoesNotWait() {
+    var publications = 0
+    let publication = IOSSettledAction(
+      after: .seconds(60), hold: { _ in nil }, action: { publications += 1 })
+    publication.request()
+    #expect(publications == 1)
+    publication.finish()
+    #expect(publications == 1)
+  }
+
   /// A new language changes the words on every widget and control, so all of them reload at
   /// once; any other setting reloads the surfaces that show it; nothing reloads unchanged.
   @Test @MainActor func aLanguageChangeReloadsEveryWidgetAndControl() throws {
@@ -272,36 +358,38 @@ struct CorePreferencesTests {
       timeZone: try #require(TimeZone(identifier: "Asia/Riyadh")), countryCode: "SA",
       name: "Makkah")
     var saved: SalahSettings?
+    var hasRunOut = false
     var events: [String] = []
     let publisher = IOSWidgetPublisher(
       system: IOSWidgetPublisher.System(
         load: { saved },
-        save: { settings, kinds in
+        save: { settings in
           guard settings != saved else { return false }
           saved = settings
-          events.append("save reloading \(kinds)")
           return true
         },
+        claimRunOut: { hasRunOut },
+        reloadTimelines: { events.append("timelines \($0)") },
         reloadAllTimelines: { events.append("all timelines") },
         reloadControls: { events.append("control \($0)") },
         reloadAllControls: { events.append("all controls") }))
     let kind = SalahWidgetConstants.prayerTimesWidgetKind
 
     #expect(try publisher.publish(try #require(preferences.mirror)))
-    #expect(events == ["save reloading [\"\(kind)\"]", "control \(IOSControlKind.muteSounds)"])
+    #expect(events == ["timelines \(kind)", "control \(IOSControlKind.muteSounds)"])
     events = []
     #expect(try !publisher.publish(try #require(preferences.mirror)))
     #expect(events.isEmpty)
 
     preferences.language = .arabic
     #expect(try publisher.publish(try #require(preferences.mirror)))
-    #expect(events == ["save reloading []", "all timelines", "all controls"])
+    #expect(events == ["all timelines", "all controls"])
     #expect(saved?.language == .arabic)
 
     events = []
     preferences.muteSounds = true
     #expect(try publisher.publish(try #require(preferences.mirror)))
-    #expect(events == ["save reloading [\"\(kind)\"]", "control \(IOSControlKind.muteSounds)"])
+    #expect(events == ["timelines \(kind)", "control \(IOSControlKind.muteSounds)"])
 
     // Changing the resolved per-app language while set to .system reloads all surfaces too (#73).
     preferences.language = .system
@@ -309,13 +397,21 @@ struct CorePreferencesTests {
     frenchMirror.preferredLanguageIdentifier = "fr"
     events = []
     #expect(try publisher.publish(frenchMirror))
-    #expect(events == ["save reloading []", "all timelines", "all controls"])
+    #expect(events == ["all timelines", "all controls"])
 
     var arabicMirror = frenchMirror
     arabicMirror.preferredLanguageIdentifier = "ar"
     events = []
     #expect(try publisher.publish(arabicMirror))
-    #expect(events == ["save reloading []", "all timelines", "all controls"])
+    #expect(events == ["all timelines", "all controls"])
+
+    // "Times need updating. Open Salah to refresh." Nothing else has changed then.
+    hasRunOut = true
+    events = []
+    #expect(try !publisher.publish(arabicMirror))
+    #expect(events.isEmpty, "Salah wasn't opened")
+    #expect(try !publisher.publish(arabicMirror, afterOpening: true))
+    #expect(events == ["timelines \(kind)"])
   }
 
   @Test func normalizationCoversCorruptControlValuesAndEveryEvent() {

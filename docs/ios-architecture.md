@@ -139,6 +139,62 @@ The widget extension computes its own schedule and timeline. Setup, missing time
 expired timelines have explicit recovery presentations; an expired entry does not keep
 counting toward an old prayer. Widget links route into the appropriate app destination.
 
+Every size is one widget kind, so iOS reloads all the placed ones together. It draws each entry
+of each size several times, for light and dark, tinted and dimmed, before it shows the first,
+and it records an extension that keeps a processor busy for too long. So an entry has to earn
+its place. Countdowns, rings and bars are timers that the system runs without one. What's left
+is planned by [`SalahWidgetTimeline.Cadence`](../Shared/SalahWidgetTimeline.swift), one for each
+kind of face:
+
+- **The detailed part** has an entry wherever the face changes, until the second event from now
+  has begun and settled into the next countdown. The iPad's extra-large face draws the sun at one
+  moment, so it also gets an entry at least every half hour by day, and its detailed part ends
+  earlier when only the tail's entries are left.
+- **The tail** has one entry for each event after that, and for each new day where the face lists
+  one. It keeps the prayer, its time, the countdown and the list right when iOS reloads late, as it
+  can at night. It leaves out the approach, the count-up and the sun's steps.
+
+The extension asks for the next timeline where the tail begins: three or four times a day, and
+about five times for the extra-large face. From there the tail lasts at least nine hours, and when
+that's between nine in the evening and midnight, until nine in the morning. Where it would be
+shorter, as after a setting changed on a summer afternoon, the detailed part ends after the first
+event instead of the second. In the far north, where several events can follow each other within a
+few hours, a tail can still be shorter. Where the schedule stops knowing the next event, as in a
+London June without an adjustment for high latitudes, the detailed part ends too.
+
+[`WidgetReloadCostTests`](../SalahIOSTests/WidgetReloadCostTests.swift) multiplies the entries by
+how often iOS 27 drew them, and fails when a reload outgrows its budget. It also plans days through
+a year in Cairo, London and Jakarta, with reloads on time and with none from nine in the evening to
+nine in the morning, and fails when a face is wrong, has run out or reloads too often.
+
+In the iPhone simulator, on a Mac's slow cores, one reload of all six iPhone sizes takes 7 seconds of
+processor time when the Home Screen is tinted and the phone was just locked. With Salah in another
+language than the device it takes 10, the worst case found. In 1.0.0 an ordinary reload took 30
+seconds, 17 of them within 20, and iOS's reports name 16 within 20 as the limit.
+
+Salah's language can differ from the device's. Its words, times and dates are written out before
+they reach a face. [`WidgetLanguage`](../SalahIOSWidgets/WidgetLanguage.swift) sets the direction,
+and the locale for what's left: the running countdown and VoiceOver. It keeps the device's locale
+wherever that writes a countdown the same way. With any other one, SwiftUI reads names of its own,
+such as a text color's for VoiceOver, from disk again for every text, which was nearly half of a
+reload's cost. Where the two languages differ, `writtenOut()` still keeps the device's locale for
+text that's drawn but never read, because its element has a label. The system fills a running bar in
+the device's direction, so a face mirrors it where Salah reads the other way.
+[`WidgetLanguageTests`](../SalahIOSTests/WidgetLanguageTests.swift) draw each face in each language
+on devices set to others.
+
+[`IOSWidgetPublisher`](../SalahIOS/Data/Widgets/IOSWidgetPublisher.swift) asks for a reload only
+when something a face shows has changed, or when a size has run out of entries. No face shows an
+alert. A place counts by its name, its time zone and the times of today and the next two days, so a
+move that changes none of them reloads nothing. A size that has run out can only ask the person to
+open Salah. So the app looks for one when it's opened, and only then: iOS can turn down a reload
+that the app asks for in the background, and the size would go on asking. Each size notes when its
+last two timelines end, because a reload that iOS stops leaves the one before on the screen. For the
+same reason the next opening asks once more. Changes within a second go out together, and the app
+keeps itself running until they have. While Salah is open it covers the widgets, so it publishes at
+most every 20 seconds, and at once when it leaves the foreground. Only the Home Screen's faces show
+a playing recording and its Stop; the Lock Screen's keep the schedule.
+
 [`IOSActivityCoordinator`](../SalahIOS/Data/Activities/IOSActivityCoordinator.swift)
 starts relevant prayer Live Activities while the app is foregrounded. Activity content
 contains its own validity deadline. iOS suspends the app in the background, so past that

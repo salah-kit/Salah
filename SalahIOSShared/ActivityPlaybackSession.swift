@@ -38,7 +38,7 @@ nonisolated extension SharedValue where Value == IOSPlaybackSession {
 nonisolated enum IOSSurfaceTimeline {
   static func make(
     settings: SalahSettings?, session: IOSPlaybackSession?, now: Date,
-    cadence: SalahWidgetTimeline.Cadence = .steps
+    cadence: SalahWidgetTimeline.Cadence
   ) -> SalahWidgetTimeline {
     let normal = SalahWidgetTimeline.make(
       settings: settings, playback: nil, now: now, cadence: cadence)
@@ -47,7 +47,7 @@ nonisolated enum IOSSurfaceTimeline {
 
   /// A Stop during schedule calculation must be observed before publishing a new archive.
   static func makeForPublication(
-    settings: SalahSettings?, now: Date, cadence: SalahWidgetTimeline.Cadence = .steps,
+    settings: SalahSettings?, now: Date, cadence: SalahWidgetTimeline.Cadence,
     loadSession: () -> IOSPlaybackSession?,
     planSchedule: ((SalahSettings?, Date) -> SalahWidgetTimeline)? = nil
   ) -> SalahWidgetTimeline {
@@ -60,7 +60,8 @@ nonisolated enum IOSSurfaceTimeline {
   private static func applying(
     session: IOSPlaybackSession?, to normal: SalahWidgetTimeline, now: Date
   ) -> SalahWidgetTimeline {
-    guard let session, let playback = session.playing(at: now),
+    // The Lock Screen's faces have no Stop, so they keep the schedule.
+    guard normal.cadence != .accessory, let session, let playback = session.playing(at: now),
       let first = normal.entries.first, case .schedule(var display) = first.content
     else { return normal }
     display.playback = playback
@@ -88,13 +89,11 @@ nonisolated enum IOSSurfaceTimeline {
         Array(published.prefix(entryLimit - 1))
         + [SalahWidgetEntry(date: cut, content: .expired(display.settings))]
     }
-    let reload: SalahWidgetTimeline.Reload
-    if let last = published.last {
-      reload = .after(now.addingTimeInterval(max(1, last.date.timeIntervalSince(now) / 2)))
-    } else {
-      reload = normal.reload
-    }
+    // Before the timeline runs out, and no later than the schedule alone would ask.
+    var reload = now.addingTimeInterval(
+      max(1, published[published.count - 1].date.timeIntervalSince(now) / 2))
+    if case .after(let date) = normal.reload { reload = min(reload, date) }
     return SalahWidgetTimeline(
-      entries: published, reload: reload, planned: normal.planned, cadence: normal.cadence)
+      entries: published, reload: .after(reload), planned: normal.planned, cadence: normal.cadence)
   }
 }

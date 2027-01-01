@@ -1,18 +1,39 @@
 import Foundation
 import SalahWidgets
 @preconcurrency import UserNotifications
+import WidgetKit
 
 /// Publishes the settings the complications read: the mirror of the preferences, in the
 /// watch's own App Group, which the complications' timelines are calculated from.
 @MainActor
 struct WatchComplicationPublisher {
   var value: SharedValue<SalahSettings> = .settings
+  /// Whether a complication has run out. It's true for two openings of Salah each time one did,
+  /// because watchOS can stop the first reload.
+  var claimRunOut: () -> Bool = { SalahWidgetRunOut().claim() }
+  var reload: (_ kind: String) -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
 
-  /// Saves the mirror and reloads the complications when it changed. Before the iPhone sends
-  /// any preferences there's no mirror, and the complications ask for the iPhone.
+  /// Saves the mirror and reloads the complications when a change shows on them. Before the
+  /// iPhone sends any preferences there's no mirror, and the complications ask for the iPhone.
+  ///
+  /// Without such a change they reload only once one has run out, since that one asks the person
+  /// to open Salah. So only the publication `afterOpening` looks for one. watchOS can turn down what
+  /// Salah asks for in the background, and the complication would go on asking.
   @discardableResult
-  func publish(_ settings: SalahSettings?) throws -> Bool {
-    try value.save(settings, reloading: [WatchComplicationKind.prayer])
+  func publish(
+    _ settings: SalahSettings?, afterOpening: Bool = false, at now: Date = .now
+  ) throws -> Bool {
+    let published = value.load()
+    let changed = try value.save(settings)
+    let looksTheSame =
+      if let published, let settings {
+        published.looksTheSame(as: settings, at: now)
+      } else {
+        !changed
+      }
+    let hasRunOut = afterOpening && claimRunOut()
+    if !looksTheSame || hasRunOut { reload(WatchComplicationKind.prayer) }
+    return changed
   }
 }
 

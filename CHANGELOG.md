@@ -143,6 +143,8 @@ All notable changes to this project are documented here. The format follows
   prayer times are "مواقيت الصلاة", a prayer's time "enters" ("ذكّرني قبل دخول الوقت"), the
   app is named «صلاة» in its own sentences, and switches read "تشغيل" and "إيقاف".
 
+- On Apple Watch, the corner complication shows the countdown and then the prayer's name along the
+  edge, without the curved bar.
 - Document the release process in CONTRIBUTING, and point contributors to the checks that
   need a real Mac or a native speaker, which are open `help wanted` issues.
 
@@ -159,6 +161,13 @@ All notable changes to this project are documented here. The format follows
 - Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
   are being scheduled.
 - A background refresh on iPhone and iPad ends only once the alerts are scheduled.
+- Salah's widgets on iPhone, iPad and Apple Watch need far less processor time. iOS had recorded
+  the iPhone's for working too long, and a watch on a slow processor could stop its complications
+  before they were done. The rings and bars fill by themselves, and a setting that no widget
+  shows, such as an alert, doesn't redraw them.
+- Widgets and complications keep naming the right prayer when the system refreshes them hours late,
+  as it can at night, instead of asking for an update in the morning. When one does ask for it,
+  opening Salah updates it.
 - The Mac window title follows the selected language immediately. Settings switches with
   descriptions are centered beside both lines of text.
 - On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.

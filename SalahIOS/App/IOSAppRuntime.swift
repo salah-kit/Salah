@@ -33,7 +33,11 @@ final class IOSAppRuntime {
   let activities: IOSActivityCoordinator
   let watch: IOSWatchSync
   private(set) var widgetError: String?
-  @ObservationIgnored private let widgets = IOSWidgetPublisher()
+  @ObservationIgnored private let widgets: IOSWidgetPublisher
+  @ObservationIgnored private let holdToPublish: IOSSettledAction.Hold
+  @ObservationIgnored private lazy var publication = IOSSettledAction(
+    whileOpen: { [weak self] in self?.foreground == true }, hold: holdToPublish,
+    action: { [weak self] in self?.publishSettings() })
   @ObservationIgnored private let placeNamer: any IOSPlaceNaming
   @ObservationIgnored private var placeNameTask: Task<Void, Never>?
   @ObservationIgnored private var hadEnabledAlerts: Bool?
@@ -45,6 +49,8 @@ final class IOSAppRuntime {
   /// Whether the next activation follows a launch or a stay in the background, rather than a
   /// moment under Control Center or a system alert.
   @ObservationIgnored private var returning = true
+  /// Whether Salah was opened and hasn't published its settings since.
+  @ObservationIgnored private var wasOpened = false
   @ObservationIgnored private let isTesting: Bool
   @ObservationIgnored private let backgroundWork: IOSBackgroundWork
 
@@ -54,7 +60,9 @@ final class IOSAppRuntime {
     notifications: IOSNotificationService = IOSNotificationService(),
     activities: IOSActivityCoordinator = IOSActivityCoordinator(),
     watch: IOSWatchSync = IOSWatchSync(),
-    backgroundWork: IOSBackgroundWork = IOSBackgroundWork()
+    backgroundWork: IOSBackgroundWork = IOSBackgroundWork(),
+    widgets: IOSWidgetPublisher = IOSWidgetPublisher(),
+    holdToPublish: @escaping IOSSettledAction.Hold = IOSSettledAction.backgroundTime
   ) {
     store = IOSAppStore(repository: configuration.repository, now: configuration.now)
     location = IOSLocationService()
@@ -64,6 +72,8 @@ final class IOSAppRuntime {
     self.activities = activities
     self.watch = watch
     self.backgroundWork = backgroundWork
+    self.widgets = widgets
+    self.holdToPublish = holdToPublish
     isTesting = configuration.isTesting
     placeNamer = configuration.isTesting ? IOSFixturePlaceNamer() : IOSMapKitPlaceNamer()
     connect()
@@ -121,7 +131,8 @@ final class IOSAppRuntime {
     location.refreshAuthorization()
     if store.preferences.useCurrentLocation { location.requestLocation() }
     await notifications.refreshAuthorization()
-    publishSettings()
+    wasOpened = true
+    publication.request()
     unanswered = nil
     namePlace()
     watch.send(store.preferences)
@@ -142,6 +153,9 @@ final class IOSAppRuntime {
     let leavesForeground = foreground
     foreground = false
     if inBackground { returning = true }
+    // Widgets come into sight again, also in Notification Center and on the Lock Screen, where
+    // the scene is only inactive.
+    publication.finish()
     location.stopHeading()
     citySearch.cancel()
     if leavesForeground { submitBackgroundWork() }
@@ -186,7 +200,7 @@ final class IOSAppRuntime {
     if store.preferences.muteSounds { audio.stop() }
     audio.setVolume(store.preferences.playbackVolume)
     if !store.preferences.useCurrentLocation { location.cancelLocation() }
-    publishSettings()
+    publication.request()
     namePlace()
     watch.send(store.preferences)
     refreshTask?.cancel()
@@ -247,8 +261,9 @@ final class IOSAppRuntime {
     // Without a location there are no settings to publish. Before setup the widgets have none,
     // and when the stored settings can't be read, the published ones are still the user's.
     guard let settings = store.settings else { return }
+    defer { wasOpened = false }
     do {
-      try widgets.publish(settings)
+      try widgets.publish(settings, afterOpening: wasOpened)
       widgetError = nil
     } catch {
       widgetError = String(describing: error)
@@ -320,19 +335,23 @@ final class IOSAppRuntime {
   func registerBackgroundWork() {
     guard !isTesting else { return }
     backgroundWork.register { [weak self] identifier in
-      guard let self else { return }
-      // The next run first, so there is one even if iOS ends this one early.
-      self.submitBackgroundWork([identifier])
-      self.store.refresh()
-      // Ends an activity whose prayer has passed; a background wake never starts one.
-      // Without settings (preferences it couldn't read) it leaves the activity alone.
-      if let settings = self.store.settings {
-        await self.activities.refresh(settings: settings, isForeground: false)
-      }
-      await self.refreshNotifications()
-      self.publishSettings()
-      self.watch.send(self.store.preferences)
+      await self?.runBackgroundWork(identifier)
     }
+  }
+
+  /// What iOS runs Salah for when it grants one of its requests.
+  func runBackgroundWork(_ identifier: String) async {
+    // The next run first, so there is one even if iOS ends this one early.
+    submitBackgroundWork([identifier])
+    store.refresh()
+    // Ends an activity whose prayer has passed; a background wake never starts one.
+    // Without settings (preferences it couldn't read) it leaves the activity alone.
+    if let settings = store.settings {
+      await activities.refresh(settings: settings, isForeground: false)
+    }
+    await refreshNotifications()
+    publishSettings()
+    watch.send(store.preferences)
   }
 
   private func submitBackgroundWork(

@@ -285,16 +285,12 @@ private func localized(
 /// Every Live Activity region receives Salah's chosen language, not the host process language.
 struct IOSActivityEnvironment: ViewModifier {
   let state: SalahActivityAttributes.ContentState
-  /// The device's direction, which the activity replaces with its language's.
-  @Environment(\.layoutDirection) private var hostDirection
 
   func body(content: Content) -> some View {
     content
-      .environment(\.hostLayoutDirection, hostDirection)
       .environment(\.colorScheme, .dark)
-      .environment(\.locale, Locale(identifier: state.languageIdentifier))
       .environment(\.timeZone, TimeZone(identifier: state.timeZoneIdentifier) ?? .current)
-      .environment(\.layoutDirection, state.isRightToLeft ? .rightToLeft : .leftToRight)
+      .modifier(WidgetLanguage(chosen: Locale(identifier: state.languageIdentifier)))
   }
 }
 
