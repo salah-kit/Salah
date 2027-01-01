@@ -37,7 +37,7 @@ nonisolated final class IOSDuoPoseJourneys: XCTestCase {
     XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 4 of 6")
     tap("onboarding.reminders.continue", in: app)
     tap("onboarding.calculation.continue", in: app)
-    tap("onboarding.ready.start", in: app)
+    finishSetup(in: app, relaunch: journey.relaunch)
     require("today.nextPrayer", in: app)
     XCTAssertTrue(cityMatches("Makkah", label: require("today.location", in: app).label))
   }

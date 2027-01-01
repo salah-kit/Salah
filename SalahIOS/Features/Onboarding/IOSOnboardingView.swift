@@ -31,6 +31,40 @@ final class IOSOnboardingFlow {
       path.append(.step(.reminders))
     }
   }
+
+  /// What Start does: saves that setup is finished, then closes it. Without a place there's
+  /// nothing to start with, and setup goes back to choosing one.
+  func finish(in store: IOSAppStore, close: () -> Void) {
+    store.completeOnboarding()
+    if store.needsOnboarding {
+      path = [.step(.location)]
+    } else {
+      close()
+    }
+  }
+}
+
+extension View {
+  /// Covers the app with setup for as long as it's needed.
+  ///
+  /// Before setup was a sheet, it sometimes stayed on its last page after Start, finished and
+  /// saved, until the app was started again (#89). Why isn't known, but this sheet gets stuck the
+  /// same way when SwiftUI isn't told that the store has changed. So Start also calls `close`.
+  /// That counts up `closings`, a `State` of the view that shows setup, and makes the view ask
+  /// `isNeeded` again, whatever SwiftUI was told. A setup that's still needed stays.
+  func setupSheet(
+    isNeeded: @escaping @MainActor () -> Bool, closings: Binding<Int>,
+    @ViewBuilder setup: @escaping (_ close: @escaping () -> Void) -> some View
+  ) -> some View {
+    sheet(
+      isPresented: Binding(
+        get: {
+          _ = closings.wrappedValue
+          return isNeeded()
+        },
+        set: { _ in }),
+      content: { setup { closings.wrappedValue += 1 } })
+  }
 }
 
 /// First-run decisions share the production settings and platform services.
@@ -41,6 +75,8 @@ final class IOSOnboardingFlow {
 struct IOSOnboardingView: View {
   var presentation: IOSOnboardingPresentation = .fullScreen
   @Bindable var flow: IOSOnboardingFlow
+  /// Comes from `setupSheet`.
+  let close: () -> Void
 
   @Environment(IOSAppStore.self) private var store
   @Environment(IOSLocationService.self) private var locationService
@@ -339,9 +375,7 @@ struct IOSOnboardingView: View {
         }
       case .ready:
         primary(text("Start", "ابدأ"), id: "onboarding.ready.start") {
-          store.completeOnboarding()
-          // Without a place there's nothing to start with: back to choosing one.
-          if store.needsOnboarding { flow.path = [.step(.location)] }
+          flow.finish(in: store, close: close)
         }
       }
     }

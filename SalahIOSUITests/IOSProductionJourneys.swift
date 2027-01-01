@@ -20,7 +20,10 @@ nonisolated final class IOSProductionJourneys: XCTestCase {
     tap("onboarding.notification.continue", in: app)
     tap("onboarding.reminders.continue", in: app)
     tap("onboarding.calculation.continue", in: app)
-    tap("onboarding.ready.start", in: app)
+    finishSetup(in: app) {
+      app.terminate()
+      app.launch()
+    }
     require("today.nextPrayer", in: app)
     XCTAssertFalse(require("today.name", in: app).label.isEmpty)
     XCTAssertTrue(cityMatches("Makkah", label: require("today.location", in: app).label))

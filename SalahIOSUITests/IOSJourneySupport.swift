@@ -370,6 +370,25 @@ extension XCTestCase {
     return result
   }
 
+  /// Presses Start, which has to close setup. If setup stays, the log gets its page, and then what
+  /// the app opens when it's started again: that shows whether setup had been saved.
+  @MainActor
+  func finishSetup(in app: XCUIApplication, relaunch: () -> Void) {
+    tap("onboarding.ready.start", in: app)
+    if element("onboarding.ready.start", in: app).waitForNonExistence(timeout: 10) { return }
+    continueAfterFailure = true
+    XCTFail("Setup stayed after Start.\n\(app.debugDescription)")
+    relaunch()
+    // On iPad, Today is there behind setup too.
+    let opened =
+      element("onboarding.progress", in: app).waitForExistence(timeout: 30)
+      ? "setup again, so setup hadn't been saved"
+      : element("today.location", in: app).exists
+        ? "Today, so setup had been saved" : "neither Today nor setup"
+    continueAfterFailure = false
+    XCTFail("Started again, the app opens \(opened).\n\(app.debugDescription)")
+  }
+
   /// Apple Maps returns the city's English exonym, Mecca, for a Makkah query.
   /// Both names identify the same result; arbitrary first results remain rejected.
   @MainActor
