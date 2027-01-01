@@ -61,13 +61,15 @@ final class WatchAppRuntime {
   }
 
   /// Salah is on screen: plan the adhan and catch up with what arrived while it was away. A
-  /// complication that has run out asks for this, and gets its new times here.
+  /// complication that has run out asks for this, and gets its new times here. Raising the wrist
+  /// calls this as well, and doesn't count as opening Salah.
   func activate() {
+    let isOpening = !isActive
     isActive = true
     store.refresh()
     replan(catchingUp: true)
     adhan.resync()
-    publishComplications(afterOpening: true)
+    publishComplications(afterOpening: isOpening)
     receiver.sessionActivated()
   }
 

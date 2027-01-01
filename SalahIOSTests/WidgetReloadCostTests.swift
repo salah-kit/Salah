@@ -40,7 +40,7 @@ struct WidgetReloadCostTests {
       countryCode: country, name: name)
   }
 
-  static func settings(at place: PrayerLocation) throws -> SalahSettings {
+  nonisolated static func settings(at place: PrayerLocation) throws -> SalahSettings {
     var preferences = IOSPreferences()
     preferences.location = place
     return try #require(preferences.mirror)
@@ -173,12 +173,13 @@ struct WidgetReloadCostTests {
 }
 
 /// What the widget shows while iOS doesn't reload it. It reloads when it sees fit, and at night
-/// or in Low Power Mode that can be hours after it was asked.
+/// or in Low Power Mode that can be hours after it was asked. These plan thousands of timelines,
+/// so they run beside each other.
 @Suite("iOS widget without a reload")
-struct WidgetWithoutReloadTests {
+nonisolated struct WidgetWithoutReloadTests {
   /// What a size shows, and how long it's promised to stay right by itself. It's written down here
   /// and not read from the size's cadence, which would agree with anything.
-  nonisolated struct Promise: Sendable {
+  struct Promise: Sendable {
     let family: WidgetFamily
     let hours: Double
     /// The day's date and times, which turn over at midnight.
@@ -186,7 +187,7 @@ struct WidgetWithoutReloadTests {
     /// The last minutes before a prayer.
     let showsApproach: Bool
 
-    @MainActor var cadence: SalahWidgetTimeline.Cadence {
+    var cadence: SalahWidgetTimeline.Cadence {
       IOSPrayerWidgetProvider.cadence(for: family)
     }
     /// Every size counts up after a prayer.
@@ -197,14 +198,14 @@ struct WidgetWithoutReloadTests {
     }
   }
 
-  nonisolated static let promises = [
+  static let promises = [
     Promise(family: .systemSmall, hours: 15, listsDay: true, showsApproach: true),
     Promise(family: .systemExtraLarge, hours: 14, listsDay: true, showsApproach: true),
     Promise(family: .accessoryRectangular, hours: 12, listsDay: false, showsApproach: false),
   ]
 
   /// Every fifth day of a year, at a time of day that moves through all of them.
-  nonisolated static let moments: [Date] = stride(from: 0, to: 365, by: 5).map { day in
+  static let moments: [Date] = stride(from: 0, to: 365, by: 5).map { day in
     let seconds: Int = 1_780_272_000 + day * 86_400 + (day * 12_929) % 86_400
     return Date(timeIntervalSince1970: TimeInterval(seconds))
   }
@@ -335,10 +336,13 @@ struct WidgetWithoutReloadTests {
   }
 
   /// A new setting reloads the widget at any hour of the day, and the timelines that follow last
-  /// through a night in which iOS reloads nothing from nine to nine. Afternoons where the sun sets
-  /// late are the hardest: everything after it has to fit as well. Vigo lies so far west in its
-  /// time zone that some of its tails would end between eight and nine. The extra-large face isn't
-  /// here, because its tail is longer than any night.
+  /// through a night in which iOS reloads nothing from nine to nine. They also do when the reload
+  /// before that night comes four hours late, and falls into it only for this reason.
+  ///
+  /// Afternoons where the sun sets late are the hardest: everything after it has to fit as well, and
+  /// for Hanafis Asr is an hour later. An adhan, or someone who opens Salah, reloads the widget right
+  /// after a prayer began, and then the count-up takes an entry too. Vigo lies so far west in its
+  /// time zone that some of its tails would end between eight and nine.
   @Test(arguments: [
     WidgetReloadCostTests.places[1],
     place("Madrid", 40.4168, -3.7038, "Europe/Madrid", "ES"),
@@ -346,28 +350,37 @@ struct WidgetWithoutReloadTests {
     place("Vigo", 42.2406, -8.7207, "Europe/Madrid", "ES"),
   ])
   func anExtraReloadLastsUntilTheMorning(place: PrayerLocation) throws {
-    let schedule = try WidgetReloadCostTests.settings(at: place).schedule
+    var settings = try WidgetReloadCostTests.settings(at: place)
+    settings.calculation.parameters.madhab = .hanafi
+    let schedule = settings.schedule
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = place.timeZone
     let morning = DateComponents(hour: 9, minute: 0, second: 0)
-    for promise in Self.promises where promise.family != .systemExtraLarge {
+    for promise in Self.promises {
       for month in 1...12 {
-        let day = CivilDay(year: 2026, month: month, day: 18).start(in: place.timeZone)
+        let day = CivilDay(year: 2026, month: month, day: 18)
+        let prayers = try #require(schedule.day(day).day).events.filter(\.kind.isPrayer)
+        let starts =
+          stride(from: 9, through: 21, by: 2).map {
+            day.start(in: place.timeZone).addingTimeInterval($0 * 3_600)
+          } + prayers.map { $0.time.addingTimeInterval(5 * 60) }
         // Two reloads in one afternoon often ask for the same one in the evening.
         var seen: Set<Date> = []
-        for hour in 9...21 {
-          var now = day.addingTimeInterval(Double(hour) * 3_600)
+        for start in starts {
+          var now = start
           while seen.insert(now).inserted {
             let timeline = try promise.cadence.plan(schedule, from: now)
             try #require(timeline.reloadDate > now)
+            for hoursLate in [0.0, 4] {
+              var next = timeline.reloadDate.addingTimeInterval(hoursLate * 3_600)
+              if !(9..<21).contains(calendar.component(.hour, from: next)) {
+                next = try #require(
+                  calendar.nextDate(after: next, matching: morning, matchingPolicy: .nextTime))
+              }
+              #expect(next <= timeline.validUntil, "\(promise.family) made at \(now)")
+            }
             now = timeline.reloadDate
-            guard !(9..<21).contains(calendar.component(.hour, from: now)) else { continue }
-            let next = try #require(
-              calendar.nextDate(after: now, matching: morning, matchingPolicy: .nextTime))
-            #expect(
-              next <= timeline.validUntil,
-              "\(promise.family) in month \(month), from \(hour) o'clock")
-            break
+            guard (9..<21).contains(calendar.component(.hour, from: now)) else { break }
           }
         }
       }
@@ -375,7 +388,10 @@ struct WidgetWithoutReloadTests {
   }
 
   /// In some Junes the sky never gets dark enough for Isha and Fajr, and without an adjustment the
-  /// schedule doesn't know them. The widget still asks for a few reloads a day, each later than now.
+  /// schedule doesn't know them, nor what comes next from Maghrib to sunrise. In Tromsø the sun
+  /// doesn't set either, and it knows only the time between Dhuhr and Asr. The widget still asks for
+  /// a few reloads a day, each later than now. Where a face has no times to show, it gets no entry
+  /// but for a new day.
   @Test func aDayWithoutIshaAndFajrTakesFewReloads() throws {
     for place in [
       WidgetReloadCostTests.places[1],
@@ -391,15 +407,46 @@ struct WidgetWithoutReloadTests {
           let timeline = try promise.cadence.plan(settings.schedule, from: now)
           try #require(timeline.reloadDate > now)
           #expect(timeline.validUntil > timeline.reloadDate)
+          for (before, entry) in zip(timeline.entries, timeline.entries.dropFirst().dropLast())
+          where !Self.knowsTimes(before) && !Self.knowsTimes(entry) {
+            let midnight = CivilDay(containing: entry.date, in: place.timeZone)
+              .start(in: place.timeZone)
+            #expect(entry.date == midnight, "\(promise.family) from \(now)")
+          }
           now = timeline.reloadDate
           reloads += 1
         }
-        #expect(reloads <= 3 * 7, "\(promise.family)")
+        #expect(
+          reloads <= 3 * (promise.family == .systemExtraLarge ? 5 : 2) + 1, "\(promise.family)")
       }
     }
   }
 
-  nonisolated static func place(
+  /// That night in London: a face asks for the next timeline when it stops knowing what comes next.
+  /// From then on it asks only once it knows times again, because midnight changes nothing.
+  @Test func aNightWithoutKnownTimesTakesOneReload() throws {
+    var settings = try WidgetReloadCostTests.settings(at: WidgetReloadCostTests.places[1])
+    settings.calculation.parameters.highLatitudeRule = .disabled
+    let schedule = settings.schedule
+    let today = CivilDay(year: 2026, month: 6, day: 18)
+    let maghrib = try #require(schedule.day(today).day?.events.last)
+    let sunrise = try #require(schedule.day(today.adding(days: 1)).day?.events.first)
+    try #require(maghrib.kind == .maghrib && sunrise.kind == .sunrise)
+    for promise in Self.promises {
+      let evening = try promise.cadence.plan(
+        schedule, from: maghrib.time.addingTimeInterval(-3_600))
+      #expect(evening.reloadDate == maghrib.time, "\(promise.family)")
+      let night = try promise.cadence.plan(schedule, from: maghrib.time)
+      #expect(night.reloadDate > sunrise.time, "\(promise.family)")
+    }
+  }
+
+  private static func knowsTimes(_ entry: PrayerTimeline.Entry) -> Bool {
+    guard case .schedule(let state) = entry.state else { return false }
+    return state.prayerState != nil
+  }
+
+  static func place(
     _ name: String, _ latitude: Double, _ longitude: Double, _ zone: String, _ country: String
   ) -> PrayerLocation {
     PrayerLocation(

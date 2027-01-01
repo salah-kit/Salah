@@ -179,18 +179,24 @@ kind of face:
   one. It keeps the prayer, its time, the countdown and the list right when iOS reloads late, as it
   can at night. It leaves out the approach, the count-up and the sun's steps.
 
-The extension asks for the next timeline where the tail begins: three or four times a day, and
-about five times for the extra-large face. From there the tail lasts at least nine hours, and when
-that's between nine in the evening and midnight, until nine in the morning. Where it would be
-shorter, as after a setting changed on a summer afternoon, the detailed part ends after the first
-event instead of the second. In the far north, where several events can follow each other within a
-few hours, a tail can still be shorter. Where the schedule stops knowing the next event, as in a
-London June without an adjustment for high latitudes, the detailed part ends too.
+The extension asks for the next timeline where the tail begins: three or four times a day, and about
+five times for the extra-large face. From there the tail lasts at least nine hours. When that's at
+five in the afternoon or later, it lasts until nine in the morning, because iOS can be hours late
+and then reload nothing all night. Where it would be shorter, as after a setting changed on a summer
+afternoon, the detailed part ends after the first event instead of the second, or with the count-up
+that was running. In the far north, where several events can follow each other within a few hours, a
+tail can still be shorter.
+
+Where the schedule stops knowing the next event, as in a London June without an adjustment for high
+latitudes, the detailed part ends too. Until it knows one again, a face has nothing to show that
+changes, so those hours take no entries but one at midnight, and no reload.
 
 [`WidgetReloadCostTests`](../SalahIOSTests/WidgetReloadCostTests.swift) multiplies the entries by
 how often iOS 27 drew them, and fails when a reload outgrows its budget. It also plans days through
 a year in Cairo, London and Jakarta, with reloads on time and with none from nine in the evening to
-nine in the morning, and fails when a face is wrong, has run out or reloads too often.
+nine in the morning, and fails when a face is wrong, has run out or reloads too often. Extra reloads
+at any hour and right after a prayer began are followed by such a night too, in places where the sun
+sets late, and with every reload four hours late.
 
 In the iPhone simulator, on a Mac's slow cores, one reload of all six iPhone sizes takes 7 seconds of
 processor time when the Home Screen is tinted and the phone was just locked, and 10 with Salah in
@@ -226,12 +232,14 @@ when something a face shows has changed, or when a size has run out of entries. 
 alert. A place counts by its name, its time zone and the times of today and the next two days, so a
 move that changes none of them reloads nothing. A size that has run out can only ask the person to
 open Salah. So the app looks for one when it's opened, and only then: iOS can turn down a reload
-that the app asks for in the background, and the size would go on asking. Each size notes when its
-last two timelines end, because a reload that iOS stops leaves the one before on the screen. For the
-same reason the next opening asks once more. Changes within a second go out together, and the app
-keeps itself running until they have. While Salah is open it covers the widgets, so it publishes at
-most every 20 seconds, and at once when it leaves the foreground. Only the Home Screen's faces show
-a playing recording and its Stop; the Lock Screen's keep the schedule.
+that the app asks for in the background, and the size would go on asking. Coming back from
+Notification Center, Control Center or a system alert counts as an opening as well, because the
+widgets can have been in sight. Each size notes when its last two timelines end, because a reload
+that iOS stops leaves the one before on the screen. For the same reason the next opening asks once
+more. Changes within a second go out together, and the app keeps itself running until they have.
+While Salah is open it covers the widgets, so it publishes at most every 20 seconds, and at once
+when it leaves the foreground. Only the Home Screen's faces show a playing recording and its Stop;
+the Lock Screen's keep the schedule.
 
 [`IOSActivityCoordinator`](../SalahIOS/Data/Activities/IOSActivityCoordinator.swift)
 starts relevant prayer Live Activities while the app is foregrounded. Activity content

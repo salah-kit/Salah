@@ -117,18 +117,19 @@ the countdown comes first). They calculate their own timeline with SalahWidgets'
 `PrayerTimelineBuilder`, through the timeline the iPhone's widgets use
 ([`SalahWidgetTimeline`](../Shared/SalahWidgetTimeline.swift)).
 
-watchOS draws each entry of the rectangular face two dozen times and stops a reload that
-takes longer than 30 seconds, so the countdown, the ring and the bar are timers that the
-system runs, and an entry is planned only where a prayer starts or has started, and for the
-rectangle also where it comes near. After the next two events it's one entry for each event, which
-keeps the faces right when a reload comes late: for at least nine hours, and until nine in the
-morning when the reload is asked for at nine in the evening or later. Where that wouldn't fit, it
-begins after the first event. A face that has run out asks the person to open Salah. Opening it
-reloads the complications, and the next opening does so once more, because watchOS can stop a
-reload. A start in the background leaves that to the next opening, because watchOS can turn down a
-reload that Salah asks for there. The entries' relevance raises the Smart Stack's card from 15
-minutes before a prayer until 15 minutes after it begins; the one entry for each later event
-doesn't. A tap opens the first page.
+watchOS draws each entry of the rectangular face two dozen times and stops a reload that takes
+longer than 30 seconds, so the countdown, the ring and the bar are timers that the system runs, and
+an entry is planned only where a prayer starts or has started, and for the rectangle also where it
+comes near. After the next two events it's one entry for each event, which keeps the faces right
+when a reload comes late: for at least nine hours, and until nine in the morning when the reload is
+asked for at five in the afternoon or later. Where that wouldn't fit, it begins after the first
+event, or when the count-up that's running ends. A face that has run out asks the person to open
+Salah. Opening it reloads the complications, and the next opening does so once more, because watchOS
+can stop a reload. Raising the wrist while Salah is on the screen isn't an opening. A start in the
+background leaves that to the next opening, because watchOS can turn down a reload that Salah asks
+for there. The entries' relevance raises the Smart Stack's card from 15 minutes before a prayer
+until 15 minutes after it begins; the one entry for each later event doesn't. A tap opens the first
+page.
 
 ## Verification boundaries
 

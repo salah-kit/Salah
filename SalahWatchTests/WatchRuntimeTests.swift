@@ -193,6 +193,8 @@ struct WatchRuntimeTests {
         WatchFixtures.preferences { $0.duaEnabled.toggle() }, sentAt: "2026-10-12T14:20:00Z"))
     #expect(runtime.store.preferences.duaEnabled != preferences.duaEnabled, "It published again")
     #expect(reloads.reloads.count == 2)
+    runtime.activate()
+    #expect(reloads.reloads.count == 2, "The wrist went down and up again")
     leave(runtime)
     runtime.activate()
     #expect(reloads.reloads.count == 3, "watchOS can stop a reload, so it's asked once more")

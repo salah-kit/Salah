@@ -67,7 +67,7 @@ nonisolated struct SalahWidgetTimeline: Sendable {
   /// the system is asked for the next timeline where it ends. The tail after it has one entry for
   /// each event that begins and each new day, so the name, the time, the countdown and the list
   /// stay right for at least nine hours more, and until nine in the morning where the system was
-  /// asked at nine in the evening or later. It leaves out a prayer's approach, the count-up after
+  /// asked at five in the afternoon or later. It leaves out a prayer's approach, the count-up after
   /// it and the sun's steps. Only in the far north, where several events can follow each other
   /// within a few hours, is a tail sometimes shorter.
   ///
@@ -79,9 +79,9 @@ nonisolated struct SalahWidgetTimeline: Sendable {
       /// To its end: the timeline has no tail, and reloads halfway.
       case throughout
       /// Until this many events have begun and given way to the next countdown, or the schedule no
-      /// longer knows what comes next. It ends one event earlier where the tail would otherwise be
-      /// too short for a night, and the sun's steps end it where the entries left are just enough
-      /// for the tail.
+      /// longer knows what comes next. Where the tail would otherwise be too short for a night, it
+      /// ends an event earlier, or before the next event, with the count-up that runs now. The
+      /// sun's steps end it where the entries left are just enough for the tail.
       case events(Int)
     }
 
@@ -131,7 +131,7 @@ nonisolated struct SalahWidgetTimeline: Sendable {
     /// For the iPad's extra-large face, whose sun stands still between entries. In half an hour
     /// it moves about its own width.
     static let sunArc = Cadence(
-      listsDay: true, detail: .events(2), sunStandsStill: .seconds(30 * 60), entryLimit: 17)
+      listsDay: true, detail: .events(2), sunStandsStill: .seconds(30 * 60), entryLimit: 18)
   }
 
   /// The entries, in date order.
@@ -271,9 +271,9 @@ nonisolated struct SalahWidgetTimeline: Sendable {
 }
 
 nonisolated extension SalahWidgetTimeline.Cadence {
-  /// The entries the sun's steps leave for the tail: where it begins, five events or new days, and
+  /// The entries the sun's steps leave for the tail: where it begins, six events or new days, and
   /// the one that says the times need updating.
-  private static let tailAfterSteps = 7
+  private static let tailAfterSteps = 8
 
   /// The timeline from `now`: every change until the detail ends, then the tail.
   func plan(
@@ -283,25 +283,25 @@ nonisolated extension SalahWidgetTimeline.Cadence {
       schedule: schedule, policy: policy, strategy: strategy, includeDayBoundaries: listsDay,
       limit: entryLimit
     ).timeline(from: now)
-    guard case .events(let count) = detail, let end = detailEnd(of: planned, after: count) else {
-      return planned
+    guard case .events(let count) = detail else { return planned }
+    var whole = planned
+    for events in stride(from: count, through: 0, by: -1) {
+      guard let end = detailEnd(of: planned, after: events) else { continue }
+      whole = try adding(tailFrom: end, to: planned, of: schedule)
+      let leastEnd = Self.leastEnd(after: whole.reloadDate, in: schedule.location.timeZone)
+      if whole.validUntil >= leastEnd { break }
     }
-    let whole = try adding(tailFrom: end, to: planned, of: schedule)
-    guard whole.validUntil < Self.leastEnd(after: whole.reloadDate, in: schedule.location.timeZone),
-      count > 1, let earlier = detailEnd(of: planned, after: count - 1)
-    else { return whole }
-    return try adding(tailFrom: earlier, to: planned, of: schedule)
+    return whole
   }
 
   /// How long the tail should last at least, when the timeline asks for its reload at `reload`:
-  /// nine hours, and from nine in the evening on until nine in the morning. Someone who changes a
-  /// setting on a summer afternoon gets a timeline that asks late in the evening, and the system
-  /// may reload nothing before the morning.
+  /// nine hours, and from five in the afternoon on until nine in the morning. The system can be
+  /// hours late, and when that takes it into the night, it may reload nothing before the morning.
   private static func leastEnd(after reload: Date, in zone: TimeZone) -> Date {
     let enough = reload.addingTimeInterval(9 * 3_600)
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
-    guard calendar.component(.hour, from: reload) >= 21,
+    guard calendar.component(.hour, from: reload) >= 17,
       let morning = calendar.nextDate(
         after: reload, matching: DateComponents(hour: 9), matchingPolicy: .nextTime)
     else { return enough }
@@ -341,21 +341,27 @@ nonisolated extension SalahWidgetTimeline.Cadence {
   /// countdown, or before that where the schedule stops knowing what comes next, as in a June
   /// without Isha. `nil` when the entries end first.
   ///
+  /// With a `count` of zero that's the next entry that isn't a count-up: the end of one that runs
+  /// now, or else, for a size that shows it, where the next prayer comes near.
+  ///
   /// In the far north, sunrise can come so soon after Fajr that it begins during Fajr's count-up,
   /// so more than `count` may have begun by then.
   private func detailEnd(of planned: PrayerTimeline, after count: Int) -> Date? {
     var begun = 0
-    for entry in planned.entries.dropFirst() {
-      guard case .schedule(let state) = entry.state else { return nil }
-      guard let prayers = state.prayerState else { return entry.date }
+    for (before, entry) in zip(planned.entries, planned.entries.dropFirst().dropLast()) {
+      guard let prayers = entry.prayers else {
+        // A night without known times goes on past midnight.
+        if before.prayers != nil { return entry.date }
+        continue
+      }
       if prayers.previous?.time == entry.date { begun += 1 }
       if begun >= count, prayers.justStarted == nil { return entry.date }
     }
     return nil
   }
 
-  /// `entries` with the stretches longer than `longest` divided evenly, where the sun is up:
-  /// from Fajr to Isha.
+  /// `entries` with the stretches longer than `longest` divided evenly, where the sun is up: from
+  /// Fajr to Isha. Without known times a face draws no sun.
   private func filled(
     _ entries: [PrayerTimeline.Entry], until end: Date, atMost longest: Duration,
     in schedule: PrayerSchedule
@@ -364,11 +370,9 @@ nonisolated extension SalahWidgetTimeline.Cadence {
     var filled: [PrayerTimeline.Entry] = []
     for (index, entry) in entries.enumerated() {
       filled.append(entry)
-      guard case .schedule(let state) = entry.state, state.prayerState?.next?.kind != .fajr else {
-        continue
-      }
-      let next = index + 1 < entries.count ? entries[index + 1].date : end
-      let stretch = next.timeIntervalSince(entry.date)
+      guard let next = entry.prayers?.next, next.kind != .fajr else { continue }
+      let change = index + 1 < entries.count ? entries[index + 1].date : end
+      let stretch = change.timeIntervalSince(entry.date)
       let parts = Int((stretch / longest).rounded(.up))
       for part in 1..<max(1, parts) {
         let date = entry.date.addingTimeInterval(stretch * Double(part) / Double(parts))
@@ -386,10 +390,15 @@ nonisolated extension SalahWidgetTimeline.Cadence {
 }
 
 nonisolated extension PrayerTimeline.Entry {
+  /// The prayers around this entry; `nil` where the schedule knows none, and in the last entry.
+  fileprivate var prayers: PrayerState? {
+    guard case .schedule(let state) = state else { return nil }
+    return state.prayerState
+  }
+
   /// Whether a prayer comes near or has just started.
   fileprivate var isNearAPrayer: Bool {
-    guard case .schedule(let state) = state, let prayers = state.prayerState else { return false }
-    return prayers.isApproaching || prayers.justStarted != nil
+    prayers?.isApproaching == true || prayers?.justStarted != nil
   }
 }
 
