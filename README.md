@@ -322,9 +322,10 @@ Salah's [website](https://salah-kit.github.io/Salah/) has its
 
 ## Status and versioning
 
-Salah 1.0.0 is in the App Store for iPhone, iPad, Apple Watch and Mac. It uses SalahKit
-0.4.1. The [project settings](project.yml) give the version and build number in
-development, and the [changelog](CHANGELOG.md) records each change.
+Salah 1.0.0 is in the App Store for iPhone, iPad, Apple Watch and Mac. `main` is version
+1.1.0, which isn't released yet, and uses SalahKit 0.4.1. The
+[project settings](project.yml) give the build number, and the [changelog](CHANGELOG.md)
+records each change.
 
 The simulator build and test commands are in
 [CONTRIBUTING.md](CONTRIBUTING.md#ios-and-ipados). The
