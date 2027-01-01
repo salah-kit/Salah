@@ -28,13 +28,13 @@ nonisolated final class IOSDuoPoseJourneys: XCTestCase {
     XCTContext.runActivity(named: "Open iPhone Duo in Device Hub") { _ in
       XCTAssertTrue(sheet.waitForExistence(timeout: 90))
     }
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 3 of 6")
+    requireStep(3, in: app)
     tap("onboarding.notification.continue", in: app)
     require("onboarding.reminders.continue", in: app)
     XCTContext.runActivity(named: "Close iPhone Duo in Device Hub") { _ in
       XCTAssertTrue(sheet.waitForNonExistence(timeout: 90))
     }
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 4 of 6")
+    requireStep(4, in: app)
     tap("onboarding.reminders.continue", in: app)
     tap("onboarding.calculation.continue", in: app)
     finishSetup(in: app, relaunch: journey.relaunch)

@@ -268,6 +268,18 @@ extension XCTestCase {
     return false
   }
 
+  /// Waits until setup shows step `number`. While the next page slides in, the one before is
+  /// still there, and its step can be the first that's found.
+  @MainActor
+  func requireStep(
+    _ number: Int, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let progress = element("onboarding.progress", in: app)
+    XCTAssertTrue(
+      waitUntil { progress.exists && progress.label == "Step \(number) of 6" },
+      "Setup doesn't show step \(number).\n\(app.debugDescription)", file: file, line: line)
+  }
+
   @MainActor
   func back(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     // Beside iPhone Duo's vertical bar, Back leaves the navigation bar for the side bar.

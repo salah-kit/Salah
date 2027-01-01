@@ -157,16 +157,16 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     defer { app.terminate() }
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 1 of 6")
+    requireStep(1, in: app)
     tap("onboarding.continue", in: app)
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 2 of 6")
+    requireStep(2, in: app)
     back(in: app)
     require("onboarding.continue", in: app)
     tap("onboarding.continue", in: app)
     tap("onboarding.location.chooseCity", in: app)
     selectCity("Makkah, Saudi Arabia", matching: "Makkah", in: app)
 
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 3 of 6")
+    requireStep(3, in: app)
     // Back to Location keeps the city, and goes on with it.
     back(in: app)
     require("onboarding.location.chooseCity", in: app)
@@ -177,10 +177,11 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     require("onboarding.notification.allow", in: app)
     capture("iPhone-English-Onboarding-Alert-Modes", in: app)
     tap("onboarding.notification.silent", in: app)
-    XCTAssertFalse(element("onboarding.notification.allow", in: app).exists)
+    XCTAssertTrue(
+      element("onboarding.notification.allow", in: app).waitForNonExistence(timeout: 10))
     tap("onboarding.notification.continue", in: app)
 
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 4 of 6")
+    requireStep(4, in: app)
     require("onboarding.reminders.kinds", in: app)
     XCTAssertFalse(springboard.alerts.firstMatch.exists, "Silent asks for no permission")
     capture("iPhone-English-Onboarding-Reminders", in: app)
@@ -190,7 +191,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     tap("onboarding.notification.continue", in: app)
     tap("onboarding.reminders.continue", in: app)
 
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 5 of 6")
+    requireStep(5, in: app)
     tap("onboarding.calculation.all", in: app)
     // iPhone Duo puts Done at the sheet's side, outside its navigation bar. Tap it directly: a
     // list-reveal swipe can dismiss the sheet.
@@ -200,7 +201,7 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
     done.tap()
     XCTAssertTrue(done.waitForNonExistence(timeout: 10), "Done dismisses the calculation sheet")
     tap("onboarding.calculation.continue", in: app)
-    XCTAssertEqual(require("onboarding.progress", in: app).label, "Step 6 of 6")
+    requireStep(6, in: app)
     finishSetup(in: app, relaunch: journey.relaunch)
 
     require("today.nextPrayer", in: app)
@@ -318,7 +319,8 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
 
     app.activate()
     require("onboarding.reminders.continue", in: app)
-    XCTAssertFalse(element("onboarding.notification.continueWithout", in: app).exists)
+    XCTAssertTrue(
+      element("onboarding.notification.continueWithout", in: app).waitForNonExistence(timeout: 10))
     tap("onboarding.reminders.continue", in: app)
     capture("iPhone-English-Onboarding-Recovered-From-System-Settings", in: app)
     tap("onboarding.calculation.continue", in: app)
