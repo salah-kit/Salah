@@ -52,7 +52,9 @@ struct TVSettingsPage: View {
         TVChoicePage(
           title: store.names.name(of: kind),
           options: IOSPreferences.adjustmentMinutes.map {
-            .init(value: $0, title: copy.signedMinutes($0))
+            .init(
+              value: $0, title: copy.signedMinutes($0),
+              spoken: SalahText.spokenMinutes($0, locale: store.locale))
           },
           selected: store.preferences.adjustments.settingsMinutes(for: kind)
         ) { minutes in
@@ -118,6 +120,8 @@ struct TVChoicePage<Value: Hashable>: View {
   struct Option: Identifiable {
     var value: Value
     var title: String
+    /// What VoiceOver says for the title, where it's an amount that its unit shortens.
+    var spoken: String? = nil
     var detail: String? = nil
     var id: Value { value }
   }
@@ -127,6 +131,7 @@ struct TVChoicePage<Value: Hashable>: View {
   let selected: Value
   var footer: String? = nil
   let select: (Value) -> Void
+  @Environment(\.locale) private var locale
   @FocusState private var focused: Value?
 
   var body: some View {
@@ -139,6 +144,8 @@ struct TVChoicePage<Value: Hashable>: View {
             HStack(spacing: 24) {
               VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: option.title)
+                  .accessibilityLabel(
+                    option.spoken ?? SalahText.spokenMinus(option.title, locale: locale))
                 if let detail = option.detail {
                   Text(verbatim: detail)
                     .font(.caption)
@@ -327,12 +334,12 @@ struct TVAdjustmentsPage: View {
       ForEach(PrayerKind.allCases, id: \.self) { kind in
         NavigationLink(value: TVSettingsRoute.adjustment(kind)) {
           HStack {
+            let minutes = store.preferences.adjustments.settingsMinutes(for: kind)
             Text(verbatim: store.names.name(of: kind))
             Spacer()
-            Text(
-              verbatim: copy.signedMinutes(store.preferences.adjustments.settingsMinutes(for: kind))
-            )
-            .foregroundStyle(.secondary)
+            Text(verbatim: copy.signedMinutes(minutes))
+              .foregroundStyle(.secondary)
+              .accessibilityLabel(SalahText.spokenMinutes(minutes, locale: store.locale))
           }
         }
       }

@@ -249,6 +249,48 @@ nonisolated final class TVCoreJourneys: XCTestCase {
     XCTAssertTrue(element("settings.madhab", in: app).label.contains("Hanafi"))
   }
 
+  /// VoiceOver's voices leave a minus sign out, so a prayer moved earlier and a Hijri date moved
+  /// back say theirs in words, on the page to choose from and in the row that shows the choice.
+  @MainActor
+  func testAnEarlierPrayerAndDateSayTheirMinusInWords() throws {
+    var journey = TVJourneyApp()
+    journey.route = "settings"
+    journey.launch()
+    let app = journey.app
+    continueAfterFailure = true
+
+    /// Chooses the option next to the page's own, above it: one less.
+    func chooseOneLess(_ shown: String, spoken: String) throws {
+      let option = app.buttons.matching(NSPredicate(format: "label IN %@", [shown, spoken]))
+        .firstMatch
+      moveFocus(.up, to: option, in: app, maximumPresses: 3)
+      remote.press(.select)
+      XCTAssertTrue(waitUntil { option.isSelected }, "\(spoken) wasn't selected")
+      XCTAssertEqual(option.label, spoken)
+      try assertEveryMinusIsAWord(in: app)
+    }
+
+    moveFocus(.down, to: element("settings.adjustments", in: app), in: app)
+    remote.press(.select)
+    let fajr = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fajr")).firstMatch
+    moveFocus(.down, to: fajr, in: app, maximumPresses: 3)
+    remote.press(.select)
+    try chooseOneLess("−1 min", spoken: "minus 1 minute")
+    capture("adjustment-minus", in: app)
+    remote.press(.menu)
+    XCTAssertTrue(waitUntil { fajr.label.contains("minus 1 minute") }, fajr.label)
+    try assertEveryMinusIsAWord(in: app)
+    remote.press(.menu)
+
+    let hijri = element("settings.hijri", in: app)
+    moveFocus(.down, to: hijri, in: app, maximumPresses: 16)
+    remote.press(.select)
+    try chooseOneLess("−1 day", spoken: "minus 1 day")
+    remote.press(.menu)
+    XCTAssertTrue(waitUntil { hijri.label.contains("minus 1 day") }, hijri.label)
+    try assertEveryMinusIsAWord(in: app)
+  }
+
   @MainActor
   func testAboutScrollsToTheSourceCode() {
     var journey = TVJourneyApp()

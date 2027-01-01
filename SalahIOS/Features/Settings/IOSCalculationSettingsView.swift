@@ -312,14 +312,16 @@ struct IOSAdjustmentsSettingsView: View {
           .accessibilityIdentifier("adjustment.\(kind.rawValue)")
           .listRowInsets(EdgeInsets(top: 9, leading: 16, bottom: 9, trailing: 16))
           .accessibilityValue(
-            copy.signedMinutes(store.preferences.adjustments.settingsMinutes(for: kind)))
+            SalahText.spokenMinutes(
+              store.preferences.adjustments.settingsMinutes(for: kind), locale: store.locale))
         }
       } footer: {
-        Text(
-          copy.text(
-            "Shift a prayer by whole minutes, from −60 to +60. The method’s own minutes stay separate, so changing yours never erases them.",
-            "قدّم وقت الصلاة أو أخّره بالدقائق، من −٦٠ إلى +٦٠. تبقى تعديلات الطريقة منفصلة، فلا يمحوها تعديلك."
-          ))
+        let explanation = copy.text(
+          "Shift a prayer by whole minutes, from −60 to +60. The method’s own minutes stay separate, so changing yours never erases them.",
+          "قدّم وقت الصلاة أو أخّره بالدقائق، من −٦٠ إلى +٦٠. تبقى تعديلات الطريقة منفصلة، فلا يمحوها تعديلك."
+        )
+        Text(explanation)
+          .accessibilityLabel(SalahText.spokenMinus(explanation, locale: store.locale))
       }
       IOSHijriSettingsSection()
       if store.preferences.offersDelayedIsha {
@@ -386,7 +388,8 @@ private struct IOSHijriSettingsSection: View {
       }
       .accessibilityIdentifier("hijri.offset")
       .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-      .accessibilityValue(copy.number(store.preferences.hijriOffset))
+      .accessibilityValue(
+        SalahText.spokenDays(store.preferences.hijriOffset, locale: store.locale))
     } header: {
       Text(copy.text("Hijri date", "التاريخ الهجري"))
     } footer: {

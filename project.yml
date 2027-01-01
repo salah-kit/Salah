@@ -802,6 +802,7 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: SalahTVUITests
+      - path: SalahIOSUITests/SpokenMinus.swift
     dependencies:
       - target: SalahTV
     settings:

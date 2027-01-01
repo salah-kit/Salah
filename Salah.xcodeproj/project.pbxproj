@@ -21,6 +21,7 @@
 		044D6547BD33DB22ECEDAFB8 /* WindowTitleSetter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DCC7A2F4757D75D6E16FC5 /* WindowTitleSetter.swift */; };
 		04C30C0E7D9F6342EAE97376 /* IOSPrayerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2E4743D3482A42C8D6B055 /* IOSPrayerLiveActivity.swift */; };
 		050A8765832930123F3090C3 /* ReachabilityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BCEBDB9192BCEE7526B7C4A /* ReachabilityMonitor.swift */; };
+		05717A6E020A524EBEC36115 /* SpokenMinus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F09C14056E7494AAD98D7F1 /* SpokenMinus.swift */; };
 		05B2A290CBCD4C5C4942A01A /* WindowTitleSetterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29130D6BD5DC3DDBA925DAAF /* WindowTitleSetterTests.swift */; };
 		06047D4FAF7E4BCC4C4D16DE /* SalahSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8552FB43879A30B29BAC8299 /* SalahSettings.swift */; };
 		066D46DBFF3427DA2A2ABA6F /* WatchTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8501E72A239BDA1AC554F080 /* WatchTestSupport.swift */; };
@@ -289,6 +290,7 @@
 		5BB6B368DD7D09598F975312 /* MenuLiveCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C91D0346BB9B137F6DBA2C /* MenuLiveCountdown.swift */; };
 		5C70D400AC4DECC0B82130AB /* WatchPreferencesReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D3A247DE25B0ABEBC0624E /* WatchPreferencesReceiver.swift */; };
 		5C8252BC22F0C162308C58CB /* SalahWidgetFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34AC745E7139FFF1BF86597C /* SalahWidgetFaces.swift */; };
+		5C93F193FE88763ED7BBA729 /* SpokenMinus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F09C14056E7494AAD98D7F1 /* SpokenMinus.swift */; };
 		5CB9E44E23C9F768C8AFA10B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 32B2AB7E705AE9D9A565B3D2 /* Assets.xcassets */; };
 		5D3FB9A45AE6B935988AB6C1 /* WindowTitleSetter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7DCC7A2F4757D75D6E16FC5 /* WindowTitleSetter.swift */; };
 		5D6895723E05C7CA18626812 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 73BEAB44A3FD394DE61BA260 /* InfoPlist.xcstrings */; };
@@ -1160,6 +1162,7 @@
 		6E991D181F4950B6713318C2 /* PrayerCalcFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerCalcFailure.swift; sourceTree = "<group>"; };
 		6EDC9AA0368F3211051C24E3 /* IOSAudioFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSAudioFiles.swift; sourceTree = "<group>"; };
 		6EECD31B9A7F8CF7939307FE /* IOSSunArc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSunArc.swift; sourceTree = "<group>"; };
+		6F09C14056E7494AAD98D7F1 /* SpokenMinus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenMinus.swift; sourceTree = "<group>"; };
 		6F7FDC206871EA9045D3E864 /* SoundPickerRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundPickerRow.swift; sourceTree = "<group>"; };
 		702A182560BACCEBDFA9AA6C /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		70354F24024F5ADE9ADBECAB /* MenuBarDropdownPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarDropdownPreviews.swift; sourceTree = "<group>"; };
@@ -2598,6 +2601,7 @@
 				8489AC4FE855EF23E3F441AF /* IOSPermissionJourneys.swift */,
 				4A212F51F167FC8873FB22E5 /* IOSProductionJourneys.swift */,
 				AACE6A24210CB6AD34288CD4 /* README.md */,
+				6F09C14056E7494AAD98D7F1 /* SpokenMinus.swift */,
 			);
 			path = SalahIOSUITests;
 			sourceTree = "<group>";
@@ -3442,6 +3446,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				05717A6E020A524EBEC36115 /* SpokenMinus.swift in Sources */,
 				18298E38849D9AC6BD7A0C93 /* TVCoreJourneys.swift in Sources */,
 				F1A788F566EB54B9CB50895C /* TVJourneySupport.swift in Sources */,
 				8B25196D097FAE44F73C7CB5 /* TVPermissionJourneys.swift in Sources */,
@@ -3944,6 +3949,7 @@
 				181B44D2726E1778BD6D946A /* IOSJourneySupport.swift in Sources */,
 				9396E43082FC6F590323F7AF /* IOSPermissionJourneys.swift in Sources */,
 				65F06E5F8EF831002147B0BC /* IOSProductionJourneys.swift in Sources */,
+				5C93F193FE88763ED7BBA729 /* SpokenMinus.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

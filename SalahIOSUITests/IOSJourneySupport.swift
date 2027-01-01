@@ -255,21 +255,30 @@ extension XCTestCase {
 
   @MainActor
   func increment(_ identifier: String, in app: XCUIApplication) {
+    step("Increment", identifier, in: app)
+  }
+
+  @MainActor
+  func decrement(_ identifier: String, in app: XCUIApplication) {
+    step("Decrement", identifier, in: app)
+  }
+
+  @MainActor
+  private func step(_ direction: String, _ identifier: String, in app: XCUIApplication) {
     let stepper = element(identifier, in: app)
     if !stepper.exists && !stepper.waitForExistence(timeout: 2) { reveal(stepper, in: app) }
     require(identifier, in: app)
     reveal(stepper, in: app)
-    let identifiedIncrease = stepper.buttons[identifier + "-Increment"].firstMatch
-    let increase =
-      identifiedIncrease.exists ? identifiedIncrease : stepper.buttons["Increment"].firstMatch
+    let identified = stepper.buttons[identifier + "-" + direction].firstMatch
+    let control = identified.exists ? identified : stepper.buttons[direction].firstMatch
     XCTAssertTrue(
-      increase.exists || increase.waitForExistence(timeout: 5),
-      "No increment control in \(identifier).\n\(stepper.debugDescription)")
+      control.exists || control.waitForExistence(timeout: 5),
+      "No \(direction) control in \(identifier).\n\(stepper.debugDescription)")
     let previous = value(identifier, in: app)
-    increase.tap()
+    control.tap()
     XCTAssertTrue(
       waitUntil { self.value(identifier, in: app) != previous },
-      "\(identifier) must change when its native Increment control is tapped")
+      "\(identifier) must change when its native \(direction) control is tapped")
   }
 
   @MainActor
