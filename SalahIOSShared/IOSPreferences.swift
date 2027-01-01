@@ -83,12 +83,13 @@ nonisolated struct IOSPreferences: Codable, Equatable, Sendable {
     return placeNames?.name(of: location, languageCode: languageCode) ?? location.name
   }
 
-  /// Whether the person seems to have left the saved place while Salah follows their location:
-  /// the device keeps another time than the place. Only opening Salah finds the new place, so
-  /// nothing else should prolong the old one's alerts.
-  func hasLeftPlace(at date: Date, deviceTimeZone: TimeZone) -> Bool {
-    guard useCurrentLocation, let place = location?.timeZone else { return false }
-    return place.secondsFromGMT(for: date) != deviceTimeZone.secondsFromGMT(for: date)
+  /// The device's time in seconds from GMT, if the person seems to have left the saved place while
+  /// Salah follows their location: the place keeps another time. Only opening Salah finds the new
+  /// place, so nothing else should prolong the old one's alerts. `nil` at the place.
+  func clockAway(at date: Date, deviceTimeZone: TimeZone) -> Int? {
+    guard useCurrentLocation, let place = location?.timeZone else { return nil }
+    let clock = deviceTimeZone.secondsFromGMT(for: date)
+    return clock == place.secondsFromGMT(for: date) ? nil : clock
   }
 
   /// Whether the place still needs a name in the selected language.

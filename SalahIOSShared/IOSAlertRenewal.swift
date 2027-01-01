@@ -116,24 +116,27 @@ actor IOSAlertRenewal {
   }
 
   /// Whether there's anything to do: an alert has arrived and left its place to the next one, the
-  /// person has begun or ended a journey, or not all alerts are the saved settings', because iOS
-  /// or the person ended Salah before it had installed those.
+  /// person has begun or ended a journey or hasn't heard of it yet, or not all alerts are the saved
+  /// settings', because iOS or the person ended Salah before it had installed those.
   private func isDue(_ preferences: IOSPreferences, _ pending: [UNNotificationRequest]) -> Bool {
     let alerts = pending.filter { IOSAlertInstaller.owns($0.identifier) }.count
     guard preferences.hasEnabledAlerts else {
       let notices = IOSLastCall.identifiers
       return alerts > 0 || pending.contains { notices.contains($0.identifier) }
     }
+    let clock = preferences.clockAway(at: now(), deviceTimeZone: deviceTimeZone())
     // Nothing prolongs the alerts of a place the person has left.
-    let isAway = preferences.hasLeftPlace(at: now(), deviceTimeZone: deviceTimeZone())
-    if isAway, alerts == 0 { return false }
-    guard let last = IOSLastCall.Pending(in: pending), let installed = last.installed,
-      last.settings == preferences.fingerprint
+    if clock != nil, alerts == 0 { return false }
+    guard let last = IOSAlertRecord(in: pending), let installed = last.installed,
+      last.settings == preferences.fingerprint, last.clock == clock
     else { return true }
-    // Since then, the person has left the place or come back to it.
-    if last.hasButton == isAway { return true }
+    // An installation that was cut off before it left its own record can have moved the last call,
+    // and iOS can have turned it away.
+    let lastCall = IOSAlertInstaller.date(of: IOSLastCall.identifier, in: pending) ?? .distantPast
+    let expected = last.lastCall.flatMap { $0 > now() ? $0 : nil } ?? .distantPast
+    let hasMoved = abs(lastCall.timeIntervalSince(expected)) > 1
     // With the clock set back, the installation lies ahead and says nothing.
-    return installed > now() || alerts < last.alerts ?? .max
+    return hasMoved || installed > now() || alerts < last.alerts || last.owesNotice(at: now())
   }
 }
 
@@ -144,13 +147,14 @@ actor IOSAlertRenewal {
 /// time that's no longer right, because iOS can stop the extension before it takes the alert
 /// back.
 ///
-/// And it removes only alerts it found at the start. An open Salah can be adding others that
-/// this renewal has no plan for: it doesn't prolong the alerts of a place the person has left.
+/// And it removes only what the installation found at its start or added itself. An open Salah can be
+/// adding alerts that this renewal has no plan for: it doesn't prolong those of a place the person
+/// has left.
 nonisolated private final class IOSRenewalCenter: IOSAlertCenter {
   private let center: any IOSAlertCenter
   private let isUnchanged: @Sendable () -> Bool
   private let changed = Mutex(false)
-  private let found = Mutex<Set<String>?>(nil)
+  private let known = Mutex<Set<String>?>(nil)
 
   init(_ center: any IOSAlertCenter, while isUnchanged: @escaping @Sendable () -> Bool) {
     self.center = center
@@ -169,12 +173,13 @@ nonisolated private final class IOSRenewalCenter: IOSAlertCenter {
 
   func add(_ request: UNNotificationRequest) async throws {
     guard allowsChange() else { throw CancellationError() }
+    known.withLock { _ = $0?.insert(request.identifier) }
     try await center.add(request)
   }
 
   func removePendingNotificationRequests(withIdentifiers identifiers: [String]) async {
-    let found = found.withLock { $0 } ?? []
-    let identifiers = identifiers.filter(found.contains)
+    let known = known.withLock { $0 } ?? []
+    let identifiers = identifiers.filter(known.contains)
     guard !identifiers.isEmpty, allowsChange() else { return }
     await center.removePendingNotificationRequests(withIdentifiers: identifiers)
   }
@@ -184,16 +189,18 @@ nonisolated private final class IOSRenewalCenter: IOSAlertCenter {
     await center.removeDeliveredNotifications(withIdentifiers: identifiers)
   }
 
-  /// A button speaks the settings' language.
+  /// A button speaks the settings' language. An installation begins with this, also one that starts
+  /// over, and then reads what iOS holds by now.
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
     guard allowsChange() else { return }
+    known.withLock { $0 = nil }
     center.setNotificationCategories(categories)
   }
 
   func authorizationStatus() async -> UNAuthorizationStatus { await center.authorizationStatus() }
   func pendingNotificationRequests() async throws -> [UNNotificationRequest] {
     let pending = try await center.pendingNotificationRequests()
-    found.withLock { if $0 == nil { $0 = Set(pending.map(\.identifier)) } }
+    known.withLock { if $0 == nil { $0 = Set(pending.map(\.identifier)) } }
     return pending
   }
   func deliveredNotificationRecords() async -> [DeliveredNotificationRecord] {

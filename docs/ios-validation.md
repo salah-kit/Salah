@@ -37,7 +37,10 @@ separate and uses fresh app installations for permission cases.
   away and checks in the system log that the alerts are installed again without opening it:
   by the widget extension after an update, with no widget placed, and by Salah after one of
   the extension's alerts is cleared. Unit tests cover a widget's timeline and the notices'
-  button, end an installation at every point and renew the alerts for two months.
+  button, end an installation at every point and renew the alerts for two months. Run by
+  hand in the Shortcuts app on an iOS 27.2 simulator, Salah's action installed the alerts
+  again without bringing Salah to the screen; only an iPhone can show that a daily
+  automation runs it by itself, because the simulator keeps one but never starts it.
 
 A rendered widget test covers the view it draws. Actual placement and interaction in
 Home Screen, Lock Screen, Control Center and Live Activity hosts are separate checks;
@@ -89,8 +92,9 @@ Keep the build's commit and OS version with any reported native-host evidence.
   alert.
 - With the current location on, Salah finds a new place only while it's open. After a
   journey to a place with another local time, nothing else prolongs the old place's alerts,
-  and a notification says so. Where the local time is the same, they go on, and each names
-  the place it's for.
+  and a notification says so. Salah can't tell such a journey from a time zone that was set
+  by hand. Where the local time is the same, the alerts go on, and each names the place it's
+  for.
 - A device without heading hardware shows the calculated Qibla bearing rather than a
   working compass. Simulator bearing checks do not establish physical sensor accuracy.
 - Live Activities, Dynamic Island, Control Center and widget presentation follow the

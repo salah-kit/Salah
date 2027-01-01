@@ -72,14 +72,18 @@ nonisolated struct IOSAlertInstaller: Sendable {
   private let scheduler: NotificationScheduler
   private let now: @Sendable () -> Date
   private let deviceTimeZone: @Sendable () -> TimeZone
+  private let isOnScreen: @Sendable () async -> Bool
 
+  /// - Parameter isOnScreen: Whether iOS shows Salah by now.
   init(
     center: any IOSAlertCenter, now: @escaping @Sendable () -> Date = { Date() },
-    deviceTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent }
+    deviceTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent },
+    isOnScreen: @escaping @Sendable () async -> Bool = { false }
   ) {
     self.center = center
     self.now = now
     self.deviceTimeZone = deviceTimeZone
+    self.isOnScreen = isOnScreen
     scheduler = NotificationScheduler(
       identifierPrefix: Self.prefix, namespace: Self.namespace, center: center, now: now)
   }
@@ -87,27 +91,38 @@ nonisolated struct IOSAlertInstaller: Sendable {
   /// Installs the alerts from `now` on, and says what iOS confirmed; `nil` when a newer
   /// installation replaced this one or there was nothing to install.
   ///
+  /// iOS can suspend it at any point, for days. Once an alert is due that its plan leaves out, it
+  /// starts over with the alerts from then on.
+  ///
   /// - Parameters:
   ///   - isOpen: Whether the person has Salah open. Only then does it look for their location,
-  ///     so nothing else prolongs the alerts of a place they've left.
+  ///     so nothing else prolongs the alerts of a place they've left. `nil` while a start of
+  ///     Salah doesn't know yet what it's for.
   ///   - hasClip: Whether a sound's notification clip is ready.
   ///   - isCurrent: Whether this is still the newest installation.
   @concurrent
   func install(
     _ preferences: IOSPreferences, schedule: PrayerSchedule,
-    content: IOSPrayerNotificationContent, from now: Date, isOpen: Bool,
+    content: IOSPrayerNotificationContent, from now: Date, isOpen: Bool?,
     hasClip: @Sendable (String) -> Bool,
     isCurrent: @escaping @Sendable () async -> Bool = { true }
   ) async throws -> IOSAlertInstallation? {
     let started = ContinuousClock.now
     let timeZone = deviceTimeZone()
-    let hasLeftPlace = preferences.hasLeftPlace(at: now, deviceTimeZone: timeZone)
+    let clock = preferences.clockAway(at: now, deviceTimeZone: timeZone)
     var content = content
-    content.hasLeftPlace = hasLeftPlace
+    content.hasLeftPlace = clock != nil
     // iOS keeps the categories it was given last, which can be an older version's or in another
     // language.
     center.setNotificationCategories(content.categories)
-    let pending = try await center.pendingNotificationRequests()
+    var pending = try await center.pendingNotificationRequests()
+    // One that an installation added after its time, because iOS had suspended it, doesn't come
+    // any more: iOS keeps it for the same day of the next month.
+    let late = Set(pending.filter { Self.isLate($0, at: now) }.map(\.identifier))
+    if !late.isEmpty {
+      await center.removePendingNotificationRequests(withIdentifiers: Array(late))
+      pending.removeAll { late.contains($0.identifier) }
+    }
     // Other notifications of the app keep their places, and the notices have their own.
     let others = pending.filter {
       !Self.owns($0.identifier) && !IOSLastCall.identifiers.contains($0.identifier)
@@ -129,7 +144,7 @@ nonisolated struct IOSAlertInstaller: Sendable {
     if Self.reach(of: plan, in: enabled).remindersEndFirst {
       plan.alerts = Self.selection(of: enabled, places: places - 1, from: now)
     }
-    if !isOpen, preferences.hasEnabledAlerts, hasLeftPlace {
+    if isOpen != true, preferences.hasEnabledAlerts, clock != nil {
       guard let ending = Self.ending(plan, with: pending) else { return nil }
       plan = ending
     }
@@ -137,34 +152,41 @@ nonisolated struct IOSAlertInstaller: Sendable {
     plan.coveredUntil = min(plan.coveredUntil, planned.gap)
     let isAllowed = Self.isAllowed(await center.authorizationStatus())
     guard await isCurrent() else { return nil }
-    let last = IOSLastCall.Pending(in: pending)
-    let speaksForOthers = last?.settings != nil && last?.settings != preferences.fingerprint
-    var notices = IOSNotices(
-      center: center, content: content, now: now, timeZone: timeZone, isCurrent: isCurrent,
-      // What the person heard about the alerts of another place no longer counts.
-      quietUntil: last?.timeZone == content.timeZone.identifier ? last?.quietUntil : nil)
+    var record = IOSAlertRecord(
+      settings: preferences.fingerprint, timeZone: content.timeZone.identifier, clock: clock)
+    record.goOn(from: IOSAlertRecord(in: pending), at: now)
+    let notices = IOSNotices(
+      center: center, content: content, now: self.now, timeZone: timeZone, gap: planned.gap,
+      isCurrent: isCurrent)
     // iOS or the person can end this process at any point from here on, so the notices are put
     // right before the first alert changes.
     if !preferences.hasEnabledAlerts {
       await notices.cancel(IOSLastCall.identifiers)
       await notices.clear(Self.noticeIdentifiers)
     } else if isAllowed {
+      // At the place, or once Salah has found the new one, a journey's notice is no longer true.
+      if clock == nil { await notices.clear([IOSTripNotice.identifier]) }
       await prepareLastCall(
-        with: notices, for: plan, reach: planned, in: pending, all: enabled,
-        speaksForOthers: speaksForOthers)
-      // Shortly before the alerts end, it's too late for a last call. The notices say it then.
-      let canRemember = last != nil || notices.lastCallDate(before: planned.gap) != nil
-      notices.quietUntil = await updateTripNotice(
-        with: notices, canRemember: canRemember, isAway: hasLeftPlace, isOpen: isOpen)
-      // One that's no longer needed would take the place of an alert.
-      if !planned.remindersEndFirst { await notices.cancel([IOSLastCall.prayersIdentifier]) }
+        with: notices, in: pending, all: enabled, until: plan.effectiveRange.end)
       // The last notice waits behind every alert there is or will be, so that it never says that
       // they have stopped while they still come.
       let held = pending.filter { Self.owns($0.identifier) }.compactMap(Self.date(of:))
-      await setEnded(with: notices, behind: (held + plan.alerts.map(\.fireDate)).max() ?? now)
+      let end = (held + plan.alerts.map(\.fireDate)).max() ?? now
+      await notices.putEnded(behind: end, record: record)
+      // One that's no longer needed would take the place of an alert.
+      if !planned.remindersEndFirst, plan.alerts.count == places {
+        await notices.cancel([IOSLastCall.prayersIdentifier])
+      }
+    }
+    // iOS suspends Salah only after the person has left it.
+    func startOver() async throws -> IOSAlertInstallation? {
+      try await install(
+        preferences, schedule: schedule, content: content, from: self.now(), isOpen: false,
+        hasClip: hasClip, isCurrent: isCurrent)
     }
     // The scheduler takes the plan that reaches it last for the newest.
     guard await isCurrent() else { return nil }
+    guard self.now() < planned.gap else { return try await startOver() }
 
     let report = try await scheduler.apply(plan) { [content] in content.make($0) }
     guard !report.superseded, await isCurrent() else { return nil }
@@ -174,8 +196,8 @@ nonisolated struct IOSAlertInstaller: Sendable {
         let end = plan.effectiveRange.end
         let reach = IOSAlertReach(of: isThere(in: held), in: enabled, until: end)
         await setNotices(
-          with: notices, behind: held, reach: reach, plan: plan, report: report,
-          preferences: preferences)
+          with: notices, behind: held, reach: reach, plan: plan, report: report, record: record,
+          isOpen: isOpen)
         // Meanwhile, an open Salah can have added alerts that this plan leaves out.
         guard let latest = try? await center.pendingNotificationRequests(),
           IOSAlertReach(of: isThere(in: latest), in: enabled, until: end) != reach
@@ -186,14 +208,17 @@ nonisolated struct IOSAlertInstaller: Sendable {
         "Installed \(held.filter { Self.owns($0.identifier) }.count, privacy: .public) alerts in \(ContinuousClock.now - started, privacy: .public)"
       )
     }
+    guard self.now() < planned.gap else { return try await startOver() }
     let confirmed = Set(report.confirmed)
     let prayerTimes = enabled.filter(\.isAtPrayerTime)
     return IOSAlertInstallation(
       plan: plan, report: report,
       prayerTimesCoveredUntil: prayerTimes.isEmpty
         ? nil
-        : prayerTimes.first { !confirmed.contains($0.occurrenceID) }?.fireDate
-          ?? plan.effectiveRange.end)
+        // One whose time came meanwhile has arrived.
+        : prayerTimes.first {
+          $0.fireDate > report.verifiedAt && !confirmed.contains($0.occurrenceID)
+        }?.fireDate ?? plan.effectiveRange.end)
   }
 
   /// The alerts that get one of the places, in order: those at the prayer times themselves for a
@@ -221,98 +246,96 @@ nonisolated struct IOSAlertInstaller: Sendable {
       of: { planned.contains($0.id) }, in: enabled, until: plan.effectiveRange.end)
   }
 
-  /// Tells a person who has left the saved place whose alerts they still get, once for a journey.
-  /// Near a border, a phone can take its time from the other side's network several times a day,
-  /// so a new journey begins only after a week without one. And an open Salah is just looking for
-  /// the new place, so nothing asks them to open it then. If it found none, as without a
-  /// connection, they hear it a day later.
-  ///
-  /// - Parameter canRemember: Whether there's a last call to keep what this returns.
-  /// - Returns: Until when they needn't hear it again.
-  private func updateTripNotice(
-    with notices: IOSNotices, canRemember: Bool, isAway: Bool, isOpen: Bool
-  ) async -> Date? {
-    let quietUntil = notices.quietUntil
-    let tomorrow = notices.now.addingTimeInterval(86_400)
-    let nextWeek = notices.now.addingTimeInterval(7 * 86_400)
-    guard isAway, !isOpen else {
-      await notices.clear([IOSTripNotice.identifier])
-      return isAway ? max(quietUntil ?? tomorrow, tomorrow) : quietUntil
-    }
-    guard canRemember else { return nil }
-    if let quietUntil, quietUntil > notices.now {
-      // After an opening it's a day at most, so anyone with more has heard it.
-      return quietUntil > tomorrow ? nextWeek : quietUntil
-    }
-    await notices.put(
-      IOSTripNotice.request(from: notices.now, content: notices.content, in: notices.timeZone))
-    return nextWeek
-  }
-
-  /// Has the last call no longer say that another settings' alerts are all there, and moves it
-  /// before the earliest alert that iOS doesn't hold yet. For one that's about to be installed,
-  /// it leaves at least a day.
+  /// Moves the last call before the earliest alert that iOS doesn't hold yet. For one that's about
+  /// to be installed, it leaves at least a day, but it never waits for one that the plan leaves
+  /// out.
   private func prepareLastCall(
-    with notices: IOSNotices, for plan: NotificationPlan, reach planned: IOSAlertReach,
-    in pending: [UNNotificationRequest], all alerts: [PlannedAlert], speaksForOthers: Bool
+    with notices: IOSNotices, in pending: [UNNotificationRequest], all alerts: [PlannedAlert],
+    until rangeEnd: Date
   ) async {
-    let last = IOSLastCall.Pending(in: pending)
     let isThere = isThere(in: pending)
+    let last = Self.date(of: IOSLastCall.identifier, in: pending)
     let gap = alerts.first { !isThere($0) }.flatMap { missing in
-      let tomorrow = notices.now.addingTimeInterval(86_400)
-      let isPlanned = plan.alerts.contains(missing)
-      return notices.lastCallDate(
-        before: isPlanned ? max(missing.fireDate, tomorrow) : missing.fireDate)
+      let tomorrow = notices.now().addingTimeInterval(86_400)
+      return notices.lastCallDate(before: min(max(missing.fireDate, tomorrow), notices.gap))
     }
-    guard let date = [last?.date, gap].compactMap({ $0 }).min(),
-      speaksForOthers || date != last?.date
-    else { return }
+    guard let date = [last, gap].compactMap({ $0 }).min(), date != last else { return }
+    // It speaks of what's there. The process can end before more is.
+    let reach = IOSAlertReach(of: isThere, in: alerts, until: rangeEnd)
     await notices.put(
       IOSLastCall.request(
-        planned.remindersEndFirst ? .remindersEnd : .alertsEnd, at: date, content: notices.content,
-        quietUntil: notices.quietUntil))
+        reach.remindersEndFirst ? .remindersEnd : .alertsEnd, at: date, content: notices.content))
   }
 
-  /// Moves the notices to where the alerts iOS holds now end, and has the last call say whose
-  /// they are once all of the plan's are there. Notices that already arrived are no longer true,
-  /// so they go.
+  /// Moves the notices to where the alerts iOS holds now end, and records whose they are once all
+  /// of the plan's are there. Notices that already arrived are no longer true, so they go.
   private func setNotices(
     with notices: IOSNotices, behind held: [UNNotificationRequest], reach: IOSAlertReach,
-    plan: NotificationPlan, report: NotificationApplyReport, preferences: IOSPreferences
+    plan: NotificationPlan, report: NotificationApplyReport, record: IOSAlertRecord, isOpen: Bool?
   ) async {
-    await setEnded(with: notices, behind: reach.end)
     if reach.remindersEndFirst, let date = notices.lastCallDate(before: reach.end) {
       await notices.put(IOSLastCall.prayersRequest(at: date, content: notices.content))
-    } else {
-      await notices.cancel([IOSLastCall.prayersIdentifier])
     }
-    // When it's too late for a better moment, one that's already set keeps its own.
-    let earlier = IOSLastCall.Pending(in: held)?.date
-    guard
-      let date = notices.lastCallDate(before: reach.gap)
-        ?? earlier.flatMap({ $0 < reach.gap ? $0 : nil })
-    else {
+    // When it's too late for a better moment, one that's still to come keeps its own.
+    let earlier = [IOSLastCall.identifier, IOSLastCall.prayersIdentifier]
+      .compactMap { Self.date(of: $0, in: held) }
+      .filter { notices.now() < $0 && $0 < reach.gap }.min()
+    let lastCall = notices.lastCallDate(before: reach.gap) ?? earlier
+    if let lastCall {
+      let isSet = await notices.put(
+        IOSLastCall.request(
+          reach.remindersEndFirst ? .remindersEnd : .alertsEnd, at: lastCall,
+          content: notices.content))
+      // Those that have arrived go once it's there. While iOS suspends this, the new one can
+      // arrive too, and stays.
+      if isSet, notices.now() < lastCall { await notices.clear(IOSLastCall.identifiers) }
+    } else {
       // After the end, it would say something untrue.
       await notices.cancel([IOSLastCall.identifier])
-      return
     }
+    if !reach.remindersEndFirst { await notices.cancel([IOSLastCall.prayersIdentifier]) }
+    var record = record
+    record.lastCall = lastCall
+    // An open Salah can have been used there meanwhile.
+    record.goOn(from: IOSAlertRecord(in: held), at: notices.now())
+    await mentionJourney(
+      with: notices, until: plan.alerts.last?.fireDate, in: &record, isOpen: isOpen)
     // An alert that iOS turned away can leave an older one in its place, with other words.
     let wasTurnedAway = report.failures.values.contains {
       if case .addFailed = $0 { true } else { false }
     }
     let isComplete = !wasTurnedAway && plan.alerts.allSatisfy(isThere(in: held))
-    await notices.put(
-      IOSLastCall.request(
-        reach.remindersEndFirst ? .remindersEnd : .alertsEnd, at: date, content: notices.content,
-        installed: isComplete ? notices.now : nil, alerts: plan.alerts.count,
-        settings: preferences.fingerprint, quietUntil: notices.quietUntil))
-    await notices.clear(IOSLastCall.identifiers)
+    record.installed = isComplete ? notices.now() : nil
+    // Away, no alert follows the last one. So there's only something to add while one before it
+    // is missing.
+    let isFinal = record.clock != nil && reach.gap == reach.end
+    record.alerts = isFinal ? 0 : plan.alerts.count
+    await notices.putEnded(behind: reach.end, record: record)
   }
 
-  private func setEnded(with notices: IOSNotices, behind end: Date) async {
-    await notices.put(
-      IOSLastCall.endedRequest(
-        at: IOSLastCall.date(after: end, in: notices.timeZone), content: notices.content))
+  /// Tells a person who has left the saved place whose alerts they still get, once in each time
+  /// zone of a journey. An open Salah is just looking for the new place, so nothing asks them to
+  /// open it then. If it found none, as without a connection, they hear it a day later. A start
+  /// doesn't know yet whether it's for the screen, and leaves the notice to the next renewal.
+  /// After the `last` alert, there's nothing left to mention.
+  ///
+  /// The record of it follows right away. Only when the process ends or a newer installation
+  /// begins just between the two do they hear it twice.
+  private func mentionJourney(
+    with notices: IOSNotices, until last: Date?, in record: inout IOSAlertRecord, isOpen: Bool?
+  ) async {
+    guard let clock = record.clock, let isOpen else { return }
+    // iOS can have suspended this until night, or until they were somewhere else.
+    let now = notices.now()
+    if isOpen {
+      record.openedUntil = now.addingTimeInterval(86_400)
+      return
+    }
+    let isStillThere = deviceTimeZone().secondsFromGMT(for: now) == clock
+    guard isStillThere, let last, now < last, record.owesNotice(at: now), await !isOnScreen()
+    else { return }
+    let notice = IOSTripNotice.request(from: now, content: notices.content, in: notices.timeZone)
+    if await notices.put(notice) { record.heard[clock] = now }
   }
 
   /// Tells whether iOS holds an alert for its time. One whose time came before it was asked has
@@ -331,6 +354,17 @@ nonisolated struct IOSAlertInstaller: Sendable {
 
   private static func date(of request: UNNotificationRequest) -> Date? {
     (request.trigger as? UNCalendarNotificationTrigger)?.dateComponents.date
+  }
+
+  /// Whether an alert is pending although its time has passed. One that's due can still be
+  /// pending for a moment, and iOS is about to deliver it.
+  private static func isLate(_ request: UNNotificationRequest, at now: Date) -> Bool {
+    owns(request.identifier) && date(of: request).map { $0 < now.addingTimeInterval(-60) } ?? false
+  }
+
+  /// When iOS delivers a notification that's pending.
+  static func date(of identifier: String, in pending: [UNNotificationRequest]) -> Date? {
+    pending.first { $0.identifier == identifier }.flatMap(date(of:))
   }
 
   /// The plan without the alerts that would follow the last one iOS holds; `nil` when it holds
@@ -376,36 +410,115 @@ nonisolated struct IOSAlertInstaller: Sendable {
   }
 }
 
+/// What an installation leaves for the next one, in the app or its widget extension. iOS keeps it
+/// with the notice that waits longest (`IOSLastCall`).
+nonisolated struct IOSAlertRecord: Codable {
+  private static let key = "record"
+
+  /// When the alerts were installed; `nil` for an installation that didn't finish.
+  var installed: Date?
+  /// With fewer alerts than this, there are others to add.
+  var alerts = 0
+  /// When the last call comes, if there's one.
+  var lastCall: Date?
+  /// The settings they were installed for (`IOSPreferences.fingerprint`).
+  var settings: String
+  /// The time zone of the place they're for.
+  var timeZone: String
+  /// The device's time in seconds from GMT, for a person who has left that place.
+  var clock: Int?
+  /// The times of this journey at which they've heard whose alerts they get (`IOSTripNotice`),
+  /// and when that was.
+  var heard: [Int: Date] = [:]
+  /// Until when they needn't hear it, because they've had Salah open there.
+  var openedUntil: Date?
+  /// Since when they've been back at the place.
+  var homeSince: Date?
+
+  init(settings: String, timeZone: String, clock: Int?) {
+    self.settings = settings
+    self.timeZone = timeZone
+    self.clock = clock
+  }
+
+  init?(in pending: [UNNotificationRequest]) {
+    let notice = pending.first { $0.identifier == IOSLastCall.endedIdentifier }
+    guard let data = notice?.content.userInfo[Self.key] as? Data,
+      let record = try? JSONDecoder().decode(Self.self, from: data)
+    else { return nil }
+    self = record
+  }
+
+  var userInfo: [String: Any] {
+    (try? JSONEncoder().encode(self)).map { [Self.key: $0] } ?? [:]
+  }
+
+  /// Takes over the journey from the `last` installation, unless that was for another place.
+  ///
+  /// Near a border, a phone can take its time from the other side's network several times a day.
+  /// So a new journey begins only after a week at home.
+  mutating func goOn(from last: IOSAlertRecord?, at now: Date) {
+    guard let last, last.timeZone == timeZone else { return }
+    homeSince = clock != nil ? nil : last.clock != nil ? now : last.homeSince
+    let week: TimeInterval = 7 * 86_400
+    let isNewJourney = clock != nil && last.homeSince.map { now >= $0 + week } ?? false
+    heard = isNewJourney ? [:] : last.heard
+    // With another time, they're somewhere else since.
+    openedUntil = last.clock == clock ? last.openedUntil : nil
+  }
+
+  /// Whether a person who has left the place still has to hear whose alerts they get.
+  func owesNotice(at now: Date) -> Bool {
+    guard let clock, heard[clock] == nil else { return false }
+    return openedUntil.map { $0 <= now } ?? true
+  }
+}
+
 /// Puts the notices of one installation with iOS. Once a newer installation has replaced that one,
-/// it changes nothing more.
+/// it changes nothing more. Nor does it once iOS has suspended the installation until an alert was
+/// due that its plan leaves out: the plan can't tell then which one is missing next, and the
+/// notices from before are still true.
 nonisolated private struct IOSNotices: Sendable {
   let center: any IOSAlertCenter
   let content: IOSPrayerNotificationContent
-  let now: Date
+  /// The time by now: iOS can suspend an installation between any two of them.
+  let now: @Sendable () -> Date
   let timeZone: TimeZone
+  /// When the first alert is due that the plan leaves out.
+  let gap: Date
   let isCurrent: @Sendable () async -> Bool
-  /// Until when nothing tells the person again that they've left the place the alerts are for
-  /// (`IOSTripNotice`). The last call keeps it for the next installation.
-  var quietUntil: Date?
 
   /// When to ask for a renewal before `end`; `nil` when it's too late for that.
   func lastCallDate(before end: Date) -> Date? {
-    IOSLastCall.date(before: end, now: now, in: timeZone)
+    IOSLastCall.date(before: end, now: now(), in: timeZone)
   }
 
-  func put(_ notice: UNNotificationRequest) async {
-    if await isCurrent() { try? await center.add(notice) }
+  private func mayChange() async -> Bool { await isCurrent() && now() < gap }
+
+  /// Returns whether iOS took it.
+  @discardableResult
+  func put(_ notice: UNNotificationRequest) async -> Bool {
+    guard await mayChange() else { return false }
+    do { try await center.add(notice) } catch { return false }
+    return true
+  }
+
+  /// Puts the notice that comes after the last alert, with what the next installation has to know.
+  func putEnded(behind end: Date, record: IOSAlertRecord) async {
+    await put(
+      IOSLastCall.endedRequest(
+        at: IOSLastCall.date(after: end, in: timeZone), content: content, record: record))
   }
 
   /// Takes back those that haven't arrived.
   func cancel(_ identifiers: [String]) async {
-    guard await isCurrent() else { return }
+    guard await mayChange() else { return }
     await center.removePendingNotificationRequests(withIdentifiers: identifiers)
   }
 
   /// Takes those that have arrived off the Lock Screen.
   func clear(_ identifiers: [String]) async {
-    guard await isCurrent() else { return }
+    guard await mayChange() else { return }
     await center.removeDeliveredNotifications(withIdentifiers: identifiers)
   }
 }
@@ -414,10 +527,10 @@ nonisolated private struct IOSNotices: Sendable {
 /// is missing and one a day after the last, for somebody who missed the other. Where reminders
 /// end a day or more before the prayer times' own alerts, another one comes before those end.
 ///
-/// Every installation moves them behind the alerts it installed. So they arrive only when nothing
-/// renewed the alerts all that time: iOS ran neither Salah nor its widget, and the person
-/// cleared none of the alerts. Even then, nobody has to open Salah: their button renews the
-/// alerts in the background.
+/// Every installation moves them behind the alerts it installed. So at the saved place they arrive
+/// only when nothing renewed the alerts all that time: iOS ran neither Salah nor its widget, and
+/// the person cleared none of the alerts. Even then, nobody has to open Salah: their button renews
+/// the alerts in the background. Away from that place, only an open Salah does.
 nonisolated enum IOSLastCall {
   static let identifier = IOSAlertInstaller.prefix + "last-call"
   static let prayersIdentifier = IOSAlertInstaller.prefix + "last-prayers"
@@ -427,67 +540,6 @@ nonisolated enum IOSLastCall {
   /// What a notice says.
   enum Message {
     case remindersEnd, alertsEnd, alertsEnded
-  }
-
-  /// What the pending last call says about the alerts before it.
-  struct Pending {
-    private static let dateKey = "date"
-    private static let installedKey = "installed"
-    private static let alertsKey = "alerts"
-    private static let settingsKey = "settings"
-    private static let timeZoneKey = "timeZone"
-    private static let quietKey = "quiet"
-
-    /// When it arrives.
-    var date: Date
-    /// When the alerts were installed; `nil` for an installation that didn't finish.
-    var installed: Date?
-    /// How many there were.
-    var alerts: Int?
-    /// The settings they were installed for (`IOSPreferences.fingerprint`).
-    var settings: String?
-    /// The time zone of the place they're for.
-    var timeZone: String?
-    /// Until when nothing tells the person again that they've left that place (`IOSTripNotice`).
-    var quietUntil: Date?
-    /// Whether it has the button that renews the alerts, which can't help away from that place.
-    var hasButton = true
-
-    init(
-      date: Date, installed: Date?, alerts: Int?, settings: String?, timeZone: String,
-      quietUntil: Date?
-    ) {
-      self.date = date
-      self.installed = installed
-      self.alerts = alerts
-      self.settings = settings
-      self.timeZone = timeZone
-      self.quietUntil = quietUntil
-    }
-
-    init?(in pending: [UNNotificationRequest]) {
-      guard let content = pending.first(where: { $0.identifier == identifier })?.content,
-        let date = content.userInfo[Self.dateKey] as? Double
-      else { return nil }
-      let info = content.userInfo
-      self.date = Date(timeIntervalSince1970: date)
-      installed = (info[Self.installedKey] as? Double).map(Date.init(timeIntervalSince1970:))
-      alerts = info[Self.alertsKey] as? Int
-      settings = info[Self.settingsKey] as? String
-      timeZone = info[Self.timeZoneKey] as? String
-      quietUntil = (info[Self.quietKey] as? Double).map(Date.init(timeIntervalSince1970:))
-      hasButton = content.categoryIdentifier == IOSPrayerNotificationContent.renewalCategory
-    }
-
-    var userInfo: [String: Any] {
-      var info: [String: Any] = [Self.dateKey: date.timeIntervalSince1970]
-      info[Self.installedKey] = installed?.timeIntervalSince1970
-      info[Self.alertsKey] = alerts
-      info[Self.settingsKey] = settings
-      info[Self.timeZoneKey] = timeZone
-      info[Self.quietKey] = quietUntil?.timeIntervalSince1970
-      return info
-    }
   }
 
   /// Three hours before the first missing alert, and never at night: before an alert early in
@@ -529,23 +581,11 @@ nonisolated enum IOSLastCall {
   }
 
   /// The last call itself.
-  ///
-  /// - Parameters:
-  ///   - installed: When the alerts before it were installed, once that's done.
-  ///   - alerts: How many there were.
-  ///   - settings: The settings they were installed for.
-  ///   - quietUntil: Until when nothing tells the person again that they've left the place.
   static func request(
-    _ message: Message, at date: Date, content: IOSPrayerNotificationContent,
-    installed: Date? = nil, alerts: Int? = nil, settings: String? = nil, quietUntil: Date?
+    _ message: Message, at date: Date, content: IOSPrayerNotificationContent
   ) -> UNNotificationRequest {
-    let body = content.notice(message)
-    body.userInfo =
-      Pending(
-        date: date, installed: installed, alerts: alerts, settings: settings,
-        timeZone: content.timeZone.identifier, quietUntil: quietUntil
-      ).userInfo
-    return UNNotificationRequest(identifier: identifier, content: body, trigger: trigger(at: date))
+    UNNotificationRequest(
+      identifier: identifier, content: content.notice(message), trigger: trigger(at: date))
   }
 
   /// Comes before the prayer times' own alerts end, where the reminders have ended before.
@@ -557,13 +597,14 @@ nonisolated enum IOSLastCall {
       trigger: trigger(at: date))
   }
 
-  /// Comes a day after the last alert.
+  /// Comes a day after the alerts have ended. Nothing waits longer, so it keeps the record.
   static func endedRequest(
-    at date: Date, content: IOSPrayerNotificationContent
+    at date: Date, content: IOSPrayerNotificationContent, record: IOSAlertRecord
   ) -> UNNotificationRequest {
-    UNNotificationRequest(
-      identifier: endedIdentifier, content: content.notice(.alertsEnded),
-      trigger: trigger(at: date))
+    let body = content.notice(.alertsEnded)
+    body.userInfo = record.userInfo
+    return UNNotificationRequest(
+      identifier: endedIdentifier, content: body, trigger: trigger(at: date))
   }
 
   private static func trigger(at date: Date) -> UNNotificationTrigger {

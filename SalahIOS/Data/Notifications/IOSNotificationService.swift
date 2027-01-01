@@ -3,6 +3,7 @@ import Observation
 import SalahAlerts
 import SalahCore
 import SalahWidgets
+import UIKit
 @preconcurrency import UserNotifications
 
 /// Authorization and native presentation stay in the app, outside the prayer planner.
@@ -15,6 +16,26 @@ extension UNUserNotificationCenter: IOSNotificationCenter {}
 
 @MainActor @Observable
 final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
+  /// What Salah's own service and the one an intent makes have in common, so that the most recent
+  /// plan wins, whichever of them installs it.
+  final class Pump {
+    static let system = Pump(
+      IOSAlertInstaller(
+        center: UNUserNotificationCenter.current(),
+        isOnScreen: { await UIApplication.shared.applicationState != .background }))
+
+    fileprivate let installer: IOSAlertInstaller
+    /// The number of the newest refresh.
+    fileprivate var generation: UInt = 0
+    /// The newest refresh, which every refresh it replaced waits for.
+    fileprivate var newest: Task<Void, Never>?
+    fileprivate var muteSounds = false
+    /// What the newest refresh that knew it said of whether the person has Salah open.
+    fileprivate var isOpen: Bool?
+
+    init(_ installer: IOSAlertInstaller) { self.installer = installer }
+  }
+
   nonisolated static let prefix = IOSAlertInstaller.prefix
   nonisolated static let namespace = IOSAlertInstaller.namespace
   private(set) var status: IOSPermissionStatus = .notDetermined
@@ -30,37 +51,26 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   var onRenew: (() async -> Void)?
 
   @ObservationIgnored private let center: any IOSNotificationCenter
-  @ObservationIgnored private let installer: IOSAlertInstaller
   @ObservationIgnored private let files: IOSAudioFiles
   @ObservationIgnored private let now: @Sendable () -> Date
-  @ObservationIgnored private var generation: UInt = 0
   @ObservationIgnored private let usesSystemCenter: Bool
-  @ObservationIgnored private var muteSounds = false
+  @ObservationIgnored private let pump: Pump
+  /// The number of this service's own newest refresh.
+  @ObservationIgnored private var generation: UInt = 0
   /// The settings of the newest refresh.
   @ObservationIgnored private var preferences = IOSPreferences()
-  // The root service and app intents share one update pump, so the most recent plan wins.
-  private static let systemInstaller = IOSAlertInstaller(
-    center: UNUserNotificationCenter.current())
-  private static var systemGeneration: UInt = 0
-  private static var systemMuteSounds = false
-  /// The newest refresh, which every refresh it replaced waits for.
-  @ObservationIgnored private var ownNewest: Task<Void, Never>?
-  private static var systemNewest: Task<Void, Never>?
 
   init(
     center: any IOSNotificationCenter = UNUserNotificationCenter.current(),
     files: IOSAudioFiles = IOSAudioFiles(), installDelegate: Bool = true,
-    now: @escaping @Sendable () -> Date = { Date() },
-    deviceTimeZone: @escaping @Sendable () -> TimeZone = { .autoupdatingCurrent }
+    now: @escaping @Sendable () -> Date = { Date() }, pump: Pump? = nil
   ) {
     self.center = center
     self.files = files
     self.now = now
     usesSystemCenter = center is UNUserNotificationCenter
-    installer =
-      usesSystemCenter
-      ? Self.systemInstaller
-      : IOSAlertInstaller(center: center, now: now, deviceTimeZone: deviceTimeZone)
+    self.pump =
+      pump ?? (usesSystemCenter ? .system : Pump(IOSAlertInstaller(center: center, now: now)))
     super.init()
     if installDelegate { center.delegate = self }
     do { try files.prepareSounds() } catch {
@@ -95,57 +105,50 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   /// It returns once the newest plan is installed, even when that's a newer refresh's: iOS can
   /// suspend Salah as soon as the background work that waits for this one ends.
   ///
-  /// - Parameter isOpen: Whether the person has Salah open (`IOSAlertInstaller.install`).
+  /// - Parameter isOpen: Whether the person has Salah open (`IOSAlertInstaller.install`). `nil`
+  ///   goes by the newest refresh that knew: iOS can have started Salah for an intent, whose
+  ///   refresh one of the start's own replaces.
   func refresh(
-    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date? = nil, isOpen: Bool
+    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date? = nil, isOpen: Bool?
   ) async {
     let now = now ?? self.now()
-    generation &+= 1
-    let mine = generation
+    pump.generation &+= 1
+    let mine = pump.generation
+    generation = mine
     self.preferences = preferences
-    muteSounds = preferences.muteSounds
-    if usesSystemCenter {
-      Self.systemGeneration &+= 1
-      Self.systemMuteSounds = preferences.muteSounds
-    }
-    let systemMine = Self.systemGeneration
+    pump.muteSounds = preferences.muteSounds
+    let isOpen = isOpen ?? pump.isOpen
+    pump.isOpen = isOpen
     isRefreshing = true
     var awaited = Task {
       await install(
-        schedule: schedule, preferences: preferences, now: now, isOpen: isOpen, mine: mine,
-        systemMine: systemMine)
+        schedule: schedule, preferences: preferences, now: now, isOpen: isOpen, mine: mine)
     }
-    newest = awaited
+    pump.newest = awaited
     await awaited.value
-    while let newest, newest != awaited {
+    while let newest = pump.newest, newest != awaited {
       awaited = newest
       await newest.value
     }
   }
 
-  private var newest: Task<Void, Never>? {
-    get { usesSystemCenter ? Self.systemNewest : ownNewest }
-    set { if usesSystemCenter { Self.systemNewest = newValue } else { ownNewest = newValue } }
-  }
-
   private func install(
-    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date, isOpen: Bool, mine: UInt,
-    systemMine: UInt
+    schedule: PrayerSchedule?, preferences: IOSPreferences, now: Date, isOpen: Bool?, mine: UInt
   ) async {
     defer { if generation == mine { isRefreshing = false } }
     await refreshAuthorization()
-    guard isCurrent(mine, system: systemMine) else { return }
+    guard isCurrent(mine) else { return }
     // Without a location there's nothing to plan. Before setup nothing is installed, and when the
     // stored settings can't be read, the installed alerts are still the user's, so they stay.
     guard let schedule else { return }
     if usesSystemCenter { _ = try? SharedValue.notificationClips.save(files.clipNames()) }
     do {
-      let installation = try await installer.install(
+      let installation = try await pump.installer.install(
         preferences, schedule: schedule,
         content: IOSPrayerNotificationContent(preferences: preferences), from: now,
         isOpen: isOpen, hasClip: files.hasClip(named:),
-        isCurrent: { await self.isCurrent(mine, system: systemMine) })
-      guard let installation, isCurrent(mine, system: systemMine) else { return }
+        isCurrent: { await self.isCurrent(mine) })
+      guard let installation, isCurrent(mine) else { return }
       plan = installation.plan
       report = installation.report
       prayerTimesCoveredUntil = installation.prayerTimesCoveredUntil
@@ -155,16 +158,18 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
         errorMessage = nil
       }
     } catch {
-      guard isCurrent(mine, system: systemMine) else { return }
+      guard isCurrent(mine) else { return }
       errorMessage = "Alerts could not be scheduled. Open Salah again to retry."
     }
   }
 
-  /// Used by the app-process Control Center intent, including when no scene is active.
+  /// Used by the intents of Control Center and Shortcuts, which run in the app's process whether
+  /// or not Salah is open.
   static func refreshFromPreferences(_ preferences: IOSPreferences) async {
     let service = IOSNotificationService(installDelegate: false)
     await service.refresh(
-      schedule: preferences.mirror?.schedule, preferences: preferences, isOpen: false)
+      schedule: preferences.mirror?.schedule, preferences: preferences,
+      isOpen: UIApplication.shared.applicationState == .active)
   }
 
   /// The last day the current report fully covers. Without notification access nothing is
@@ -199,9 +204,7 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     return day < CivilDay(containing: verifiedAt, in: timeZone) ? nil : day
   }
 
-  private func isCurrent(_ mine: UInt, system: UInt) -> Bool {
-    generation == mine && (!usesSystemCenter || Self.systemGeneration == system)
-  }
+  private func isCurrent(_ mine: UInt) -> Bool { pump.generation == mine }
 
   nonisolated static func owns(_ identifier: String) -> Bool {
     IOSAlertInstaller.owns(identifier)
@@ -226,11 +229,11 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   func foregroundPresentationOptions(
     for identifier: String
   ) -> UNNotificationPresentationOptions {
-    // An open Salah is looking for the new place already.
-    if identifier == IOSTripNotice.identifier { return [] }
+    // An open Salah is looking for the new place already. If it finds none, the notice is there
+    // when the person leaves.
+    if identifier == IOSTripNotice.identifier { return .list }
     // Mute also applies if an audible request reaches the foreground during a replan.
-    return (usesSystemCenter ? Self.systemMuteSounds : muteSounds)
-      ? [.banner, .list] : [.banner, .list, .sound]
+    return pump.muteSounds ? [.banner, .list] : [.banner, .list, .sound]
   }
 
   nonisolated func userNotificationCenter(
@@ -259,27 +262,33 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     case UNNotificationDismissActionIdentifier:
       await onRenew?()
     case IOSPrayerNotificationContent.renewAction:
+      let before = await record()
       await onRenew?()
-      await askToOpenSalah(insteadOf: identifier)
+      await askToOpenSalah(insteadOf: identifier, before: before)
     default: break
     }
   }
 
   /// The button can't renew the alerts of a place the person has left since. Its notice is gone
-  /// once it's tapped, so it comes back at once and asks for Salah to be opened instead.
-  private func askToOpenSalah(insteadOf identifier: String) async {
+  /// once it's tapped, so it comes back at once and asks for Salah to be opened instead, unless
+  /// the renewal has just told them of their journey.
+  private func askToOpenSalah(insteadOf identifier: String, before: IOSAlertRecord?) async {
     guard preferences.hasEnabledAlerts,
       let pending = try? await center.pendingNotificationRequests(),
-      IOSLastCall.Pending(in: pending) == nil
+      !pending.contains(where: { $0.identifier == IOSLastCall.identifier }),
+      IOSAlertRecord(in: pending)?.heard ?? [:] == before?.heard ?? [:]
     else { return }
     var content = IOSPrayerNotificationContent(preferences: preferences)
     content.hasLeftPlace = true
+    let isOver = !pending.contains { Self.owns($0.identifier) }
     try? await center.add(
       UNNotificationRequest(
-        identifier: identifier,
-        content: content.notice(
-          identifier == IOSLastCall.endedIdentifier ? .alertsEnded : .alertsEnd),
+        identifier: identifier, content: content.notice(isOver ? .alertsEnded : .alertsEnd),
         trigger: nil))
+  }
+
+  private func record() async -> IOSAlertRecord? {
+    IOSAlertRecord(in: (try? await center.pendingNotificationRequests()) ?? [])
   }
 }
 

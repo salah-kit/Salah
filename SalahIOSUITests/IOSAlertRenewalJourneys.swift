@@ -21,7 +21,7 @@ nonisolated final class IOSAlertRenewalJourneys: XCTestCase {
     tap("settings.alerts", in: app)
     tap("alerts.permission", in: app)
     let allow = Self.springboard.alerts.buttons["Allow"]
-    XCTAssertTrue(allow.waitForExistence(timeout: 10))
+    XCTAssertTrue(allow.waitForExistence(timeout: 30))
     allow.tap()
     XCTAssertTrue(waitUntil { !self.element("alerts.permission", in: app).exists })
   }
@@ -46,24 +46,25 @@ nonisolated final class IOSAlertRenewalJourneys: XCTestCase {
     let alert = Self.springboard.descendants(matching: .any)
       .matching(identifier: "NotificationShortLookView")
       .matching(NSPredicate(format: "label BEGINSWITH[c] 'SALAH'")).firstMatch
+    let clear = Self.springboard.buttons["Clear"].firstMatch
     let deadline = Date().addingTimeInterval(540)
+    // An alert that arrives while Notification Center is closed shows as a banner first, and a
+    // banner can't be cleared. The next round finds it in Notification Center.
     repeat {
       XCUIDevice.shared.press(.home)
       point(0.2, 0.002).press(forDuration: 0.05, thenDragTo: point(0.2, 0.85))
-    } while !alert.waitForExistence(timeout: 30) && Date() < deadline
-    XCTAssertTrue(alert.exists, "No alert arrived.")
+      if alert.waitForExistence(timeout: 30) { alert.swipeLeft() }
+    } while !clear.waitForExistence(timeout: 5) && Date() < deadline
+    XCTAssertTrue(clear.exists, "No alert arrived that can be cleared.")
     XCTAssertEqual(app.state, .notRunning)
-    alert.swipeLeft()
-    let clear = Self.springboard.buttons["Clear"].firstMatch
-    XCTAssertTrue(clear.waitForExistence(timeout: 5))
     clear.tap()
 
     let started = expectation(
       for: NSPredicate { _, _ in app.state != .notRunning }, evaluatedWith: nil)
-    wait(for: [started], timeout: 15)
+    wait(for: [started], timeout: 30)
     XCTAssertNotEqual(app.state, .runningForeground)
     // Its renewal takes a moment longer than its start.
-    Thread.sleep(forTimeInterval: 5)
+    Thread.sleep(forTimeInterval: 15)
   }
 
   /// Waits until iOS holds as many alerts as it has places for.

@@ -46,6 +46,9 @@ final class IOSAppRuntime {
   @ObservationIgnored private var stopObservation: DarwinSignal.Observation?
   @ObservationIgnored private var preferencesObservation: DarwinSignal.Observation?
   @ObservationIgnored private var foreground = false
+  /// Whether Salah has just been started and doesn't know yet what for. Until its scene comes to
+  /// the front, iOS says the same of a start for the screen as of one in the background.
+  @ObservationIgnored private var isStarting = true
   /// Whether the next activation follows a launch or a stay in the background, rather than a
   /// moment under Control Center or a system alert.
   @ObservationIgnored private var returning = true
@@ -126,6 +129,7 @@ final class IOSAppRuntime {
 
   func activate() async {
     foreground = true
+    isStarting = false
     store.refresh()
     if hadEnabledAlerts == nil { hadEnabledAlerts = store.preferences.hasEnabledAlerts }
     location.refreshAuthorization()
@@ -164,12 +168,17 @@ final class IOSAppRuntime {
   /// iOS starts Salah without showing it for a cleared alert, for the watch's request and for a
   /// control. Each start renews the alerts, so they go on without anyone opening Salah.
   func renewAlertsAfterLaunch() {
-    guard !isTesting else { return }
-    Task { await renewAlerts() }
+    Task { await renew() }
   }
 
-  /// Schedules the next days while Salah isn't on screen, and returns once they're in place.
+  /// Schedules the next days while Salah isn't on screen, and returns once they're in place. iOS
+  /// runs Salah for that.
   func renewAlerts() async {
+    isStarting = false
+    await renew()
+  }
+
+  private func renew() async {
     guard !isTesting else { return }
     store.refresh()
     await refreshNotifications()
@@ -253,7 +262,8 @@ final class IOSAppRuntime {
   private func refreshNotifications() async {
     await IOSBackgroundTime.extend(for: "Schedule alerts") {
       await notifications.refresh(
-        schedule: store.schedule, preferences: store.preferences, isOpen: foreground)
+        schedule: store.schedule, preferences: store.preferences,
+        isOpen: isStarting ? nil : foreground)
     }
   }
 
@@ -341,6 +351,7 @@ final class IOSAppRuntime {
 
   /// What iOS runs Salah for when it grants one of its requests.
   func runBackgroundWork(_ identifier: String) async {
+    isStarting = false
     // The next run first, so there is one even if iOS ends this one early.
     submitBackgroundWork([identifier])
     store.refresh()

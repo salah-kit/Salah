@@ -91,10 +91,11 @@ One case needs the person: Salah follows their location, and the device now keep
 time than the saved place. Only opening Salah finds where they are, so nothing else prolongs
 the alerts of the place they left. Changed settings still reach the ones iOS holds. The first
 renewal that finds the other time tells them whose alerts they still get (`IOSTripNotice`),
-at night without a sound. It's said once for a journey. Near a border, a phone can take its
-time from the other side's network several times a day, so a new journey begins only after a
-week without one. While Salah is open, it looks for the new place itself, so nothing tells
-them then. If it found none, they hear it a day later. A journey to a place with the same
+at night without a sound. It's said once in each time zone of a journey. Near a border, a
+phone can take its time from the other side's network several times a day, so a new journey
+begins only after a week at home. While Salah is open, it looks for the new place itself, so
+nothing tells them then, nor when Salah starts and doesn't know yet whether it's for the
+screen. If it found no place, they hear it a day later. A journey to a place with the same
 time goes unnoticed; every alert names the place it's for.
 
 [`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort:
@@ -105,9 +106,12 @@ more comes before those end. All keep between nine in the morning and nine in th
 the clock the device keeps when they're set. Their button renews the alerts in the
 background, also from a paired watch, so not even then does anybody have to open Salah.
 After a journey it can't help, and they ask for Salah to be opened instead. Each renewal
-moves them, so they arrive only when nothing renewed the alerts in all that time. They're put
-right before the first alert of an installation changes, so alerts don't end without a word
-when iOS or the person ends Salah halfway.
+moves them, so at the saved place they arrive only when nothing renewed the alerts in all
+that time. They're put right before the first alert of an installation changes, so alerts
+don't end without a word when iOS or the person ends Salah halfway. iOS can also suspend an
+installation for days. Once an alert is due that its plan leaves out, it leaves the notices
+as they are, because those from before are still true, and starts over with the alerts from
+then on.
 
 SalahKit's [RFC 0003](https://github.com/salah-kit/SalahKit/blob/main/docs/rfcs/0003-alerts.md)
 (§4.5) lets one process write a namespace, because two could install different plans.
@@ -115,10 +119,12 @@ Here the plan follows from the saved settings, the sounds the app has prepared a
 time alone, so both processes install the same one. The app publishes the names of its
 sounds for the extension, which can't look into the app's folder. The extension looks at the
 saved settings before every change it makes, and changes nothing once they're no longer the
-ones it started with: the app installs the new ones itself. It removes only alerts that were
-there when it began, because an open Salah can be adding others. The last call names the
-settings its alerts belong to and how many there were, so the extension can tell whether
-there's anything to do.
+ones it started with: the app installs the new ones itself. It removes only what was there
+when it began or what it added, because an open Salah can be adding other alerts. The notice
+after the last alert waits longest, so each installation leaves a record with it
+(`IOSAlertRecord`): the settings its alerts belong to, how many there were, when the first
+notice comes, and what the person has heard on a journey. From that, the extension can tell
+whether there's anything to do.
 
 At-time content requests Time Sensitive presentation. The app target's entitlement is
 generated from [`project.yml`](../project.yml); the widget target does not request it.
