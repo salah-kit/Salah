@@ -1957,11 +1957,17 @@ import WidgetKit
           await phone.runSalah(isOpen: true, forAnIntent: count.isMultiple(of: 2))
           isComplete = true
         }
-        // It works out its plan before its third call. After that, it pauses only to wait.
+        // It works out its plan before its third call. After that, it pauses only to wait: twenty
+        // other tasks come through, one after another, and it still hasn't called iOS again.
         var calls = 0
-        while !isComplete, phone.center.calls < count + 3 || calls != phone.center.calls {
-          calls = phone.center.calls
-          try? await Task.sleep(for: .milliseconds(50))
+        var passed = 0
+        while !isComplete, passed < 20 {
+          if phone.center.calls < count + 3 || calls != phone.center.calls {
+            calls = phone.center.calls
+            passed = 0
+          }
+          await Self.letAnotherTaskPass()
+          passed += 1
         }
         if isComplete { complete += 1 }
       }
@@ -1971,6 +1977,18 @@ import WidgetKit
     }
     #expect(moment > 60)
     #expect(complete > 10)
+  }
+
+  /// Waits for a task that starts now, pauses briefly and has a low priority. On a busy machine
+  /// it's as slow as the work it's compared with, which a fixed time isn't. Awaiting the task
+  /// itself would raise its priority.
+  private static func letAnotherTaskPass() async {
+    await withCheckedContinuation { continuation in
+      Task.detached(priority: .low) {
+        try? await Task.sleep(for: .milliseconds(5))
+        continuation.resume()
+      }
+    }
   }
 
   @Test func aTapOpensTodayAndClearingAnAlertRenewsThem() async throws {
