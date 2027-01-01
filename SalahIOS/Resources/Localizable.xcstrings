@@ -14221,64 +14221,65 @@
         }
       }
     },
-    "Your prayer alerts are about to stop": {
+    "Prayer alerts stop soon": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prayer alerts are about to stop"
+            "value": "Prayer alerts stop soon"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "تنبيهات الصلاة على وشك التوقف"
+            "value": "ستتوقف تنبيهات الصلاة قريبًا"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Vos alertes de prière vont bientôt s’arrêter"
+            "value": "Vos alertes vont s’arrêter"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "آپ کی نماز کی تنبیہات جلد رک جائیں گی"
+            "value": "تنبیہات جلد رک جائیں گی"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan salat Anda akan segera berhenti"
+            "value": "Peringatan akan berhenti"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Namaz uyarılarınız durmak üzere"
+            "value": "Uyarılar durmak üzere"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "هشدارهای نماز شما به‌زودی متوقف می‌شوند"
+            "value": "هشدارها به‌زودی متوقف می‌شوند"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "আপনার নামাজের সতর্কতা শিগগিরই বন্ধ হয়ে যাবে"
+            "value": "সতর্কতা শিগগিরই বন্ধ হবে"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan solat anda akan berhenti tidak lama lagi"
+            "value": "Peringatan akan berhenti"
           }
         }
-      }
+      },
+      "comment": "A notification's title. A banner has one line for it, beside the time. The test theNoticesTitlesFitOnABanner measures it."
     },
     "Search for a city": {
       "extractionState": "manual",
@@ -19531,66 +19532,67 @@
         }
       }
     },
-    "Your prayer alerts are still for %@": {
+    "Alerts are still for %@": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "ما زالت تنبيهات الصلاة لموقع %@"
+            "value": "ما زالت التنبيهات لموقع %@"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "আপনার নামাজের সতর্কতা এখনো %@-এর জন্য"
+            "value": "সতর্কতা এখনো %@-এর জন্য"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prayer alerts are still for %@"
+            "value": "Alerts are still for %@"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "هشدارهای نماز شما هنوز برای %@ است"
+            "value": "هشدارها هنوز برای %@ است"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Vos alertes de prière sont encore pour %@"
+            "value": "%@ : alertes encore actives"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan salat Anda masih untuk %@"
+            "value": "%@: peringatan masih aktif"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan solat anda masih untuk %@"
+            "value": "%@: peringatan masih aktif"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Namaz uyarılarınız hâlâ %@ için"
+            "value": "Uyarılar hâlâ %@ için"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "آپ کی نماز کی تنبیہات اب بھی %@ کے لیے ہیں"
+            "value": "تنبیہات اب بھی %@ کے لیے ہیں"
           }
         }
-      }
+      },
+      "comment": "A notification's title, with the name of a place. A banner has one line for it, beside the time, so the name comes first where the words before it are long. The test theNoticesTitlesFitOnABanner measures it."
     },
-    "Your prayer alerts have stopped": {
+    "Prayer alerts have stopped": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -19602,111 +19604,113 @@
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "আপনার নামাজের সতর্কতা বন্ধ হয়ে গেছে"
+            "value": "সতর্কতা বন্ধ হয়ে গেছে"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prayer alerts have stopped"
+            "value": "Prayer alerts have stopped"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "هشدارهای نماز شما متوقف شده‌اند"
+            "value": "هشدارهای نماز متوقف شده‌اند"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Vos alertes de prière se sont arrêtées"
+            "value": "Vos alertes sont arrêtées"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan salat Anda telah berhenti"
+            "value": "Peringatan telah berhenti"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Peringatan solat anda telah berhenti"
+            "value": "Peringatan telah berhenti"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Namaz uyarılarınız durdu"
+            "value": "Namaz uyarıları durdu"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "آپ کی نماز کی تنبیہات رک گئی ہیں"
+            "value": "نماز کی تنبیہات رک گئی ہیں"
           }
         }
-      }
+      },
+      "comment": "A notification's title. A banner has one line for it, beside the time. The test theNoticesTitlesFitOnABanner measures it."
     },
-    "Your prayer reminders are about to stop": {
+    "Prayer reminders stop soon": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "تذكيرات الصلاة على وشك التوقف"
+            "value": "ستتوقف تذكيرات الصلاة قريبًا"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "আপনার নামাজের স্মরণবার্তা শিগগিরই বন্ধ হয়ে যাবে"
+            "value": "স্মরণবার্তা শিগগিরই বন্ধ হবে"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prayer reminders are about to stop"
+            "value": "Prayer reminders stop soon"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "یادآورهای نماز شما به‌زودی متوقف می‌شوند"
+            "value": "یادآورها به‌زودی متوقف می‌شوند"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Vos rappels de prière vont bientôt s’arrêter"
+            "value": "Vos rappels vont s’arrêter"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pengingat salat Anda akan segera berhenti"
+            "value": "Pengingat akan berhenti"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pengingat solat anda akan berhenti tidak lama lagi"
+            "value": "Pengingat akan berhenti"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Namaz hatırlatıcılarınız durmak üzere"
+            "value": "Hatırlatıcılar durmak üzere"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "آپ کی نماز کی یاد دہانیاں جلد رک جائیں گی"
+            "value": "یاد دہانیاں جلد رک جائیں گی"
           }
         }
-      }
+      },
+      "comment": "A notification's title. A banner has one line for it, beside the time. The test theNoticesTitlesFitOnABanner measures it."
     },
     "Your settings are saved. Open Salah to see the times available for your location.": {
       "extractionState": "manual",

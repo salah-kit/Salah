@@ -167,8 +167,8 @@ import WidgetKit
     let titles = notices.compactMap { phone.center.shown($0)?.title }
     #expect(
       titles
-        == (remindersEndFirst ? ["Your prayer reminders are about to stop"] : []) + [
-          "Your prayer alerts are about to stop", "Your prayer alerts have stopped",
+        == (remindersEndFirst ? ["Prayer reminders stop soon"] : []) + [
+          "Prayer alerts stop soon", "Prayer alerts have stopped",
         ])
     // None breaks through a Focus: the first comes hours ahead.
     for notice in notices { #expect(phone.center.shown(notice)?.interruptionLevel == .active) }
@@ -304,7 +304,7 @@ import WidgetKit
     #expect(phone.center.delivered.count == before + (isTurnedOff ? 0 : 1))
     if !isTurnedOff {
       let answer = try #require(phone.center.shown(identifier))
-      #expect(answer.title == "Your prayer alerts have stopped")
+      #expect(answer.title == "Prayer alerts have stopped")
       #expect(answer.body == "Open Salah to renew them.")
     }
   }
@@ -889,7 +889,7 @@ import WidgetKit
       #expect(
         phone.center.shown(IOSLastCall.identifier)?.title
           == (remindersEndFirst
-            ? "Your prayer reminders are about to stop" : "Your prayer alerts are about to stop"),
+            ? "Prayer reminders stop soon" : "Prayer alerts stop soon"),
         "Stopped after call \(moment)")
       #expect(phone.center.delivered.filter { $0 == IOSLastCall.identifier }.count == 1)
       if let ended = phone.center.delivered.firstIndex(of: IOSLastCall.endedIdentifier) {
@@ -1169,7 +1169,7 @@ import WidgetKit
     let notice = try #require(phone.center.shown(IOSTripNotice.identifier))
     #expect(notice.sound == (isByDay ? .default : nil))
     #expect(notice.interruptionLevel == (isByDay ? .active : .passive))
-    #expect(notice.title == "Your prayer alerts are still for Makkah")
+    #expect(notice.title == "Alerts are still for Makkah")
     #expect(notice.body == "Open Salah to update your location.")
     var nameless = phone.preferences
     nameless.placeNames = nil
@@ -1734,7 +1734,7 @@ import WidgetKit
       await phone.renewal.renewIfDue()
       phone.pass(hours: 5 * 24)
       let arrivals = [IOSLastCall.identifier, IOSLastCall.prayersIdentifier].filter {
-        phone.center.shown($0)?.title == "Your prayer alerts are about to stop"
+        phone.center.shown($0)?.title == "Prayer alerts stop soon"
       }.compactMap(phone.center.deliveryDate)
       #expect(arrivals.count == 1, "\(hours) hours before the end")
       #expect(arrivals.allSatisfy { $0 < end }, "\(hours) hours before the end")
@@ -1769,7 +1769,7 @@ import WidgetKit
     phone.deviceTimeZone.now = london
     await phone.renewal.renewIfDue()
     let there = try #require(phone.center.shown(IOSTripNotice.identifier))
-    #expect(there.title == "Your prayer alerts are still for Makkah")
+    #expect(there.title == "Alerts are still for Makkah")
     phone.saved.update { $0.preferences = Phone.moved($0.preferences) }
     await phone.openSalah()
     #expect(phone.center.shown(IOSTripNotice.identifier) == nil)
@@ -1777,7 +1777,7 @@ import WidgetKit
     phone.deviceTimeZone.now = home
     await phone.renewal.renewIfDue()
     let back = try #require(phone.center.shown(IOSTripNotice.identifier))
-    #expect(back.title == "Your prayer alerts are still for London")
+    #expect(back.title == "Alerts are still for London")
     phone.saved.update { $0.preferences = atHome }
     await phone.openSalah()
     #expect(phone.center.shown(IOSTripNotice.identifier) == nil)
@@ -1785,7 +1785,7 @@ import WidgetKit
     phone.deviceTimeZone.now = london
     await phone.renewal.renewIfDue()
     let again = try #require(phone.center.shown(IOSTripNotice.identifier))
-    #expect(again.title == "Your prayer alerts are still for Makkah")
+    #expect(again.title == "Alerts are still for Makkah")
   }
 
   /// The notice goes once it's no longer true: back home, and when the person turns every alert
@@ -1957,7 +1957,7 @@ import WidgetKit
       } else {
         #expect(asked.timeIntervalSince(phone.opened) <= 86_400, "Ended after call \(moment)")
         let title = phone.center.shown(IOSLastCall.identifier)?.title
-        #expect(title == "Your prayer alerts are about to stop", "Ended after call \(moment)")
+        #expect(title == "Prayer alerts stop soon", "Ended after call \(moment)")
       }
     }
     #expect(moment > 65)

@@ -128,7 +128,7 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
       content.title = advice
     } else {
       content.title = IOSL10n.format(
-        "Your prayer alerts are still for %@", arabic: "ما زالت تنبيهات الصلاة لموقع %@",
+        "Alerts are still for %@", arabic: "ما زالت التنبيهات لموقع %@",
         locale: locale, arguments: locationName)
       content.body = advice
     }
@@ -146,15 +146,13 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
       switch message {
       case .remindersEnd:
         IOSL10n.text(
-          "Your prayer reminders are about to stop", arabic: "تذكيرات الصلاة على وشك التوقف",
-          locale: locale)
+          "Prayer reminders stop soon", arabic: "ستتوقف تذكيرات الصلاة قريبًا", locale: locale)
       case .alertsEnd:
         IOSL10n.text(
-          "Your prayer alerts are about to stop", arabic: "تنبيهات الصلاة على وشك التوقف",
-          locale: locale)
+          "Prayer alerts stop soon", arabic: "ستتوقف تنبيهات الصلاة قريبًا", locale: locale)
       case .alertsEnded:
         IOSL10n.text(
-          "Your prayer alerts have stopped", arabic: "توقفت تنبيهات الصلاة", locale: locale)
+          "Prayer alerts have stopped", arabic: "توقفت تنبيهات الصلاة", locale: locale)
       }
     content.body =
       hasLeftPlace

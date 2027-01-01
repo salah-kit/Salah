@@ -1,6 +1,7 @@
 import Foundation
 import SalahCore
 import Testing
+import UIKit
 
 @Suite("iOS explicit language selection")
 struct IOSLocalizationTests {
@@ -95,6 +96,44 @@ struct IOSLocalizationTests {
       IOSL10n.format(
         "%@ ago", locale: Locale(identifier: "tr"), bundle: resources, arguments: "5 dk")
         == "5 dk önce")
+  }
+
+  /// A banner has one line for a title, with the time beside it. What a notice has to say fits
+  /// on the narrowest iPhone when it's five minutes old, in every language. After a journey,
+  /// that's everything up to the name of the place: a long name can fill the line alone.
+  @Test(arguments: [
+    // How iOS writes the time. It doesn't come in Persian.
+    (AppLanguage.english, "5m ago"), (.arabic, "منذ ٥ د"), (.french, "il y a 5 min"),
+    (.turkish, "5 dk. önce"), (.persian, "5m ago"), (.urdu, "5 منٹ پہلے"),
+    (.bengali, "৫ মিনিট আগে"), (.indonesian, "5m yang lalu"), (.malay, "5m lalu"),
+  ])
+  func theNoticesTitlesFitOnABanner(language: AppLanguage, time: String) {
+    /// The titles in the code: English ones are the catalog's keys, Arabic ones final.
+    func titles(_ language: AppLanguage) -> [String] {
+      var preferences = IOSPreferences()
+      preferences.language = language
+      preferences.location = PrayerLocation(
+        latitude: 21.4225, longitude: 39.8262, timeZone: .gmt, countryCode: "SA", name: "%@")
+      let content = IOSPrayerNotificationContent(preferences: preferences)
+      return [IOSLastCall.Message.remindersEnd, .alertsEnd, .alertsEnded]
+        .map { content.notice($0).title } + [content.leftPlace().title]
+    }
+    func width(_ text: some StringProtocol, size: CGFloat, weight: UIFont.Weight) -> CGFloat {
+      let font = UIFont.systemFont(ofSize: size, weight: weight)
+      return NSAttributedString(string: String(text), attributes: [.font: font]).size().width
+    }
+    // The icon, the margins and the gaps take 116 points.
+    let room = 375 - 116 - width(time, size: 13, weight: .regular)
+    let locale = language.locale
+    let place = IOSL10n.text("Makkah", arabic: "مكة", locale: locale, bundle: resources)
+    for (english, arabic) in zip(titles(.english), titles(.arabic)) {
+      let title = IOSL10n.format(
+        english, arabic: arabic, locale: locale, bundle: resources, arguments: place)
+      #expect((title == String(format: english, place)) == (language == .english))
+      let end = title.range(of: place)?.upperBound ?? title.endIndex
+      let needed = width(title[..<end], size: 15, weight: .semibold)
+      #expect(needed <= room, "\(title)")
+    }
   }
 
   @Test func aboutLinksPointToTheWebsitesSupportAndPrivacyPages() {
