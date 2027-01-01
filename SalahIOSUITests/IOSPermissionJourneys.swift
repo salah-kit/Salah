@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// Run each permission journey on a fresh app installation. iOS provides no XCTest
@@ -355,6 +356,10 @@ nonisolated final class IOSPermissionJourneys: XCTestCase {
           NSPredicate(format: "label BEGINSWITH[c] %@ AND label CONTAINS[c] %@", "Don", "Allow")
         ).firstMatch
     } else if resource == .location {
+      // XCTest clears the simulated location at the end of every test run, even one that simctl
+      // set. So a journey that allows the location is given one here.
+      XCUIDevice.shared.location = XCUILocation(
+        location: CLLocation(latitude: 21.4225, longitude: 39.8262))
       button =
         alert.buttons.matching(
           NSPredicate(format: "label CONTAINS[c] %@", "While Using")
