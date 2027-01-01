@@ -25,6 +25,7 @@ struct PrayerAlertCoordinatorTests {
     let clock: ManualAlertClock
     let center: FakeNotificationCenter
     let audio = RecordingAudioPlayer()
+    let looks: Looks
     let coordinator: PrayerAlertCoordinator
 
     /// Prayers missing from `settings` keep the app's defaults, or are switched off with
@@ -37,8 +38,7 @@ struct PrayerAlertCoordinatorTests {
       status: UNAuthorizationStatus = .authorized,
       statusAfterRequest: UNAuthorizationStatus = .authorized,
       pending: [UNNotificationRequest] = [],
-      normalizePriority: Bool = false,
-      timeSensitiveSupported: Bool = true,
+      timeSensitive: UNNotificationSetting = .enabled,
       rejectCalendarAdds: Bool = false,
       beforeDueDecision: (@Sendable () async -> Void)? = nil,
       prepare: (Preferences) -> Void = { _ in }
@@ -53,18 +53,18 @@ struct PrayerAlertCoordinatorTests {
       preferences.onboardingCompleted = true
       prepare(preferences)
       clock = ManualAlertClock(now)
+      looks = Looks(clock)
       center = FakeNotificationCenter(
         status: status, statusAfterRequest: statusAfterRequest, time: clock.instant,
-        pending: pending, normalizePriority: normalizePriority,
-        timeSensitiveSupported: timeSensitiveSupported,
-        rejectCalendarAdds: rejectCalendarAdds)
+        pending: pending, timeSensitive: timeSensitive, rejectCalendarAdds: rejectCalendarAdds)
       let instant = clock.instant
       let todayOpened = Counter()
       self.todayOpened = todayOpened
       coordinator = PrayerAlertCoordinator(
         preferences: preferences, center: center, audio: audio,
         openToday: { todayOpened.count += 1 }, clock: clock,
-        schedulerNow: { instant.value }, beforeDueDecision: beforeDueDecision)
+        schedulerNow: { instant.readByScheduler() }, beforeDueDecision: beforeDueDecision,
+        pause: { [looks] in await looks.next($0) })
     }
 
     private let todayOpened: Counter
@@ -105,8 +105,20 @@ struct PrayerAlertCoordinatorTests {
       await settle()
     }
 
+    /// Changes every request right after the center has accepted it, as a macOS would that
+    /// keeps less of a request than the one that was measured.
+    func macOSChanges(_ change: @escaping @Sendable (UNMutableNotificationContent) -> Void) {
+      center.afterCalendarAdd = { [unowned center] added in
+        center.changePending(added, change)
+      }
+    }
+
     /// The request identifiers pending in the fake center.
     var pendingIdentifiers: [String] { center.pending.map(\.identifier) }
+    /// The identifiers of the requests added since the calls were last forgotten.
+    var addedIdentifiers: [String] {
+      center.calls.compactMap { if case .add(let identifier) = $0 { identifier } else { nil } }
+    }
     var removedPendingIdentifiers: Set<String> {
       Set(
         center.calls.flatMap { call -> [String] in
@@ -115,6 +127,53 @@ struct PrayerAlertCoordinatorTests {
         })
     }
   }
+
+  /// The pauses between two looks at where macOS has an alert, while Salah leaves an overdue one
+  /// to it. Tests don't wait there: they say what happens.
+  final class Looks {
+    private let clock: ManualAlertClock
+    private(set) var count = 0
+    /// How many times longer than asked for a pause takes.
+    var stretch = 1.0
+    private var steps: [Int: () async -> Void] = [:]
+
+    init(_ clock: ManualAlertClock) {
+      self.clock = clock
+    }
+
+    /// What happens in the pause with this number, the first one being 1.
+    func during(_ pause: Int, _ step: @escaping () async -> Void) {
+      steps[pause] = step
+    }
+
+    /// A pause: the clock moves on by its length, and then the step for it happens. Returns how
+    /// long the Mac was awake. A step that moves the clock further stands for a sleep.
+    func next(_ length: Duration) async -> Duration {
+      count += 1
+      let awake = length * stretch
+      clock.now = clock.now.addingTimeInterval(awake / .seconds(1))
+      await steps[count]?()
+      return awake
+    }
+  }
+
+  /// Waits until another task has brought something about, for five seconds at most. The pauses
+  /// between Salah's looks take no real time here, but that does.
+  static func wait(until condition: () -> Bool) async {
+    for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  /// How many pauses Salah makes in this time.
+  nonisolated static func pauses(in time: Duration) -> Int {
+    Int(time / PrayerAlertCoordinator.deliveryLookInterval)
+  }
+  /// How many it makes before it withdraws an overdue alert that macOS still has scheduled.
+  nonisolated static let pausesToWithdrawal = pauses(in: PrayerAlertCoordinator.withdrawalLimit)
+  /// How many it makes before it posts an overdue alert that macOS hasn't delivered.
+  nonisolated static let pausesToPosting = pauses(in: PrayerAlertCoordinator.deliveryLimit)
+  /// The longest that macOS 27.3 was measured to take for an alert it had begun with. It gives up
+  /// on Apple Intelligence's answer after ten seconds.
+  nonisolated static let longestMeasuredDelivery = pauses(in: .seconds(11))
 
   /// The request identifier of a fixture alert.
   static func identifier(_ prayer: PrayerKind, _ kind: AlertKind, dayOffset: Int = 0) -> String {
@@ -244,8 +303,8 @@ struct PrayerAlertCoordinatorTests {
   /// The English content, as Figma's notification stack shows it: the prayer's name as the
   /// title; the place as the subtitle; the at-time body with Salah's clock text; the
   /// reminders' bodies with their minutes and, before the prayer, its time; Salah's
-  /// interruption levels (only the prayer time is time-sensitive), relevance and
-  /// `userInfo`; the prayer day's thread and Salah's category; and a notification sound
+  /// interruption levels (only the prayer time is time-sensitive) and `userInfo`; the
+  /// prayer day's thread and Salah's category; and a notification sound
   /// only for the system sound.
   @Test func buildsSalahsContentInEnglish() async throws {
     let harness = Harness(
@@ -268,7 +327,6 @@ struct PrayerAlertCoordinatorTests {
     #expect(atTime.threadIdentifier == "salah-prayers-2026-06-02")
     #expect(atTime.categoryIdentifier == "salah-prayer")
     #expect(atTime.interruptionLevel == .timeSensitive)
-    #expect(atTime.relevanceScore == 1.0)
     #expect(atTime.userInfo["prayer"] as? String == "asr")
     #expect(atTime.userInfo["kind"] as? String == "prayerTime")
     #expect(atTime.userInfo["offsetMinutes"] as? Int == 0)
@@ -282,7 +340,6 @@ struct PrayerAlertCoordinatorTests {
     #expect(before.interruptionLevel == .active)
     #expect(before.threadIdentifier == "salah-prayers-2026-06-02")
     #expect(before.categoryIdentifier == "salah-prayer")
-    #expect(before.relevanceScore == 0.7)
     #expect(before.userInfo["kind"] as? String == "preReminder")
     #expect(before.userInfo["offsetMinutes"] as? Int == 10)
     #expect(before.sound == .default)
@@ -294,7 +351,6 @@ struct PrayerAlertCoordinatorTests {
     #expect(after.threadIdentifier == "salah-prayers-2026-06-02")
     #expect(after.categoryIdentifier == "salah-prayer")
     #expect(after.interruptionLevel == .active)
-    #expect(after.relevanceScore == 0.5)
     #expect(after.userInfo["prayer"] as? String == "maghrib")
     #expect(after.userInfo["kind"] as? String == "postReminder")
     #expect(after.userInfo["offsetMinutes"] as? Int == 5)
@@ -764,22 +820,21 @@ struct PrayerAlertCoordinatorTests {
   }
 
   /// The system can consume a request before its delivered-notifications query sees it.
-  /// Reposting the identifier in that interval replaces the notification in flight.
-  /// Priority normalization leaves full verification unconfirmed, but not the handoff.
-  @Test func anAcceptedAlertIsNotRepostedDuringSystemDelivery() async throws {
+  /// Reposting the identifier in that interval replaces the notification in flight. An
+  /// accepted request is the system's to deliver, even if it comes back changed and so
+  /// isn't confirmed.
+  @Test(arguments: [false, true])
+  func anAcceptedAlertIsNotRepostedDuringSystemDelivery(comesBackChanged: Bool) async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    if comesBackChanged { harness.macOSChanges { $0.subtitle = "" } }
     let report = try #require(await harness.update())
     let identifier = Self.identifier(.asr, .atTime)
     let identity = try #require(
       NotificationIdentity(
         requestIdentifier: identifier, prefix: PrayerAlertCoordinator.identifierPrefix))
-    let pending = try #require(harness.center.pendingRequest(identifier))
-    #expect(report.confirmed.isEmpty)
-    #expect(report.failures[identity] == .unconfirmed)
-    #expect(pending.content.interruptionLevel == .active)
-    #expect(pending.content.relevanceScore == 0)
+    #expect(report.confirmed.contains { $0.notification == identity } == !comesBackChanged)
+    #expect(report.failures[identity] == (comesBackChanged ? .unconfirmed : nil))
     #expect(harness.pendingIdentifiers.contains(identifier))
     harness.center.dropPending(identifier)
     #expect(harness.center.delivered.isEmpty)
@@ -821,7 +876,7 @@ struct PrayerAlertCoordinatorTests {
   @Test func anInstallationCrossingTheDeadlineKeepsItsAcceptedHandoff() async throws {
     let harness = Harness(
       now: Self.asr.time.adding(seconds: -2), settings: [.asr: .alert(sound: .adhan2)],
-      othersOff: true, normalizePriority: true)
+      othersOff: true)
     let identifier = Self.identifier(.asr, .atTime)
     let instant = harness.clock.instant
     let center = harness.center
@@ -842,7 +897,7 @@ struct PrayerAlertCoordinatorTests {
     await harness.settle()
 
     #expect(report.verifiedAt == due.adding(seconds: 0.3))
-    #expect(report.confirmed.isEmpty)
+    #expect(!report.confirmed.contains { $0.fireDate == due })
     #expect(!harness.pendingIdentifiers.contains(identifier))
     #expect(harness.center.delivered.isEmpty)
     #expect(harness.center.posted.isEmpty)
@@ -850,15 +905,18 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
-  /// A failed replacement leaves the prior native request alive, even if its priority
-  /// was normalized and full content verification cannot confirm it.
+  /// A failed replacement leaves the prior native request alive: here one with an earlier
+  /// wording, which the system keeps when it turns the new one away.
   @Test func aFailedReplacementPreservesTheSurvivingNativeHandoff() async throws {
     let seed = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await seed.update()
     let identifier = Self.identifier(.asr, .atTime)
-    let existing = try #require(seed.center.pendingRequest(identifier))
+    let current = try #require(seed.center.pendingRequest(identifier))
+    let earlier = try #require(current.content.mutableCopy() as? UNMutableNotificationContent)
+    earlier.body = "Asr"
+    let existing = UNNotificationRequest(
+      identifier: identifier, content: earlier, trigger: current.trigger)
     let harness = Harness(
       now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
       pending: [existing], rejectCalendarAdds: true)
@@ -889,6 +947,7 @@ struct PrayerAlertCoordinatorTests {
     await harness.fire()
 
     #expect(harness.center.posted.map(\.identifier) == [identifier])
+    #expect(harness.center.posted.map(\.content.interruptionLevel) == [.timeSensitive])
     #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
@@ -896,8 +955,7 @@ struct PrayerAlertCoordinatorTests {
   /// The preceding handoff remains valid for the same enabled, on-time occurrence.
   @Test func anOnTimeRefreshKeepsTheNativeDeliveryInFlight() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     harness.center.dropPending(identifier)
@@ -912,12 +970,11 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
-  /// An on-time refresh leaves the accepted request intact, even when the native center
-  /// normalized its priority and the future-only plan no longer contains it.
+  /// An on-time refresh leaves the accepted request intact, although the future-only plan
+  /// no longer contains it.
   @Test func anOnTimeRefreshKeepsThePendingNativeRequest() async throws {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     #expect(harness.pendingIdentifiers.contains(identifier))
@@ -935,13 +992,13 @@ struct PrayerAlertCoordinatorTests {
   /// An early report can complete before a refresh starts. If that refresh's async
   /// installation crosses the fire date, the scheduler drops the alert from its future
   /// plan, but the already reported occurrence still belongs to the native request.
-  @Test(arguments: [false, true])
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled])
   func anEarlyReportKeepsItsRequestWhenARefreshCrossesTheDeadline(
-    normalizePriority: Bool
+    timeSensitive: UNNotificationSetting
   ) async throws {
     let harness = Harness(
       now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .adhan2)],
-      othersOff: true, normalizePriority: normalizePriority)
+      othersOff: true, timeSensitive: timeSensitive)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     let original = try #require(harness.center.pendingRequest(identifier))
@@ -975,13 +1032,13 @@ struct PrayerAlertCoordinatorTests {
   /// A refresh can make the first early report itself, after it queues installation.
   /// Native retention must observe that report when the queued installation starts,
   /// rather than snapshotting an empty report set before the engine update runs.
-  @Test(arguments: [false, true])
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled])
   func aFirstEarlyReportKeepsItsRequestWhenARefreshCrossesTheDeadline(
-    normalizePriority: Bool
+    timeSensitive: UNNotificationSetting
   ) async throws {
     let harness = Harness(
       now: Self.asr.time.adding(seconds: -60), settings: [.asr: .alert(sound: .adhan2)],
-      othersOff: true, normalizePriority: normalizePriority)
+      othersOff: true, timeSensitive: timeSensitive)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     let original = try #require(harness.center.pendingRequest(identifier))
@@ -1012,13 +1069,13 @@ struct PrayerAlertCoordinatorTests {
 
   /// A queued installation evaluates retention at its actual start, so a completed
   /// early report does not protect a stale native request beyond the catch-up grace.
-  @Test(arguments: [false, true])
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled])
   func aCompletedEarlyReportsRetentionExpiresWhileInstallationWaits(
-    normalizePriority: Bool
+    timeSensitive: UNNotificationSetting
   ) async throws {
     let harness = Harness(
       now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .adhan2)],
-      othersOff: true, normalizePriority: normalizePriority)
+      othersOff: true, timeSensitive: timeSensitive)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     #expect(harness.pendingIdentifiers.contains(identifier))
@@ -1045,19 +1102,19 @@ struct PrayerAlertCoordinatorTests {
   /// The due task can finish before a refresh starts. The engine then remembers the
   /// occurrence and emits no second callback, so withdrawing its native request loses it.
   /// Later unchanged refreshes retain that responsibility while it is still in catch-up.
-  @Test(arguments: [false, true], [0.3, 2.0, 120.0])
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled], [0.3, 2.0, 120.0])
   func aRefreshAfterACompletedOnTimeReportKeepsItsNativeRequest(
-    normalizePriority: Bool, refreshDelay: Double
+    timeSensitive: UNNotificationSetting, refreshDelay: Double
   ) async throws {
     let harness = Harness(
       now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: normalizePriority)
+      timeSensitive: timeSensitive)
     let installed = try #require(await harness.update())
     let identifier = Self.identifier(.asr, .atTime)
     let original = try #require(harness.center.pendingRequest(identifier))
     let occurrence = try #require(
       harness.coordinator.alertSchedule?.alerts.first { $0.event == Self.asr }?.occurrenceID)
-    #expect(installed.confirmed.contains(occurrence) == !normalizePriority)
+    #expect(installed.confirmed.contains(occurrence))
 
     harness.clock.now = Self.asr.time.adding(seconds: 0.3)
     harness.clock.fireLate()
@@ -1080,6 +1137,148 @@ struct PrayerAlertCoordinatorTests {
       #expect(harness.center.posted.isEmpty)
       #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
     }
+  }
+
+  /// Where macOS has an accepted alert once its time has come.
+  nonisolated enum DeliveryStage: String, CaseIterable, Sendable, CustomTestStringConvertible {
+    /// Still scheduled.
+    case scheduled
+    /// Being delivered: scheduled no longer, and not listed as delivered yet.
+    case inNeitherList
+    /// Listed in Notification Center.
+    case delivered
+    /// Cleared by the person.
+    case cleared
+
+    var testDescription: String { rawValue }
+
+    /// Takes a scheduled alert to this stage.
+    func reach(_ identifier: String, in center: FakeNotificationCenter) {
+      if self == .scheduled { return }
+      center.beginDelivery(identifier)
+      if self == .inNeitherList { return }
+      center.finishDelivery(identifier)
+      if self == .cleared { center.clearDelivered(identifier) }
+    }
+  }
+
+  /// Wherever macOS has an alert that Salah has reported on time, an unchanged refresh leaves
+  /// it there: it's neither withdrawn nor asked for again nor posted by Salah.
+  @Test(arguments: DeliveryStage.allCases)
+  func anUnchangedRefreshLeavesTheDeliveryToMacOS(_ stage: DeliveryStage) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.forgetCalls()
+    harness.clock.now = Self.asr.time.adding(seconds: 0.3)
+    harness.clock.fireLate()
+    await harness.settle()
+
+    stage.reach(identifier, in: harness.center)
+    let delivered = harness.center.delivered
+    #expect(
+      delivered.map(\.date) == (stage == .delivered ? [Self.asr.time] : []),
+      "macOS dates a delivery at the alert's own time")
+    harness.clock.now = Self.asr.time.adding(seconds: 0.4)
+    await harness.update()
+
+    #expect(harness.pendingIdentifiers.contains(identifier) == (stage == .scheduled))
+    #expect(harness.center.delivered == delivered)
+    #expect(harness.removedPendingIdentifiers.isEmpty)
+    #expect(harness.addedIdentifiers.isEmpty)
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// A refresh can look for the scheduled alerts just after macOS has taken one off to deliver
+  /// it. It doesn't ask for that alert again, because that could cancel the delivery.
+  @Test func aRefreshAsMacOSTakesTheAlertDoesNotAddItAgain() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.forgetCalls()
+    harness.clock.now = Self.asr.time.adding(seconds: -1)
+    let (center, instant, due) = (harness.center, harness.clock.instant, Self.asr.time)
+    center.beforeCall = { [unowned center] call in
+      guard call == .pendingRequests, instant.value < due else { return }
+      instant.value = due.addingTimeInterval(0.01)
+      center.beginDelivery(identifier)
+    }
+
+    await harness.update()
+    center.finishDelivery(identifier)
+
+    #expect(harness.addedIdentifiers.isEmpty)
+    #expect(center.delivered == [DeliveredNotificationRecord(identifier: identifier, date: due)])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// The same with a refresh that wants to replace the alert, because its wording changed, and
+  /// whose time comes before it does.
+  @Test func aReplacementThatComesTooLateIsNotAdded() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.forgetCalls()
+    harness.clock.now = Self.asr.time.adding(seconds: -1)
+    harness.preferences.appLanguage = .arabic
+    let (center, instant, due) = (harness.center, harness.clock.instant, Self.asr.time)
+    center.beforeCall = { [unowned center] call in
+      guard call == .deliveredNotifications, instant.value < due else { return }
+      instant.value = due.addingTimeInterval(0.01)
+      center.beginDelivery(identifier)
+    }
+
+    await harness.update()
+    center.finishDelivery(identifier)
+
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(!harness.addedIdentifiers.isEmpty, "Later alerts get the new wording")
+    #expect(center.delivered == [DeliveredNotificationRecord(identifier: identifier, date: due)])
+  }
+
+  /// macOS can lose an alert it has accepted: above 100 scheduled ones it drops some. One that
+  /// it doesn't list before its time isn't macOS's to deliver, so Salah posts it.
+  @Test func anAcceptedAlertThatMacOSLosesIsPostedBySalah() async throws {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.afterCalendarAdd = { [unowned center = harness.center] added in
+      if added == identifier { center.dropPending(identifier) }
+    }
+    let report = try #require(await harness.update())
+    #expect(!report.confirmed.contains { $0.fireDate == Self.asr.time })
+    #expect(harness.center.posted.isEmpty)
+
+    await harness.fire()
+
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// A read of the scheduled alerts that fails can give an empty list. Salah reads once more then,
+  /// so it neither takes its alerts for lost nor posts them as well.
+  @Test func aFailedReadLeavesTheAlertsToMacOS() async throws {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    // The next read after the last add is the scheduler's read-back.
+    harness.center.afterCalendarAdd = { [unowned center = harness.center] _ in
+      center.failingReads = 1
+    }
+    let report = try #require(await harness.update())
+    #expect(report.confirmed.count == harness.center.pending.count)
+    let identifier = Self.identifier(.asr, .atTime)
+    #expect(harness.pendingIdentifiers.contains(identifier))
+
+    harness.clock.now = Self.asr.time.adding(seconds: 0.3)
+    harness.center.beginDelivery(identifier)
+    harness.clock.fireLate()
+    await harness.settle()
+
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
   /// Retention belongs to the exact enabled occurrence, not its stable identifier or a
@@ -1117,21 +1316,19 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.audio.plays.count == 1)
   }
 
-  nonisolated enum ChangedContent: String, Sendable, CustomTestStringConvertible {
-    case language, sound, silentMode, authorization
+  nonisolated enum ChangedContent: String, CaseIterable, Sendable, CustomTestStringConvertible {
+    /// `place` changes only the subtitle, and `timeZone` only the time in the body.
+    case language, place, timeZone, sound, silentMode, authorization
 
     var testDescription: String { rawValue }
   }
 
   /// An unchanged identity and date cannot preserve content that the current settings
   /// changed, or preserve a pending request after authorization was revoked.
-  @Test(arguments: [
-    ChangedContent.language, .sound, .silentMode, .authorization,
-  ])
+  @Test(arguments: ChangedContent.allCases)
   func aCompletedReportDoesNotRetainChangedNativeContent(_ change: ChangedContent) async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     harness.clock.now = Self.asr.time.adding(seconds: 0.3)
@@ -1142,6 +1339,8 @@ struct PrayerAlertCoordinatorTests {
     harness.center.forgetCalls()
     switch change {
     case .language: harness.preferences.appLanguage = .arabic
+    case .place: harness.preferences.city = "Mina"
+    case .timeZone: harness.preferences.storedTimeZone = "Asia/Dubai"
     case .sound: harness.preferences.setConfig(.alert(sound: .adhan2), for: .asr)
     case .silentMode: harness.preferences.silentMode = true
     case .authorization: harness.center.status = .denied
@@ -1156,6 +1355,58 @@ struct PrayerAlertCoordinatorTests {
     #expect(!harness.center.calls.contains(.add(identifier)))
     #expect(harness.center.posted.isEmpty)
     #expect(harness.audio.plays.isEmpty)
+  }
+
+  /// A field of a notification's content that the scheduler compares.
+  nonisolated enum ContentField: String, CaseIterable, Sendable, CustomTestStringConvertible {
+    case title, subtitle, body, sound, badge, threadIdentifier, categoryIdentifier, userInfo
+    case interruptionLevel, relevanceScore, targetContentIdentifier, filterCriteria
+
+    var testDescription: String { rawValue }
+
+    /// Gives the field a value Salah doesn't ask for.
+    func change(_ content: UNMutableNotificationContent) {
+      switch self {
+      case .title: content.title = "Another prayer"
+      case .subtitle: content.subtitle = "Another place"
+      case .body: content.body = "Another time"
+      case .sound: content.sound = .default
+      case .badge: content.badge = 1
+      case .threadIdentifier: content.threadIdentifier = "another-thread"
+      case .categoryIdentifier: content.categoryIdentifier = "another-category"
+      case .userInfo: content.userInfo = ["prayer": "another"]
+      case .interruptionLevel: content.interruptionLevel = .passive
+      case .relevanceScore: content.relevanceScore = 1
+      case .targetContentIdentifier: content.targetContentIdentifier = "another-window"
+      case .filterCriteria: content.filterCriteria = "another-filter"
+      }
+    }
+  }
+
+  /// Whatever macOS changes in an alert it has accepted, a refresh doesn't withdraw the alert
+  /// while macOS delivers it: what counts is that Salah would still ask for the same.
+  ///
+  /// Regression (https://github.com/salah-kit/Salah/issues/46): the refresh compared its alert
+  /// with what macOS gave back, so the relevance scores that macOS doesn't keep withdrew it.
+  @Test(arguments: ContentField.allCases)
+  func whatMacOSChangesDoesNotWithdrawAReportedAlert(_ field: ContentField) async throws {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    harness.macOSChanges { field.change($0) }
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let scheduled = try #require(harness.center.pendingRequest(identifier))
+    harness.clock.now = Self.asr.time.adding(seconds: 0.3)
+    harness.clock.fireLate()
+    await harness.settle()
+    harness.center.forgetCalls()
+
+    await harness.update()
+
+    #expect(harness.center.pendingRequest(identifier) === scheduled)
+    #expect(harness.removedPendingIdentifiers.isEmpty)
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
   }
 
   /// Native retention of a previously on-time report expires under the same policy as a
@@ -1265,6 +1516,34 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.audio.plays.map(\.request.context.event?.time) == [due])
   }
 
+  /// A due alert waits for the latest installation, also when a refresh replaces the one it
+  /// waits for. Here the first refresh leaves the alert to macOS, and the second one withdraws
+  /// it, because its wording changed: Salah posts the new wording.
+  @Test func aDueAlertWaitsForTheRefreshThatReplacesAnother() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.clock.now = Self.asr.time.adding(seconds: 0.3)
+    let (center, coordinator, preferences) = (
+      harness.center, harness.coordinator, harness.preferences
+    )
+    center.beforeCall = { [unowned center] call in
+      guard call == .pendingRequests else { return }
+      center.beforeCall = nil
+      await MainActor.run {
+        preferences.appLanguage = .arabic
+        coordinator.update(schedule: Fixture.schedule())
+      }
+    }
+
+    await harness.update()
+    await harness.settle()
+
+    #expect(!harness.pendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.map(\.content.title) == ["العصر"])
+  }
+
   nonisolated enum QueuedContentChange: String, Sendable, CustomTestStringConvertible {
     case language, sound, silentMode, languageAndSilentMode
 
@@ -1282,7 +1561,7 @@ struct PrayerAlertCoordinatorTests {
     defer { Task { await gate.release() } }
     let harness = Harness(
       now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true,
-      normalizePriority: true, beforeDueDecision: { await gate.pause() })
+      beforeDueDecision: { await gate.pause() })
     await harness.update()
     let identifier = Self.identifier(.asr, .atTime)
     let original = try #require(harness.center.pendingRequest(identifier))
@@ -1341,8 +1620,7 @@ struct PrayerAlertCoordinatorTests {
   /// future native requests just because an earlier installation accepted it.
   @Test func anOnTimeRefreshRespectsADisabledAlert() async {
     let harness = Harness(
-      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     harness.clock.now = Self.asr.time.adding(seconds: 0.3)
     harness.preferences.setConfig(.off, for: .asr)
@@ -1357,8 +1635,7 @@ struct PrayerAlertCoordinatorTests {
   /// A changed fire date is a new occurrence even though the notification ID is stable.
   @Test func aRetimedOccurrenceDoesNotInheritAnEarlierHandoff() async throws {
     let harness = Harness(
-      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true,
-      normalizePriority: true)
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
     await harness.update()
     let identifier = Self.identifier(.isha, .atTime)
     let old = try #require(harness.center.pendingRequest(identifier))
@@ -1517,8 +1794,8 @@ struct PrayerAlertCoordinatorTests {
   /// After a wake (or a clock change), the app's `catchUp(schedule:)` catches up an
   /// alert within its grace, once: five minutes for an at-time alert, two for a reminder,
   /// and a before-reminder never once its prayer has begun. Only Asr's alert under test
-  /// is on. The system hasn't delivered the overdue request yet: the replan removes it,
-  /// and the coordinator posts the alert it catches up, once.
+  /// is on. Here macOS never begins to deliver the overdue request, so the coordinator
+  /// withdraws it and posts the alert it catches up, once.
   ///
   /// Regression: the app caught up (`resync()`) before it replanned, so the posting
   /// skipped the alert as still pending, then the replan removed the request, and no
@@ -1532,7 +1809,7 @@ struct PrayerAlertCoordinatorTests {
     WakeCase(
       name: "after-reminder 3 min late", kind: .after, offset: 5, lateness: 180, played: false),
     WakeCase(
-      name: "before-reminder 59 s late, prayer not begun", kind: .before, offset: 1, lateness: 59,
+      name: "before-reminder 20 s late, prayer not begun", kind: .before, offset: 1, lateness: 20,
       played: true),
     WakeCase(
       name: "before-reminder 90 s late, prayer begun", kind: .before, offset: 1, lateness: 90,
@@ -1572,8 +1849,8 @@ struct PrayerAlertCoordinatorTests {
   /// The engine's wake-up waits on a clock that counts time asleep, so at the end of a
   /// sleep it can report an overdue alert before the app sees the wake notification. The
   /// alert still gets one banner and one adhan when that report comes before the wake's
-  /// `catchUp(schedule:)`, and its request is gone. (`catchesUpAfterAWake` covers the
-  /// wake coming first.)
+  /// `catchUp(schedule:)`, even if macOS never begins to deliver it, and its request is gone.
+  /// (`catchesUpAfterAWake` covers the wake coming first.)
   ///
   /// Regression: the posting waited only for the installation from before the sleep, found
   /// the request still pending and skipped it, and the wake's replan then removed the
@@ -1598,8 +1875,1006 @@ struct PrayerAlertCoordinatorTests {
     #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
+  /// How macOS can deliver an overdue alert as the Mac wakes.
+  nonisolated enum DeliveryAtTheWake: String, CaseIterable, Sendable, CustomTestStringConvertible {
+    /// Before Salah looks for the first time.
+    case atOnce
+    /// A moment later, as a rule.
+    case aLittleLater
+    /// On a busy Mac.
+    case muchLater
+
+    /// How many pauses Salah makes until then.
+    var pauses: Int {
+      switch self {
+      case .atOnce: 0
+      case .aLittleLater: 3
+      case .muchLater: longestMeasuredDelivery
+      }
+    }
+    var testDescription: String { rawValue }
+  }
+
+  /// When the Mac wakes after an alert's time, macOS can deliver the alert just as Salah
+  /// catches up. Salah leaves it to macOS, and plays the adhan at once. Once the person has
+  /// cleared the alert, it doesn't come back.
+  ///
+  /// Regression: on its way, the alert is neither scheduled nor listed as delivered. Salah took
+  /// it for a lost one and posted it too. macOS then dropped both: the adhan played, and no banner
+  /// came.
+  @Test(arguments: DeliveryAtTheWake.allCases)
+  func anAlertMacOSDeliversAfterTheWakeIsNotPostedAgain(_ delivery: DeliveryAtTheWake) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.beginDelivery(identifier)
+    if delivery == .atOnce { harness.center.finishDelivery(identifier) }
+    harness.looks.during(1) {
+      #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+    }
+    harness.looks.during(delivery.pauses) { harness.center.finishDelivery(identifier) }
+    harness.center.forgetCalls()
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+    #expect(harness.center.delivered.map(\.identifier) == [identifier])
+    harness.center.clearDelivered(identifier)
+    await harness.wake(at: Self.asr.time.adding(seconds: 121))
+
+    #expect(harness.looks.count == delivery.pauses)
+    #expect(harness.center.posted.isEmpty)
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// macOS can begin a little after Salah has caught up. Salah waits for it, and neither
+  /// withdraws the alert nor posts it. Even when macOS begins at the last moment, it has the time
+  /// it needs.
+  @Test(arguments: [1, 5, pausesToWithdrawal], [3, longestMeasuredDelivery])
+  func anAlertStillScheduledAtTheWakeIsLeftToMacOS(begins pause: Int, takes length: Int) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.looks.during(pause) { harness.center.beginDelivery(identifier) }
+    harness.looks.during(pause + length) { harness.center.finishDelivery(identifier) }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(harness.looks.count == pause + length)
+    #expect(harness.center.delivered.map(\.identifier) == [identifier])
+    #expect(harness.center.posted.isEmpty)
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// macOS can begin with the alert at the very moment at which Salah gives up waiting for that and
+  /// withdraws it. The alert still comes, because Salah doesn't post it right away.
+  @Test(arguments: [true, false])
+  func anAlertMacOSBeginsWithAsSalahWithdrawsItStillComes(duringTheLook: Bool) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center) = (Self.identifier(.asr, .atTime), harness.center)
+    let moment: FakeNotificationCenter.Call =
+      duringTheLook ? .deliveredNotifications : .removePending([identifier])
+    harness.looks.during(Self.pausesToWithdrawal) {
+      center.beforeCall = { [unowned center] call in
+        guard call == moment else { return }
+        center.beforeCall = nil
+        center.beginDelivery(identifier)
+      }
+    }
+    harness.looks.during(Self.pausesToWithdrawal + Self.longestMeasuredDelivery) {
+      center.finishDelivery(identifier)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(center.delivered.map(\.identifier) == [identifier])
+    #expect(center.posted.isEmpty)
+  }
+
+  /// An alert that macOS doesn't deliver comes from Salah after `deliveryLimit`, whether macOS still
+  /// has it scheduled or has lost it. A scheduled one is withdrawn after `withdrawalLimit`, and
+  /// nothing else happens until then. The adhan doesn't wait.
+  @Test(arguments: [true, false])
+  func anAlertMacOSNeverDeliversIsPostedOnce(isStillScheduled: Bool) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    if !isStillScheduled { harness.center.dropPending(identifier) }
+    harness.center.forgetCalls()
+    harness.looks.during(1) {
+      #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+    }
+    harness.looks.during(Self.pausesToWithdrawal) {
+      #expect(harness.pendingIdentifiers.contains(identifier) == isStillScheduled)
+    }
+    harness.looks.during(Self.pausesToPosting) {
+      #expect(!harness.pendingIdentifiers.contains(identifier))
+      #expect(harness.center.posted.isEmpty)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(harness.looks.count == Self.pausesToPosting)
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+    #expect(harness.center.delivered.map(\.identifier) == [identifier])
+    let handling = harness.center.calls.filter {
+      $0 == .removePending([identifier]) || $0 == .add(identifier)
+    }
+    #expect(
+      handling == (isStillScheduled ? [.removePending([identifier])] : []) + [.add(identifier)])
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// Of two overdue alerts, Salah posts only the one that macOS leaves. The other one is macOS's.
+  @Test func onlyTheAlertMacOSLeavesIsPosted() async {
+    let harness = Harness(
+      now: Fixture.date(18, 0), settings: [.maghrib: .alert(sound: .adhan2, after: 1)],
+      othersOff: true)
+    await harness.update()
+    let atTime = Self.identifier(.maghrib, .atTime)
+    let after = Self.identifier(.maghrib, .after)
+    harness.looks.during(2) { harness.center.beginDelivery(atTime) }
+    harness.looks.during(Self.longestMeasuredDelivery) { harness.center.finishDelivery(atTime) }
+
+    await harness.wake(at: Self.maghrib.time.adding(seconds: 120))
+
+    #expect(harness.looks.count == Self.pausesToPosting)
+    #expect(harness.center.posted.map(\.identifier) == [after])
+    #expect(harness.center.delivered.map(\.identifier) == [atTime, after])
+    #expect(!harness.removedPendingIdentifiers.contains(atTime))
+  }
+
+  /// What changes while Salah waits for macOS.
+  nonisolated enum ChangeDuringTheWait: String, CaseIterable, Sendable, CustomTestStringConvertible
+  {
+    case nothing, disabled, language
+
+    var testDescription: String { rawValue }
+  }
+
+  /// A refresh can land while Salah waits for macOS. An unchanged alert stays with macOS. One
+  /// that's switched off is withdrawn and doesn't come back. One whose wording changed is
+  /// withdrawn too, and Salah posts the new wording at its next look: it mustn't take the
+  /// request it withdrew itself for one that macOS delivers.
+  @Test(arguments: ChangeDuringTheWait.allCases)
+  func aRefreshDuringTheWaitDecidesWhoDelivers(_ change: ChangeDuringTheWait) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.looks.during(2) {
+      switch change {
+      case .nothing: break
+      case .disabled: harness.preferences.setConfig(.off, for: .asr)
+      case .language: harness.preferences.appLanguage = .arabic
+      }
+      harness.coordinator.update(schedule: Fixture.schedule())
+    }
+    harness.looks.during(4) {
+      harness.center.beginDelivery(identifier)
+      harness.center.finishDelivery(identifier)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(harness.looks.count == (change == .nothing ? 4 : 2))
+    #expect(harness.removedPendingIdentifiers.contains(identifier) == (change != .nothing))
+    #expect(harness.center.posted.map(\.content.title) == (change == .language ? ["العصر"] : []))
+  }
+
+  /// A refresh can move an alert to a later time just as Salah is about to withdraw it. The request
+  /// for the new time has the same identifier, and Salah leaves it alone.
+  @Test func aRefreshJustBeforeTheWithdrawalKeepsTheNewTime() async throws {
+    let harness = Harness(
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.isha, .atTime)
+    let (center, coordinator) = (harness.center, harness.coordinator)
+    harness.looks.during(Self.pausesToWithdrawal) {
+      center.beforeCall = { [unowned center] call in
+        guard call == .deliveredNotifications else { return }
+        center.beforeCall = nil
+        await MainActor.run { coordinator.update(schedule: Fixture.schedule(ishaAdjustment: 5)) }
+        _ = await coordinator.installation?.value
+      }
+    }
+
+    await harness.wake(at: Fixture.time(.isha).adding(seconds: 120))
+
+    #expect(harness.center.posted.isEmpty)
+    let request = try #require(harness.center.pending.first { $0.identifier == identifier })
+    #expect(Self.fireDate(of: request) == Fixture.time(.isha).adding(minutes: 5))
+  }
+
+  /// Quit Salah ends the wait: it withdraws the alert, and posts nothing. It doesn't wait for the
+  /// pause before it withdraws, because macOS can stretch that, and the app gives Quit two seconds.
+  /// It returns only when the report has ended, so that Salah sends nothing to macOS afterwards.
+  @Test func quittingEndsTheWaitForMacOS() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2, after: 1)],
+      othersOff: true)
+    await harness.update()
+    var quit: Task<Void, Never>?
+    var hasQuit = false
+    // The reminder comes due meanwhile. Its report has nothing to wait for.
+    harness.looks.during(1) {
+      harness.clock.now = Self.asr.time.adding(seconds: 60.2)
+      harness.clock.fireLate()
+    }
+    harness.looks.during(2) {
+      quit = Task {
+        await harness.coordinator.withdraw()
+        hasQuit = true
+      }
+      await Self.wait { harness.center.pending.isEmpty }
+      #expect(harness.center.pending.isEmpty)
+      // Gives Quit the turns it would need to return without waiting for the report.
+      for _ in 0..<20 where !hasQuit { try? await Task.sleep(for: .milliseconds(10)) }
+      #expect(!hasQuit)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 58))
+    await quit?.value
+
+    #expect(harness.looks.count == 2)
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.center.pending.isEmpty)
+  }
+
+  /// macOS can set the clock just after a wake. The change keeps an alert that Salah has just
+  /// reported out of the next plans. macOS still has it, though, so Salah neither withdraws it nor
+  /// posts it. The same goes for a clock set forward past an alert, which macOS can announce more
+  /// than once.
+  ///
+  /// Regression: Salah no longer knew then that macOS had the alert, withdrew its request and
+  /// posted the alert, also while macOS was delivering it. macOS then dropped both.
+  @Test(arguments: [true, false], [DeliveryStage.scheduled, .inNeitherList, .delivered])
+  func aClockChangeLeavesAnOverdueAlertToMacOS(afterAWake: Bool, _ stage: DeliveryStage) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.forgetCalls()
+    harness.looks.during(3) {
+      harness.center.beginDelivery(identifier)
+      harness.center.finishDelivery(identifier)
+    }
+
+    harness.clock.now = Self.asr.time.adding(seconds: 120)
+    harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: !afterAWake)
+    stage.reach(identifier, in: harness.center)
+    for _ in 1...2 {
+      harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    }
+    await harness.settle()
+
+    #expect(harness.center.posted.isEmpty)
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// A clock change between an early report and the alert's time leaves the request with macOS:
+  /// nobody has seen it yet.
+  ///
+  /// Regression: the request was withdrawn, and Salah had already left the alert to macOS, so
+  /// nothing showed.
+  @Test func aClockChangeAfterAnEarlyReportKeepsTheRequest() async {
+    let harness = Harness(
+      now: Self.asr.time.adding(seconds: -1), settings: [.asr: .alert(sound: .adhan2)],
+      othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    #expect(harness.audio.plays.count == 1)
+    harness.center.forgetCalls()
+
+    harness.clock.now = Self.asr.time.adding(seconds: -0.5)
+    harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    await harness.settle()
+    await harness.update()
+
+    #expect(harness.pendingIdentifiers.contains(identifier))
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// Isha's time changes after its alert was delivered, and the alert for the new time gets lost.
+  /// The earlier one under the same identifier doesn't count for it.
+  @Test func anEarlierDeliveryDoesNotCountForAChangedTime() async {
+    let harness = Harness(
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.isha, .atTime)
+    harness.clock.now = Fixture.time(.isha).adding(seconds: 0.3)
+    harness.clock.fireLate()
+    harness.center.beginDelivery(identifier)
+    harness.center.finishDelivery(identifier)
+    await harness.settle()
+    let changed = Fixture.schedule(ishaAdjustment: 5)
+    await harness.update(changed)
+    #expect(harness.pendingIdentifiers.contains(identifier))
+    harness.center.dropPending(identifier)
+
+    harness.clock.now = Fixture.time(.isha).adding(minutes: 7)
+    harness.coordinator.catchUp(schedule: changed)
+    await harness.settle()
+
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+  }
+
+  /// A new place can give a due alert another time that has passed as well, while macOS delivers the
+  /// alert for the old one. Salah waits for that, and posts the alert for the new time only when
+  /// that's the later one. It doesn't matter whether Salah reports the new time late.
+  ///
+  /// Regression: Salah posted it at once, and macOS then dropped both.
+  @Test(arguments: [(120.0, -1), (120, 1), (1, -1), (60.4, 1)])
+  func aNewTimeDuringTheDeliveryLosesNoAlert(lateness: Double, minutes: Int) async {
+    let harness = Harness(
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center) = (Self.identifier(.isha, .atTime), harness.center)
+    center.beginDelivery(identifier)
+    harness.looks.during(Self.longestMeasuredDelivery) { center.finishDelivery(identifier) }
+
+    harness.clock.now = Fixture.time(.isha).adding(seconds: lateness)
+    harness.coordinator.catchUp(schedule: Fixture.schedule())
+    harness.coordinator.update(schedule: Fixture.schedule(ishaAdjustment: minutes))
+    await harness.settle()
+
+    #expect(center.delivered.map(\.identifier) == [identifier])
+    #expect(center.posted.count == (minutes > 0 ? 1 : 0))
+  }
+
+  /// A new place can move a reminder while macOS still has it scheduled, before its time or, at a
+  /// wake, after it. The reminder's text doesn't name the time. Salah withdraws the one for the old
+  /// time all the same, and posts the reminder at once, also when a second refresh comes before.
+  @Test(arguments: [(4.5, -1, 1), (6.5, 1, 1), (6.5, 1, 2)])
+  func aMovedReminderThatMacOSStillHasComesOnce(
+    minutesAfterIsha: Double, moved: Int, refreshes: Int
+  ) async {
+    let harness = Harness(
+      now: Fixture.date(19, 0),
+      settings: [.isha: .alert(false, after: 5, afterSound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center) = (Self.identifier(.isha, .after), harness.center)
+    harness.looks.during(1) { center.beginDelivery(identifier) }
+    harness.looks.during(3) { center.finishDelivery(identifier) }
+
+    harness.clock.now = Fixture.time(.isha).adding(minutes: minutesAfterIsha)
+    harness.coordinator.catchUp(schedule: Fixture.schedule())
+    for _ in 1...refreshes {
+      harness.coordinator.update(schedule: Fixture.schedule(ishaAdjustment: moved))
+    }
+    await harness.settle()
+
+    #expect(harness.looks.count == 0)
+    #expect(center.posted.map(\.identifier) == [identifier])
+    #expect(!harness.pendingIdentifiers.contains(identifier))
+  }
+
+  /// Salah can post an alert itself, and a moment later a new place moves that alert to another time
+  /// that has passed as well. macOS is still delivering Salah's post then. Salah waits for that, and
+  /// doesn't post the alert again. Of two posts right after each other, macOS 27.3 showed neither in
+  /// three of four tries.
+  @Test func aNewTimeRightAfterSalahsOwnPostPostsNothingMore() async {
+    let harness = Harness(
+      now: Fixture.time(.isha).adding(seconds: 120), settings: [.isha: .alert(sound: .adhan2)],
+      othersOff: true)
+    let (identifier, center) = (Self.identifier(.isha, .atTime), harness.center)
+    center.takesTimeToDeliver = true
+    await harness.update()
+    #expect(center.posted.count == 1)
+    harness.looks.during(Self.longestMeasuredDelivery) { center.finishDelivery(identifier) }
+
+    harness.clock.now = Fixture.time(.isha).adding(seconds: 121)
+    await harness.update(Fixture.schedule(ishaAdjustment: 1))
+
+    #expect(center.posted.count == 1)
+    #expect(center.delivered.map(\.identifier) == [identifier])
+  }
+
+  /// The wait for macOS can outlast the alert's grace, and a refresh then withdraws the request.
+  /// Salah still posts the alert, whose adhan it has played.
+  @Test func anAlertCaughtUpAtTheLastMomentStillComes() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.looks.during(4) { harness.coordinator.update(schedule: Fixture.schedule()) }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 299))
+
+    #expect(harness.looks.count == 4)
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+    #expect(!harness.pendingIdentifiers.contains(identifier))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// The Mac can sleep again while Salah waits for macOS, within seconds of a short wake. That time
+  /// doesn't count. Long after the alert's time, Salah posts nothing, and leaves the alert to macOS.
+  @Test(arguments: [60.0, 900.0])
+  func aSleepDuringTheWaitDoesNotCount(sleeps duration: Double) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.looks.during(Self.pausesToWithdrawal - 1) {
+      harness.clock.now = harness.clock.now.adding(seconds: duration)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    let isTooLate = duration == 900
+    #expect(
+      harness.looks.count == (isTooLate ? Self.pausesToWithdrawal - 1 : Self.pausesToPosting))
+    #expect(harness.center.posted.map(\.identifier) == (isTooLate ? [] : [identifier]))
+    #expect(harness.pendingIdentifiers.contains(identifier) == isTooLate)
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// The Mac can fall asleep just before Salah withdraws the alert too, and wake when it's too late
+  /// for it. Salah leaves it to macOS then.
+  @Test func aSleepJustBeforeTheWithdrawalLeavesTheAlertToMacOS() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (center, clock) = (harness.center, harness.clock)
+    harness.looks.during(Self.pausesToWithdrawal) {
+      center.beforeCall = { [unowned center] call in
+        guard call == .deliveredNotifications else { return }
+        center.beforeCall = nil
+        await MainActor.run { clock.now = clock.now.adding(seconds: 900) }
+      }
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.pendingIdentifiers.contains(Self.identifier(.asr, .atTime)))
+  }
+
+  /// macOS can stretch the pauses of an app in the background. They count with their real length.
+  @Test func aStretchedPauseCountsInFull() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    harness.looks.stretch = 5
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 120))
+
+    #expect(harness.looks.count == Self.pausesToPosting / 5)
+    #expect(harness.center.posted.map(\.identifier) == [Self.identifier(.asr, .atTime)])
+  }
+
+  /// A single pause can last longer than both limits, and macOS can begin with the alert just as
+  /// Salah withdraws it after that. macOS still gets the time it needs.
+  @Test func oneLongPauseLeavesMacOSItsTime() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center, looks) = (
+      Self.identifier(.asr, .atTime), harness.center, harness.looks
+    )
+    looks.stretch = 80
+    looks.during(1) {
+      looks.stretch = 1
+      center.beforeCall = { [unowned center] call in
+        guard call == .removePending([identifier]) else { return }
+        center.beforeCall = nil
+        center.beginDelivery(identifier)
+      }
+    }
+    looks.during(1 + Self.longestMeasuredDelivery) { center.finishDelivery(identifier) }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 60))
+
+    #expect(center.delivered.map(\.identifier) == [identifier])
+    #expect(center.posted.isEmpty)
+  }
+
+  /// The app's own pause returns its real length. That it leaves out the time in which the Mac
+  /// sleeps, only a Mac that sleeps can show.
+  @Test func thePauseReturnsItsLength() async {
+    let length = await PrayerAlertCoordinator.pause(for: .milliseconds(20))
+    #expect(length > .milliseconds(15))
+  }
+
+  /// The clock can be set back after Salah has reported an alert late, so that the alert's time lies
+  /// ahead again. macOS still has the alert and delivers it at its time. Salah neither withdraws it
+  /// nor posts it before.
+  @Test(arguments: [-0.5, -1_200])
+  func aClockSetBackAfterALateReportLeavesTheAlertToMacOS(to offset: Double) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.center.forgetCalls()
+    harness.looks.during(2) {
+      harness.clock.now = Self.asr.time.adding(seconds: offset)
+      harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 2))
+    await harness.settle()
+
+    #expect(harness.looks.count == 2)
+    #expect(harness.pendingIdentifiers.contains(identifier))
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// Once Salah has withdrawn an alert, only Salah can bring it, even when the clock is set back
+  /// meanwhile.
+  @Test func aClockSetBackAfterTheWithdrawalLosesNoAlert() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.looks.during(Self.pausesToWithdrawal + 2) {
+      harness.clock.now = Self.asr.time.adding(seconds: -1_200)
+      harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    }
+
+    await harness.wake(at: Self.asr.time.adding(seconds: 2))
+    await harness.settle()
+
+    #expect(!harness.pendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// Two alerts can wait together, and the clock can be set back to between their times. The second
+  /// one lies ahead again then, so Salah withdraws only the first one.
+  @Test func anAlertThatIsAheadAgainIsNotWithdrawnWithAnother() async {
+    let harness = Harness(
+      now: Fixture.date(18, 0), settings: [.maghrib: .alert(sound: .adhan2, after: 1)],
+      othersOff: true)
+    await harness.update()
+    harness.looks.during(Self.pausesToWithdrawal) {
+      harness.clock.now = Self.maghrib.time.adding(seconds: 30)
+      harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    }
+
+    await harness.wake(at: Self.maghrib.time.adding(seconds: 120))
+    await harness.settle()
+
+    #expect(harness.center.posted.map(\.identifier) == [Self.identifier(.maghrib, .atTime)])
+    #expect(harness.pendingIdentifiers.contains(Self.identifier(.maghrib, .after)))
+  }
+
+  /// The clock can be set back while macOS delivers an alert that Salah hasn't reported yet. The
+  /// alert lies ahead again then, and a refresh asks for it anew. That ends the running delivery,
+  /// and the alert comes once, at its time.
+  @Test(arguments: [true, false])
+  func aClockSetBackDuringADeliveryBringsTheAlertOnce(macOSAnnouncesIt: Bool) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    harness.clock.now = Self.asr.time.adding(seconds: 0.1)
+    harness.center.beginDelivery(identifier)
+
+    harness.clock.now = Self.asr.time.adding(seconds: -5)
+    if macOSAnnouncesIt {
+      harness.coordinator.catchUp(schedule: Fixture.schedule(), afterClockChange: true)
+    } else {
+      harness.coordinator.update(schedule: Fixture.schedule())
+    }
+    await harness.settle()
+    harness.center.finishDelivery(identifier)
+
+    #expect(harness.center.delivered.isEmpty)
+    #expect(harness.pendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+  }
+
+  /// A refresh can be planned just before an alert's time and installed just after it. macOS has the
+  /// alert then, although the engine hasn't reported it yet. The time can come before Salah decides
+  /// what stays with macOS, or only then, before the scheduler begins.
+  ///
+  /// Regression: Salah withdrew the request, or posted the alert as well.
+  @Test(arguments: [0.01, -0.5])
+  func aRefreshPlannedJustBeforeAnAlertLeavesItToMacOS(decidesAt offset: Double) async {
+    let due = Self.asr.time
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    harness.clock.now = due.adding(seconds: -2)
+    let (center, instant) = (harness.center, harness.clock.instant)
+    center.forgetCalls()
+    center.beforeCall = { [unowned center] call in
+      guard call == .timeSensitiveSetting else { return }
+      center.beforeCall = nil
+      instant.value = due.addingTimeInterval(offset)
+      instant.atSchedulerStart = due.addingTimeInterval(0.01)
+    }
+
+    harness.coordinator.update(schedule: Fixture.schedule())
+    _ = await harness.coordinator.installation?.value
+    harness.clock.now = due.adding(seconds: 0.2)
+    harness.clock.fireLate()
+    await harness.settle()
+
+    let identifier = Self.identifier(.asr, .atTime)
+    #expect(harness.pendingIdentifiers.contains(identifier))
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// Salah can start a moment before an alert's time, and macOS then takes the alert of an earlier
+  /// launch off the scheduled ones while Salah reads them. Salah doesn't add it again.
+  @Test(arguments: [1, 2])
+  func aStartJustBeforeAnAlertDoesNotAddItAgain(takenAtRead number: Int) async {
+    let due = Self.asr.time
+    let earlier = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let harness = Harness(
+      now: due.adding(seconds: -0.2), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
+      pending: earlier.center.pending)
+    let (center, instant) = (harness.center, harness.clock.instant)
+    center.beforeCall = { [unowned center] call in
+      guard call == .pendingRequests,
+        center.calls.count(where: { $0 == .pendingRequests }) == number - 1
+      else { return }
+      instant.value = due.addingTimeInterval(0.03)
+      center.beginDelivery(identifier)
+    }
+    harness.looks.during(2) { center.finishDelivery(identifier) }
+
+    await harness.update()
+
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+  }
+
+  /// macOS can also answer slowly while Salah starts, so that an alert's time comes before Salah has
+  /// read what's scheduled. Salah doesn't add that one again either.
+  @Test func aSlowStartBeforeAnAlertDoesNotAddItAgain() async {
+    let due = Self.asr.time
+    let earlier = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let harness = Harness(
+      now: due.adding(seconds: -3), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
+      pending: earlier.center.pending)
+    let (center, instant) = (harness.center, harness.clock.instant)
+    center.beforeCall = { [unowned center] call in
+      // The second time, it's the scheduler that asks, before it reads.
+      guard call == .authorizationStatus, center.calls.contains(.timeSensitiveSetting) else {
+        return
+      }
+      center.beforeCall = nil
+      instant.value = due.addingTimeInterval(0.03)
+      center.beginDelivery(identifier)
+    }
+    harness.looks.during(Self.longestMeasuredDelivery) { center.finishDelivery(identifier) }
+
+    await harness.update()
+    harness.clock.fireLate()
+    await harness.settle()
+
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(center.posted.isEmpty)
+    #expect(center.delivered.map(\.identifier) == [identifier])
+  }
+
+  /// In such a start, macOS may not have the alert at all, or only for another time. Nothing tells
+  /// Salah so before the alert's time, and the report is on time. The alert comes all the same, also
+  /// when Salah refreshes before the report.
+  @Test(arguments: [nil, 5] as [Int?], [false, true])
+  func aSlowStartBringsAnAlertThatMacOSDoesNotHave(
+    leftForMinutesLater minutes: Int?, refreshes: Bool
+  ) async {
+    let due = Fixture.time(.isha)
+    let earlier = Harness(
+      now: Fixture.date(15, 0),
+      settings: [(minutes == nil ? .asr : .isha): .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update(Fixture.schedule(ishaAdjustment: minutes ?? 0))
+    let identifier = Self.identifier(.isha, .atTime)
+    let harness = Harness(
+      now: due.adding(seconds: -3), settings: [.isha: .alert(sound: .adhan2)], othersOff: true,
+      pending: earlier.center.pending)
+    let (center, instant) = (harness.center, harness.clock.instant)
+    center.beforeCall = { [unowned center] call in
+      guard call == .authorizationStatus, center.calls.contains(.timeSensitiveSetting) else {
+        return
+      }
+      center.beforeCall = nil
+      instant.value = due.addingTimeInterval(0.03)
+    }
+
+    await harness.update()
+    if refreshes { await harness.update() }
+    harness.clock.now = due.adding(seconds: 0.4)
+    harness.clock.fireLate()
+    await harness.settle()
+
+    #expect(center.delivered.map(\.identifier) == [identifier])
+    #expect(!harness.pendingIdentifiers.contains(identifier))
+  }
+
+  /// An earlier launch can leave an alert for another time, and macOS can reject the request for the
+  /// new one. Then macOS has nothing for the new time, so Salah posts the alert.
+  @Test func aRejectedRequestDoesNotCountForAnotherTime() async {
+    let earlier = Harness(
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update(Fixture.schedule(ishaAdjustment: -5))
+    let identifier = Self.identifier(.isha, .atTime)
+    let harness = Harness(
+      now: Fixture.date(19, 0), settings: [.isha: .alert(sound: .adhan2)], othersOff: true,
+      pending: earlier.center.pending, rejectCalendarAdds: true)
+    await harness.update()
+    harness.center.beginDelivery(identifier)
+    harness.center.finishDelivery(identifier)
+
+    await harness.fire()
+
+    #expect(harness.center.posted.map(\.identifier) == [identifier])
+  }
+
+  /// macOS can lose every alert, not only one. Two empty lists in a row say so, and then Salah posts
+  /// an alert when it comes due.
+  @Test func anAlertComesFromSalahWhenMacOSHasLostThemAll() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    harness.center.afterCalendarAdd = { [unowned center = harness.center] added in
+      center.dropPending(added)
+    }
+    await harness.update()
+    #expect(harness.center.pending.isEmpty)
+
+    await harness.fire()
+
+    #expect(harness.center.posted.map(\.identifier) == [Self.identifier(.asr, .atTime)])
+  }
+
+  /// A reminder that announces a prayer isn't posted once the prayer has begun, even when that
+  /// happens while Salah waits for macOS. When Salah sees that it won't be able to post the reminder
+  /// any more, it doesn't withdraw it either: macOS may still bring it.
+  @Test(arguments: [3.0, 20, 29])
+  func aReminderIsNotPostedOnceItsPrayerHasBegun(wokenBefore seconds: Double) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0),
+      settings: [.asr: .alert(false, before: 1, beforeSound: .adhan2)], othersOff: true)
+    await harness.update()
+
+    await harness.wake(at: Self.asr.time.adding(seconds: -seconds))
+
+    #expect(harness.clock.now >= Self.asr.time)
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.pendingIdentifiers.contains(Self.identifier(.asr, .before)))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// Salah withdraws a reminder only with time to spare for posting it: its looks take time as well.
+  /// Any later, the reminder stays with macOS.
+  @Test(arguments: [(33.0, false), (37, true)])
+  func aReminderIsWithdrawnOnlyWithTimeToSpare(wokenBefore seconds: Double, isPosted: Bool) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0),
+      settings: [.asr: .alert(false, before: 1, beforeSound: .adhan2)], othersOff: true)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .before)
+
+    await harness.wake(at: Self.asr.time.adding(seconds: -seconds))
+
+    #expect(harness.center.posted.map(\.identifier) == (isPosted ? [identifier] : []))
+    #expect(harness.pendingIdentifiers.contains(identifier) == !isPosted)
+  }
+
+  /// Salah can start just as macOS delivers an alert that an earlier launch scheduled, for
+  /// instance after a restart of the Mac. As long as macOS has alerts from that launch, Salah waits
+  /// as it does for a late one.
+  @Test(arguments: [DeliveryStage.scheduled, .inNeitherList], [0.4, 120])
+  func anAlertFromBeforeThisLaunchIsNotPostedTwice(
+    _ stage: DeliveryStage, launchedAfter delay: Double
+  ) async {
+    let earlier = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let harness = Harness(
+      now: Self.asr.time.adding(seconds: delay), settings: [.asr: .alert(sound: .adhan2)],
+      othersOff: true, pending: earlier.center.pending)
+    stage.reach(identifier, in: harness.center)
+    harness.looks.during(4) {
+      harness.center.beginDelivery(identifier)
+      harness.center.finishDelivery(identifier)
+    }
+
+    await harness.update()
+
+    #expect(harness.looks.count == 4)
+    #expect(harness.center.posted.isEmpty)
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// As Salah starts, its first read of the scheduled alerts can fail and give an empty list. Salah
+  /// asks again before it takes macOS to have none: posting the alert could cancel its delivery.
+  @Test func aFailedReadAtTheStartLeavesTheAlertToMacOS() async {
+    let earlier = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await earlier.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let harness = Harness(
+      now: Self.asr.time.adding(seconds: 0.4), settings: [.asr: .alert(sound: .adhan2)],
+      othersOff: true, pending: earlier.center.pending)
+    harness.center.beginDelivery(identifier)
+    harness.center.failingReads = 1
+    harness.looks.during(3) { harness.center.finishDelivery(identifier) }
+
+    await harness.update()
+
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.center.delivered.map(\.identifier) == [identifier])
+  }
+
+  /// After Quit Salah, macOS has none of its alerts. When Salah starts again within an alert's
+  /// grace, it posts the alert at once. Requests that aren't Salah's prayer alerts don't count.
+  @Test func anAlertAfterQuitSalahIsPostedAtOnce() async {
+    let harness = Harness(
+      now: Self.asr.time.adding(seconds: 120), settings: [.asr: .alert(sound: .adhan2)],
+      othersOff: true,
+      pending: [
+        Self.foreignRequest("another.app"), Self.foreignRequest("com.omarkhaled.salah.other"),
+      ])
+
+    await harness.update()
+
+    #expect(harness.looks.count == 0)
+    #expect(harness.center.posted.map(\.identifier) == [Self.identifier(.asr, .atTime)])
+  }
+
+  /// Switching Salah's notifications off takes its alerts from macOS, whatever the list of
+  /// scheduled ones says meanwhile. Switched on again, a due alert comes from Salah.
+  @Test func anAlertComesFromSalahOnceNotificationsAreOnAgain() async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    harness.center.status = .denied
+    for identifier in harness.pendingIdentifiers { harness.center.dropPending(identifier) }
+    await harness.update()
+    harness.center.status = .authorized
+
+    await harness.fire()
+
+    #expect(harness.center.posted.map(\.identifier) == [Self.identifier(.asr, .atTime)])
+  }
+
+  /// Requests that no longer fit into the plan's 60 are withdrawn, whether macOS has accepted
+  /// them or not: only what's due, or has been reported, stays.
+  @Test func requestsBeyondTheBudgetAreWithdrawn() async {
+    let harness = Harness(now: Fixture.date(13, 0))
+    await harness.update()
+    let before = Set(harness.pendingIdentifiers)
+    #expect(before.count == 60)
+    for prayer in [PrayerKind.fajr, .dhuhr, .asr, .maghrib, .isha] {
+      harness.preferences.setConfig(.alert(before: 10, after: 5), for: prayer)
+    }
+
+    await harness.update()
+
+    #expect(harness.pendingIdentifiers.count == 60)
+    #expect(!before.subtracting(harness.pendingIdentifiers).isEmpty)
+  }
+
+  /// An alert can come due while the permission question is still open. It comes if the answer
+  /// does within the alert's grace, and not hours later.
+  @Test(arguments: [60.0, 10_800.0])
+  func anAlertBehindThePermissionQuestionComesInTimeOrNotAtAll(answeredAfter delay: Double) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
+      status: .notDetermined)
+    let (center, clock, due) = (harness.center, harness.clock, Self.asr.time)
+    center.beforeCall = { [unowned center] call in
+      guard call == .requestAuthorization else { return }
+      center.beforeCall = nil
+      await MainActor.run {
+        clock.now = due.adding(seconds: 0.2)
+        clock.fireLate()
+        clock.now = due.adding(seconds: delay)
+      }
+    }
+
+    await harness.update()
+
+    let identifier = Self.identifier(.asr, .atTime)
+    #expect(harness.center.posted.map(\.identifier) == (delay == 60 ? [identifier] : []))
+    #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
+  }
+
+  /// What happens while Salah reads the Time Sensitive setting, just before it posts an alert.
+  nonisolated enum LastMoment: String, CaseIterable, Sendable, CustomTestStringConvertible {
+    case nothing, quits, switchesTheAlertOff, changesTheLanguage
+
+    var testDescription: String { rawValue }
+  }
+
+  /// A posted alert follows the last moment: nothing after Quit Salah or for an alert that's
+  /// switched off, and the latest wording.
+  @Test(arguments: LastMoment.allCases)
+  func whatSalahPostsFollowsTheLastMoment(_ moment: LastMoment) async {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .system)], othersOff: true,
+      rejectCalendarAdds: true)
+    await harness.update()
+    let (center, coordinator, preferences) = (
+      harness.center, harness.coordinator, harness.preferences
+    )
+    var quit: Task<Void, Never>?
+    center.beforeCall = { [unowned center] call in
+      guard call == .timeSensitiveSetting else { return }
+      center.beforeCall = nil
+      await MainActor.run {
+        switch moment {
+        case .nothing: break
+        case .quits: quit = Task { await coordinator.withdraw() }
+        case .switchesTheAlertOff:
+          preferences.setConfig(.off, for: .asr)
+          coordinator.update(schedule: Fixture.schedule())
+        case .changesTheLanguage: preferences.appLanguage = .arabic
+        }
+      }
+      // Lets Quit start.
+      for _ in 0..<10 { await Task.yield() }
+    }
+
+    await harness.fire()
+    await quit?.value
+
+    let titles: [String] =
+      switch moment {
+      case .nothing: ["Asr"]
+      case .quits, .switchesTheAlertOff: []
+      case .changesTheLanguage: ["العصر"]
+      }
+    #expect(harness.center.posted.map(\.content.title) == titles)
+  }
+
+  /// While Salah waits for macOS with one alert, another can come due that only Salah can post:
+  /// here a reminder that macOS has lost. It comes on time.
+  @Test func aWaitForMacOSHoldsUpNoOtherAlert() async {
+    let harness = Harness(
+      now: Fixture.date(18, 0),
+      settings: [.maghrib: .alert(sound: .adhan2), .isha: .alert(false, before: 88)],
+      othersOff: true)
+    let reminder = Self.identifier(.isha, .before)
+    harness.center.afterCalendarAdd = { [unowned center = harness.center] added in
+      if added == reminder { center.dropPending(reminder) }
+    }
+    await harness.update()
+    let due = Fixture.time(.isha).adding(minutes: -88)
+    harness.looks.during(1) {
+      harness.clock.now = due.adding(seconds: 0.2)
+      harness.clock.fireLate()
+      await Self.wait { !harness.center.posted.isEmpty }
+      #expect(harness.center.posted.map(\.identifier) == [reminder])
+    }
+
+    // Too early for the reminder: Salah reports an alert up to 1.5 seconds before its time.
+    await harness.wake(at: due.adding(seconds: -2))
+
+    #expect(harness.looks.count == Self.pausesToPosting)
+    #expect(
+      harness.center.posted.map(\.identifier) == [reminder, Self.identifier(.maghrib, .atTime)])
+  }
+
   /// A late report with no wake after it, as the minute timer's `resync()` makes after the
-  /// alert's timer was held up, replans and posts the banner itself.
+  /// alert's timer was held up, replans. If macOS never begins to deliver the alert, Salah
+  /// posts the banner itself.
   @Test func aLateReportWithoutAWakePostsTheBanner() async {
     let harness = Harness(
       now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
@@ -1629,6 +2904,7 @@ struct PrayerAlertCoordinatorTests {
 
     #expect(harness.center.posted.isEmpty)
     #expect(harness.pendingIdentifiers.contains(identifier))
+    #expect(harness.looks.count == 0)
     #expect(harness.audio.plays.map(\.request.resource.url) == [Self.adhan2])
   }
 
@@ -1657,9 +2933,10 @@ struct PrayerAlertCoordinatorTests {
   // MARK: - Reminders beyond the plan
 
   /// With every kind on for every prayer, the plan leaves out reminders beyond its two-day
-  /// window; the engine still reports one when it comes due, and the coordinator posts it
-  /// and plays its sound.
-  @Test func remindersThePlanLeavesOutStillComeDue() async throws {
+  /// window; the engine still reports one when it comes due, on time or late, and the
+  /// coordinator posts it at once and plays its sound.
+  @Test(arguments: [1.0, 30])
+  func remindersThePlanLeavesOutStillComeDue(lateness: Double) async throws {
     let everything = PrayerNotificationConfig.alert(
       sound: .adhan, before: 10, beforeSound: .adhan2, after: 5, afterSound: .system)
     let settings = Dictionary(uniqueKeysWithValues: PrayerKind.allCases.map { ($0, everything) })
@@ -1675,10 +2952,11 @@ struct PrayerAlertCoordinatorTests {
     #expect(!harness.pendingIdentifiers.contains(Self.identifier(.asr, .before, dayOffset: 3)))
     #expect(!report.confirmed.contains(reminder.occurrenceID))
 
-    harness.clock.now = reminder.fireDate.adding(seconds: 1)
+    harness.clock.now = reminder.fireDate.adding(seconds: lateness)
     harness.coordinator.resync()
     await harness.settle()
     let posted = try #require(harness.center.posted.first)
+    #expect(harness.looks.count == 0, "macOS never had it, so there's nothing to wait for")
     #expect(harness.center.posted.count == 1)
     #expect(posted.identifier == Self.identifier(.asr, .before, dayOffset: 3))
     #expect(posted.trigger == nil)
@@ -1838,31 +3116,266 @@ struct PrayerAlertCoordinatorTests {
     #expect(center.delivered == [DeliveredNotificationRecord(identifier: "b", date: time.value)])
   }
 
-  /// When macOS reports Time Sensitive unsupported or disabled, the coordinator schedules
-  /// requests at `.active` with relevance 0 so read-back matches and confirms every request
-  /// without replacing unchanged notifications on later refreshes (salah-kit/Salah#43).
-  @Test func unsupportedTimeSensitiveConfirmsWithoutReinstalling() async throws {
+  /// What macOS keeps of a request: no relevance score, no target content identifier, and Time
+  /// Sensitive only for an app that may send it. `kept` says how much of that is measured.
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled, .notSupported])
+  func fakeCenterKeepsWhatMacOSKeeps(timeSensitive: UNNotificationSetting) async throws {
+    let center = FakeNotificationCenter(timeSensitive: timeSensitive)
+    let asked: [(level: UNNotificationInterruptionLevel, kept: UNNotificationInterruptionLevel)] = [
+      (.passive, .passive), (.active, .active),
+      (.timeSensitive, timeSensitive == .enabled ? .timeSensitive : .active),
+      (.critical, .active),
+    ]
+    for (level, kept) in asked {
+      for score in [0, 0.5, 0.7, 1] {
+        let content = UNMutableNotificationContent()
+        content.title = "Fajr"
+        content.interruptionLevel = level
+        content.relevanceScore = score
+        content.targetContentIdentifier = "today"
+        content.filterCriteria = "prayers"
+        content.badge = 3
+        try await center.add(
+          UNNotificationRequest(
+            identifier: "a", content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false)))
+        let found = try #require(center.pendingRequest("a")).content
+        #expect(found.interruptionLevel == kept)
+        #expect(found.relevanceScore == 0)
+        #expect(found.targetContentIdentifier == nil)
+        #expect(found.title == "Fajr")
+        #expect(found.filterCriteria == "prayers")
+        #expect(found.badge == 3)
+      }
+    }
+  }
+
+  /// A request whose time has passed is delivered at once, dated now, as macOS does.
+  @Test func fakeCenterDeliversAPastRequestAtOnce() async throws {
+    let time = TestInstant(Fixture.date(13, 0))
+    let center = FakeNotificationCenter(time: time)
+    for (identifier, minute) in [("past", -1.0), ("now", 0), ("ahead", 1)] {
+      var components = Fixture.calendar.dateComponents(
+        [.year, .month, .day, .hour, .minute, .second], from: time.value.adding(minutes: minute))
+      components.calendar = Fixture.calendar
+      components.timeZone = Fixture.timeZone
+      try await center.add(
+        UNNotificationRequest(
+          identifier: identifier, content: UNMutableNotificationContent(),
+          trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
+    }
+    #expect(center.pending.map(\.identifier) == ["ahead"])
+    #expect(
+      center.delivered
+        == ["past", "now"].map { DeliveredNotificationRecord(identifier: $0, date: time.value) })
+  }
+
+  /// A notification that's posted while one with its identifier is on its way cancels both, as on
+  /// macOS 27.3. Before and after that, one of them is listed.
+  @Test(arguments: DeliveryStage.allCases)
+  func fakeCenterDropsBothWhenOneIsPostedDuringTheOthersDelivery(_ stage: DeliveryStage)
+    async throws
+  {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center) = (Self.identifier(.asr, .atTime), harness.center)
+    stage.reach(identifier, in: center)
+
+    try await center.add(
+      UNNotificationRequest(
+        identifier: identifier, content: UNMutableNotificationContent(), trigger: nil))
+    center.finishDelivery(identifier)
+
+    #expect(center.pendingRequest(identifier) == nil)
+    #expect(center.delivered.map(\.identifier) == (stage == .inNeitherList ? [] : [identifier]))
+  }
+
+  /// Adding a request for a later time cancels a running delivery too, and then comes at its time.
+  /// Withdrawing the request doesn't stop the delivery.
+  @Test(arguments: [true, false])
+  func fakeCenterCancelsADeliveryForALaterRequestOnly(adds: Bool) async throws {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true)
+    await harness.update()
+    let (identifier, center) = (Self.identifier(.asr, .atTime), harness.center)
+    let request = try #require(center.pendingRequest(identifier))
+    center.beginDelivery(identifier)
+
+    if adds {
+      try await center.add(request)
+    } else {
+      await center.removePendingNotificationRequests(withIdentifiers: [identifier])
+    }
+    center.finishDelivery(identifier)
+
+    #expect(center.delivered.map(\.identifier) == (adds ? [] : [identifier]))
+    #expect((center.pendingRequest(identifier) != nil) == adds)
+  }
+
+  // MARK: - Confirmation
+
+  /// Salah asks only for what macOS keeps, so macOS gives every scheduled alert back as it
+  /// was asked for: all of them are confirmed, and the next refresh adds and removes
+  /// nothing. That holds with Time Sensitive on, switched off in System Settings, and not
+  /// supported.
+  ///
+  /// Regression (https://github.com/salah-kit/Salah/issues/43): with Time Sensitive on,
+  /// Salah asked for relevance scores, which macOS doesn't keep. None of its 60 alerts was
+  /// ever confirmed, and every refresh added all of them again.
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled, .notSupported])
+  func macOSConfirmsEveryAlertAndTheNextRefreshAddsNothing(
+    timeSensitive: UNNotificationSetting
+  ) async throws {
     let harness = Harness(
       now: Fixture.date(13, 0),
-      settings: [.maghrib: .alert(before: 10, after: 5)],
-      normalizePriority: true,
-      timeSensitiveSupported: false)
+      settings: [
+        .maghrib: .alert(before: 10, beforeSound: .system, after: 5, afterSound: .adhan2),
+        .isha: .alert(sound: .none),
+      ],
+      timeSensitive: timeSensitive)
     let first = try #require(await harness.update())
     #expect(first.confirmed.count == 60)
     #expect(first.failures.isEmpty)
     for request in harness.center.pending {
-      #expect(request.content.interruptionLevel == .active)
-      #expect(request.content.relevanceScore == 0)
+      let breaksThrough = timeSensitive == .enabled && request.identifier.hasSuffix("/atTime")
+      #expect(request.content.interruptionLevel == (breaksThrough ? .timeSensitive : .active))
     }
 
     harness.center.forgetCalls()
     let second = try #require(await harness.update())
     #expect(second.confirmed.count == 60)
-    let added = harness.center.calls.filter {
-      if case .add = $0 { return true }
-      return false
+    #expect(second.failures.isEmpty)
+    #expect(harness.addedIdentifiers.isEmpty)
+    #expect(harness.removedPendingIdentifiers.isEmpty)
+  }
+
+  /// Switching Time Sensitive off or on in System Settings changes the level of the at-time
+  /// alerts. The next refresh replaces those once and leaves the reminders alone.
+  @Test func switchingTimeSensitiveReplacesTheAtTimeAlertsOnce() async throws {
+    let harness = Harness(
+      now: Fixture.date(13, 0), settings: [.maghrib: .alert(before: 10, after: 5)])
+    await harness.update()
+    let atTime = Set(harness.pendingIdentifiers.filter { $0.hasSuffix("/atTime") })
+    #expect(atTime.count < harness.pendingIdentifiers.count)
+
+    for setting in [UNNotificationSetting.disabled, .enabled] {
+      harness.center.timeSensitive = setting
+      harness.center.forgetCalls()
+      let report = try #require(await harness.update())
+      #expect(report.failures.isEmpty)
+      #expect(Set(harness.addedIdentifiers) == atTime)
+      #expect(harness.removedPendingIdentifiers.isEmpty)
+
+      harness.center.forgetCalls()
+      await harness.update()
+      #expect(harness.addedIdentifiers.isEmpty)
     }
-    #expect(added.isEmpty)
+  }
+
+  /// A refresh can see Time Sensitive switched while macOS delivers an alert that Salah has
+  /// already handled. Only the level differs from what Salah would ask for now, so the
+  /// request stays: withdrawing it would lose the alert.
+  @Test(arguments: [UNNotificationSetting.enabled, .disabled])
+  func switchingTimeSensitiveKeepsTheAlertBeingDelivered(
+    timeSensitive: UNNotificationSetting
+  ) async throws {
+    let harness = Harness(
+      now: Fixture.date(15, 0), settings: [.asr: .alert(sound: .adhan2)], othersOff: true,
+      timeSensitive: timeSensitive)
+    await harness.update()
+    let identifier = Self.identifier(.asr, .atTime)
+    let original = try #require(harness.center.pendingRequest(identifier))
+    harness.clock.now = Self.asr.time.adding(seconds: 0.3)
+    harness.clock.fireLate()
+    await harness.settle()
+    harness.center.forgetCalls()
+
+    harness.center.timeSensitive = timeSensitive == .enabled ? .disabled : .enabled
+    await harness.update()
+
+    #expect(harness.center.pendingRequest(identifier) === original)
+    #expect(!harness.removedPendingIdentifiers.contains(identifier))
+    #expect(!harness.addedIdentifiers.contains(identifier))
+    #expect(harness.center.posted.isEmpty)
+    #expect(harness.audio.plays.count == 1)
+  }
+
+  /// When macOS gives back scheduled alerts changed, the log says how many, and names the field,
+  /// so that one look finds the cause.
+  @Test(arguments: ContentField.allCases)
+  func theLogNamesTheFieldMacOSChanges(_ field: ContentField) async throws {
+    let harness = Harness(now: Fixture.date(13, 0))
+    harness.macOSChanges { field.change($0) }
+
+    let report = try #require(await harness.update())
+
+    #expect(report.confirmed.isEmpty)
+    #expect(
+      harness.coordinator.unconfirmed
+        == UnconfirmedAlerts(count: 60, total: 60, changed: [field.rawValue], missing: 0))
+    #expect(
+      harness.coordinator.unconfirmed?.description
+        == "60 of 60 scheduled alerts aren't confirmed: changed=\(field) missing=0")
+  }
+
+  /// The same when macOS changes the trigger, or doesn't list an alert it accepted.
+  @Test func theLogNamesAChangedTriggerAndMissingAlerts() async {
+    let harness = Harness(now: Fixture.date(13, 0))
+    let (asr, isha) = (Self.identifier(.asr, .atTime), Self.identifier(.isha, .atTime))
+    harness.center.afterCalendarAdd = { [unowned center = harness.center] added in
+      if added == asr { center.dropPending(asr) }
+      if added == isha {
+        center.changePending(
+          isha, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false)
+        ) { $0.badge = 1 }
+      }
+    }
+
+    await harness.update()
+
+    #expect(
+      harness.coordinator.unconfirmed?.description
+        == "2 of 60 scheduled alerts aren't confirmed: changed=badge,trigger missing=1")
+  }
+
+  /// The log names what macOS changes in the requests it has now, not in those a refresh replaced.
+  @Test func theLogFollowsTheLatestRequests() async {
+    let harness = Harness(now: Fixture.date(13, 0))
+    harness.macOSChanges { $0.body = "Changed" }
+    await harness.update()
+    #expect(harness.coordinator.unconfirmed?.changed == ["body"])
+
+    harness.macOSChanges { $0.title = "Changed" }
+    await harness.update()
+
+    #expect(harness.coordinator.unconfirmed?.changed == ["title"])
+  }
+
+  /// The log has nothing to say when macOS confirms every alert, when notifications aren't
+  /// allowed, and when macOS turns an alert away, which has a line of its own. It's silent again
+  /// once macOS confirms the alerts.
+  @Test func theLogIsSilentWithoutUnconfirmedAlerts() async throws {
+    let confirmed = Harness(now: Fixture.date(13, 0))
+    await confirmed.update()
+    #expect(confirmed.coordinator.unconfirmed == nil)
+
+    let denied = Harness(now: Fixture.date(13, 0), status: .denied)
+    let report = try #require(await denied.update())
+    #expect(report.failures.count == 60)
+    #expect(denied.coordinator.unconfirmed == nil)
+
+    let rejected = Harness(now: Fixture.date(13, 0), rejectCalendarAdds: true)
+    await rejected.update()
+    #expect(rejected.coordinator.unconfirmed == nil)
+
+    let recovering = Harness(now: Fixture.date(13, 0))
+    recovering.macOSChanges { $0.subtitle = "" }
+    await recovering.update()
+    #expect(recovering.coordinator.unconfirmed != nil)
+    recovering.center.afterCalendarAdd = nil
+    await recovering.update()
+    #expect(recovering.coordinator.unconfirmed == nil)
   }
 
   /// A delegate that does nothing, for the fake center's weak reference.

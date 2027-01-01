@@ -14,9 +14,8 @@ All notable changes to this project are documented here. The format follows
   and audio licenses on Apple Watch, including before the iPhone sends its settings.
 - Alternate built-in adhan recording (`Adhan 2 · Ahmed Khalaf`, CC BY 4.0) alongside the
   regular and Fajr adhan recordings across macOS, iOS, iPadOS, watchOS and tvOS.
-- Time Sensitive notification entitlement on macOS (`com.apple.developer.usernotifications.time-sensitive`)
-  and capability-aware notification priority so read-back confirmation succeeds even when
-  Time Sensitive is off (#43).
+- Time Sensitive notification entitlement on macOS (`com.apple.developer.usernotifications.time-sensitive`),
+  so that the alert at a prayer's time can break through a Focus when macOS allows it.
 - Distinct unreadable-settings recovery banner on iOS and iPadOS with **Try again** and
   **Start over** actions instead of a save-error banner (#72).
 - Per-app iOS, iPadOS, watchOS and tvOS Settings language support when Salah's language is
@@ -225,6 +224,15 @@ All notable changes to this project are documented here. The format follows
 - Preserve a scheduled prayer notification while macOS is delivering it, including a
   refresh after the app reports the alert, so it is neither withdrawn nor replaced.
   Queued fallback notifications use the updated language and sound settings.
+- Ask macOS only for what it keeps of a scheduled alert. With Time Sensitive on, Salah asked
+  for relevance scores, which macOS gives back as 0, so it confirmed none of its alerts and
+  added all of them again at every refresh
+  ([#43](https://github.com/salah-kit/Salah/issues/43)). If macOS changes anything else in an
+  alert, Salah's log names it.
+- Show the banner for an alert that macOS delivers as the Mac wakes, as Salah starts or as the
+  clock changes. Salah posted the alert as well while macOS was still delivering it, and macOS
+  then showed neither. Salah now leaves it to macOS, and posts it only if macOS hasn't delivered
+  it after 30 seconds.
 - Open Settings when a sandboxed app follows a `salah://settings` link.
 - Show the banner for an alert the Mac slept through even when Salah's alert timer reports
   it before macOS reports the wake. The adhan played, but the banner was skipped and its

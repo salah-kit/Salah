@@ -8,7 +8,7 @@ import SalahCore
 
 /// Salah's prayer alerts, on SalahAlerts.
 ///
-/// One `AlertPlanner` schedule covers every enabled alert from five minutes ago (the
+/// One `AlertPlanner` schedule covers every enabled alert from six minutes ago (the
 /// catch-up window) to two weeks ahead. The OS gets the budgeted `NotificationPlan`
 /// through the app's one `NotificationScheduler`; the `InProcessAlertEngine`, which an
 /// always-running menu-bar app can keep, follows the whole schedule and reports each
@@ -34,14 +34,29 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   nonisolated static let categoryIdentifier = "salah-prayer"
   /// How far ahead the plan looks: SalahAlerts' default budget horizon.
   static let horizon: TimeInterval = 14 * 86_400
-  /// How far back the engine's schedule starts, so an alert due just before a replan
-  /// is still caught up.
-  static let catchUpWindow: TimeInterval = 5 * 60
+  /// How long after the end of its grace Salah may still post an alert it has caught up: it
+  /// waits for macOS first, or for the answer to the permission question.
+  private static let postingAllowance: Duration = .seconds(60)
+  /// How far back the engine's schedule starts: the longest grace and `postingAllowance`, so
+  /// that an alert due just before a replan is still caught up, and still posted.
+  static let catchUpWindow: TimeInterval = 6 * 60
   /// How long after an alert's fire date the engine's wake-up reports it on a Mac that's
   /// awake: the engine arms it 0.15 seconds after the fire date, and `SystemAlertClock`
   /// wakes within 0.75 seconds of that. A later report catches up, after a sleep or a busy
   /// moment. A sleep that ends within this second looks like an on-time report.
   static let onTimeReportDelay: TimeInterval = 1
+  /// How long macOS has to deliver an alert that Salah reports late, counted from that report while
+  /// the Mac is awake. After that, Salah posts the alert itself. As a rule macOS takes less than 3
+  /// seconds. But macOS 27.3 first asks Apple Intelligence about the notification and waits up to
+  /// ten seconds for the answer, so on a busy Mac it has taken 11.
+  nonisolated static let deliveryLimit: Duration = .seconds(30)
+  /// After this time, Salah withdraws such an alert if macOS still has it scheduled, so that macOS
+  /// can't begin with it any more. What macOS began with before is delivered by the end of
+  /// `deliveryLimit`. Salah mustn't post an alert that macOS is delivering: macOS 27.3 drops both
+  /// then, and no banner comes.
+  nonisolated static let withdrawalLimit: Duration = .seconds(15)
+  /// How often Salah looks where macOS has the alert.
+  nonisolated static let deliveryLookInterval: Duration = .milliseconds(500)
   private static let catchUpPolicy = CatchUpPolicy()
 
   private let preferences: Preferences
@@ -55,6 +70,9 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   private let handoffCenter: NotificationHandoffCenter
   /// Tests can hold queued due work before it decides whether native delivery owns it.
   private let beforeDueDecision: (@Sendable () async -> Void)?
+  /// Waits between two looks at where macOS has an alert, and returns how long the Mac was awake
+  /// meanwhile. Tests don't wait.
+  private let pause: @Sendable (Duration) async -> Duration
   private let planner = AlertPlanner()
   private var engine: InProcessAlertEngine!
   private var authorizationRequest: Task<UNAuthorizationStatus, Never>?
@@ -65,6 +83,9 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   private var installationGeneration: UInt64 = 0
   /// The latest posting of due alerts. Readable so tests can await it.
   private(set) var delivery: Task<Void, Never>?
+  /// The latest installation's alerts that macOS doesn't confirm, as the log names them; `nil`
+  /// when there are none. Readable so tests can check it.
+  private(set) var unconfirmed: UnconfirmedAlerts?
   /// The latest alert schedule, the engine's and the plan's.
   private(set) var alertSchedule: AlertSchedule?
   /// The prayer schedule the latest plan came from, so a late report can replan from it.
@@ -72,10 +93,10 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   /// Set while `update(schedule:)` or `catchUp(schedule:)` runs: an alert reported then is
   /// posted after the installation they start, which is planned from the current instant.
   private var replanning = false
-  /// An on-time engine report may finish while its accepted native request is still
-  /// pending. Keep that request's responsibility across later unchanged refreshes, while
-  /// the exact enabled occurrence remains in the schedule's catch-up range.
-  private var onTimeReports: Set<AlertOccurrenceID> = []
+  /// The alerts the engine has reported in the last minutes, also for a time that has changed since.
+  /// An accepted request stays with macOS across later unchanged refreshes, even when the report
+  /// came a little early or the clock is set back, so that its time lies ahead.
+  private var reported: Set<AlertOccurrenceID> = []
   /// Set by `withdraw()` when Salah quits: nothing is planned or posted again.
   private var isWithdrawn = false
 
@@ -89,7 +110,8 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
     openToday: @escaping @MainActor () -> Void = { AppWindowCoordinator.shared.open(.today) },
     clock: any AlertClock = SystemAlertClock(),
     schedulerNow: (@Sendable () -> Date)? = nil,
-    beforeDueDecision: (@Sendable () async -> Void)? = nil
+    beforeDueDecision: (@Sendable () async -> Void)? = nil,
+    pause: @escaping @Sendable (Duration) async -> Duration = PrayerAlertCoordinator.pause
   ) {
     self.preferences = preferences
     self.center = center
@@ -97,17 +119,18 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
     self.openToday = openToday
     self.clock = clock
     self.beforeDueDecision = beforeDueDecision
+    self.pause = pause
     // The scheduler drops alerts that fired before its batch starts and dates its report by
     // its own clock, so it follows the injected clock too, not the wall clock.
     let schedulerTime = SchedulerTime()
     self.schedulerTime = schedulerTime
-    let handoffCenter = NotificationHandoffCenter(center: center)
+    let now = schedulerNow ?? { schedulerTime.now }
+    let handoffCenter = NotificationHandoffCenter(center: center, now: now)
     self.handoffCenter = handoffCenter
     // No scheduler-wide thread: the content sets each prayer day's own.
     scheduler = NotificationScheduler(
       identifierPrefix: Self.identifierPrefix, namespace: Self.namespace,
-      threadIdentifier: nil, center: handoffCenter,
-      now: schedulerNow ?? { schedulerTime.now })
+      threadIdentifier: nil, center: handoffCenter, now: now)
     super.init()
     engine = InProcessAlertEngine(catchUp: Self.catchUpPolicy, clock: clock) { [weak self] due in
       self?.handleDue(due)
@@ -130,6 +153,14 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   /// midnight.
   nonisolated static func threadIdentifier(for day: CivilDay) -> String {
     "\(threadPrefix)-\(day)"
+  }
+
+  /// Waits, and returns how long the Mac was awake meanwhile: it can sleep during the pause, and
+  /// macOS can stretch the pauses of an app in the background.
+  nonisolated static func pause(for length: Duration) async -> Duration {
+    let start = SuspendingClock.now
+    try? await Task.sleep(for: length)
+    return SuspendingClock.now - start
   }
 
   // MARK: - Planning
@@ -165,29 +196,21 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
       "planned alerts=\(alerts.alerts.count, privacy: .public) gaps=\(alerts.gaps.count, privacy: .public)"
     )
     let exclusions = engine.notificationExclusions(at: now)
-    onTimeReports.formIntersection(
-      alerts.alerts.filter { Self.isWithinCatchUpRange($0, at: now) }.map(\.occurrenceID))
-    onTimeReports.subtract(exclusions)
+    reported = reported.filter { now.timeIntervalSince($0.fireDate) <= Self.catchUpWindow }
     // The installation first: alerts the engine reports due at once are posted after it.
     install(
-      planner.notificationPlan(
-        alerts, from: now, excluding: exclusions),
-      retaining: alerts.alerts.filter {
-        !exclusions.contains($0.occurrenceID)
-          && (now.timeIntervalSince($0.fireDate) <= Self.onTimeReportDelay
-            || onTimeReports.contains($0.occurrenceID))
-      }
-    )
+      planner.notificationPlan(alerts, from: now, excluding: exclusions),
+      retaining: alerts.alerts)
     engine.update(alerts)
   }
 
   /// After a wake, a clock change or the app becoming active: replans from the clock's
-  /// instant, then reports what's due. A first late report withdraws its overdue request
-  /// before fallback; an on-time report's unchanged native handoff stays with the system.
+  /// instant, then reports what's due. An overdue request that macOS has accepted stays with
+  /// it, unchanged, while the alert is still caught up: macOS may be delivering it right now.
   func catchUp(schedule: PrayerSchedule, afterClockChange: Bool = false) {
-    // A clock-change event can land after an early report but before its fire date.
-    // Retain exclusions before checking for newly due alerts; those keep pending requests.
-    // The engine carries this state across later settings, wake and activation replans.
+    // After a clock change, the plans leave out the alerts that the engine has reported, even
+    // where their time lies ahead again. Marked before the replan, which can report more. That
+    // says nothing about a request macOS still has: nobody has seen that alert, so it stays.
     if afterClockChange { engine.excludeHandledOccurrencesFromNotifications() }
     let wasReplanning = replanning
     replanning = true
@@ -207,7 +230,6 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   func withdraw() async {
     isWithdrawn = true
     _ = await installation?.value
-    await delivery?.value
     let pending = (try? await center.pendingNotificationRequests()) ?? []
     let identifiers = pending.map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
     if !identifiers.isEmpty {
@@ -220,6 +242,9 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
     AppLog.notifications.notice(
       "withdrew requests=\(identifiers.count, privacy: .public) remaining=\(remaining, privacy: .public)"
     )
+    // An alert that Salah is posting still gets to macOS. This comes last, because the app waits
+    // for two seconds at most, and a report can be in a pause that macOS stretches.
+    await delivery?.value
   }
 
   /// The alert settings of a prayer: Friday's Dhuhr takes the Jumu'ah settings while the
@@ -242,9 +267,13 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
       afterSound: sound(config.postReminderSound))
   }
 
-  private static func isWithinCatchUpRange(_ alert: PlannedAlert, at now: Date) -> Bool {
+  /// Whether it isn't too late for `alert` at `now`: its grace, and an `allowance` after it,
+  /// aren't over, and a before-reminder's prayer hasn't begun.
+  private static func isWithinCatchUpRange(
+    _ alert: PlannedAlert, at now: Date, allowance: Duration = .zero
+  ) -> Bool {
     let grace = alert.kind == .atTime ? catchUpPolicy.atTimeGrace : catchUpPolicy.reminderGrace
-    return Duration.seconds(now.timeIntervalSince(alert.fireDate)) <= max(.zero, grace)
+    return Duration.seconds(now.timeIntervalSince(alert.fireDate)) <= max(.zero, grace) + allowance
       && (alert.kind != .before || now < alert.event.time)
   }
 
@@ -256,36 +285,50 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
     let handoffCenter = handoffCenter
     let handoff = Task { [weak self, scheduler, handoffCenter] in
       let preceding = await previous?.value
-      guard let self else { return NotificationHandoff(report: nil, occurrences: []) }
+      guard let self else { return NotificationHandoff() }
       if wantsAlerts {
         await self.requestAuthorizationIfUndetermined()
       }
       var content = baseContent
-      content.allowTimeSensitive = await self.center.supportsTimeSensitive()
+      content.allowTimeSensitive = await self.center.timeSensitiveSetting() == .enabled
+      var followsAnEarlierLaunch = false
+      if preceding == nil { followsAnEarlierLaunch = await self.hasAlertsFromAnEarlierLaunch() }
       // update() queues this task before the engine can make its first early report.
       // Observe reports after that update and any wait, without retaining unreported
-      // future requests that the budget dropped or reports whose grace has expired.
+      // future requests that the budget dropped or reports whose grace has expired. An alert
+      // whose time comes while this installation runs, so within a second, is macOS's too.
       let retentionNow = self.clock.now
-      let exclusions = self.engine.notificationExclusions(at: retentionNow)
+      let soon = retentionNow.addingTimeInterval(1)
       let retained = retainable.filter {
         Self.isWithinCatchUpRange($0, at: retentionNow)
-          && !exclusions.contains($0.occurrenceID)
-          && ($0.fireDate <= plan.effectiveRange.start
-            || self.onTimeReports.contains($0.occurrenceID))
+          && ($0.fireDate <= soon || self.reported.contains($0.occurrenceID))
       }
-      // A refresh may land before or after the on-time report's task finishes. Keep
-      // native ownership for an unchanged request; a first late report starts afresh.
-      let carried = preceding?.occurrences.intersection(retainable.map(\.occurrenceID)) ?? []
+      // A refresh may land before or after the report's task finishes. macOS keeps what it
+      // has accepted, as long as the alert is still in the schedule.
+      let accepted = preceding?.handedOff ?? [:]
+      let current = Set(retainable.map(\.occurrenceID))
+      var carried = accepted.filter { current.contains($0.key) }
+      // Salah can't always tell whether macOS has an alert, or is delivering something else under
+      // its identifier. Such an alert counts as accepted too, but Salah doesn't rely on it. After
+      // an earlier launch, whose requests aren't known one by one, that's every alert that's due
+      // or planned. Later it's a due one that has just got another time, for a new place: macOS may
+      // still be delivering it for the old time.
+      let earlier = self.reported.union(accepted.keys)
+      let unknown =
+        followsAnEarlierLaunch
+        ? retained + plan.alerts
+        : retained.filter { alert in
+          preceding?.schedule.contains(alert.occurrenceID) != true
+            && earlier.contains { $0.notification == alert.id && $0 != alert.occurrenceID }
+        }
+      for alert in unknown { carried[alert.occurrenceID] = content.make(alert) }
+      let assumed = (preceding?.assumed ?? []).intersection(current)
+        .union(unknown.map(\.occurrenceID))
       let scope = handoffCenter.begin(
-        plan, carrying: carried, retaining: retained, content: content)
+        plan, carrying: carried, assuming: assumed, retaining: retained, content: content)
       do {
         let report = try await scheduler.apply(plan, content: content.make)
-        var occurrences = handoffCenter.finish(scope)
-        if report.superseded || report.failures.values.contains(.notAuthorized) {
-          occurrences = []
-        } else {
-          occurrences.formUnion(report.confirmed)
-        }
+        let (handedOff, assumed, scheduled) = handoffCenter.finish(scope)
         AppLog.notifications.notice(
           "installed requests=\(plan.alerts.count, privacy: .public) confirmed=\(report.confirmed.count, privacy: .public) superseded=\(report.superseded, privacy: .public)"
         )
@@ -296,16 +339,30 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
             )
           }
         }
-        return NotificationHandoff(report: report, occurrences: occurrences)
+        self.unconfirmed = UnconfirmedAlerts(
+          report, of: plan, scheduled: scheduled, content: content)
+        if let unconfirmed = self.unconfirmed {
+          AppLog.notifications.error("\(unconfirmed, privacy: .public)")
+        }
+        return NotificationHandoff(
+          report: report, schedule: current, handedOff: handedOff, assumed: assumed)
       } catch {
         _ = handoffCenter.finish(scope)
+        self.unconfirmed = nil
         AppLog.notifications.error(
           "Refused plan: \(String(describing: error), privacy: .public)")
-        return NotificationHandoff(report: nil, occurrences: [])
+        return NotificationHandoff()
       }
     }
     installationHandoff = handoff
     installation = Task { await handoff.value.report }
+  }
+
+  /// Whether macOS has alerts that an earlier launch of Salah left scheduled. Quit Salah leaves
+  /// none.
+  private func hasAlertsFromAnEarlierLaunch() async -> Bool {
+    let scheduled = (try? await center.scheduledRequests()) ?? []
+    return scheduled.contains { Self.isPrayerAlert($0.identifier) }
   }
 
   /// Asks once for permission when there is something to schedule and the user hasn't
@@ -345,62 +402,150 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   private func handleDue(_ due: [PlannedAlert]) {
     guard !isWithdrawn else { return }
     let now = clock.now
-    onTimeReports.formUnion(
-      due.filter { now.timeIntervalSince($0.fireDate) <= Self.onTimeReportDelay }
+    let late = Set(
+      due.filter { now.timeIntervalSince($0.fireDate) > Self.onTimeReportDelay }
         .map(\.occurrenceID))
+    reported.formUnion(due.map(\.occurrenceID))
     for alert in due {
       AppLog.notifications.notice(
         "due \(alert.id.requestIdentifier(prefix: ""), privacy: .public) late=\(Int(now.timeIntervalSince(alert.fireDate)), privacy: .public)s"
       )
     }
     // The engine's wake-up waits on a clock that counts time asleep, so at the end of a
-    // sleep it can report an overdue alert before the app sees the wake. Posting after the
-    // installation from before the sleep would skip the alert as still pending, and the
-    // wake's replan would then remove its request. Replanning first, as the wake will,
-    // puts the posting behind an installation planned from now: it removes the overdue
-    // request, and the posting posts the alert, or skips it if the system delivered it.
-    if !replanning, let plannedSchedule,
-      due.contains(where: { now.timeIntervalSince($0.fireDate) > Self.onTimeReportDelay })
-    {
+    // sleep it can report an overdue alert before the app sees the wake. Replanning first, as
+    // the wake will, decides below by what the settings ask for now and by what macOS still
+    // has.
+    if !replanning, let plannedSchedule, !late.isEmpty {
       AppLog.notifications.notice("replanning before a late report")
       update(schedule: plannedSchedule)
     }
     let previous = delivery
     let beforeDueDecision = beforeDueDecision
-    delivery = Task { [weak self, scheduler] in
-      _ = await previous?.value
+    delivery = Task { [weak self] in
       await beforeDueDecision?()
-      guard let self else { return }
-      // A refresh can withdraw the native request while previous delivery work or an
-      // installation is suspended. Observe the latest installation, including one that
-      // replaces it during the await, before deciding who still owns this occurrence.
-      var handoff: NotificationHandoff?
-      while true {
-        let generation = self.installationGeneration
-        handoff = await self.installationHandoff?.value
-        if generation == self.installationGeneration { break }
-      }
-      let current = self.alertSchedule?.alerts ?? []
-      // A fired request can leave pending before it appears in delivered. Reposting its
-      // identifier in that interval replaces the notification the system is processing.
-      // A disabled or retimed occurrence must not return as fallback after a withdrawal.
-      let unplanned = due.compactMap { reported -> PlannedAlert? in
-        guard handoff?.occurrences.contains(reported.occurrenceID) != true else { return nil }
-        return current.first { $0.occurrenceID == reported.occurrenceID }
-      }
-      if !unplanned.isEmpty {
-        // Both wording and sound can change while this decision waits. Resolve the
-        // latest exact occurrence and content together, immediately before submission.
-        let allowTimeSensitive = await self.center.supportsTimeSensitive()
-        let content = PrayerAlertContent(
-          preferences: self.preferences, allowTimeSensitive: allowTimeSensitive)
-        _ = try? await scheduler.deliver(unplanned, content: content.make)
-      }
+      await self?.postWhatMacOSDoesNotDeliver(due, late: late)
+      // Quit waits for every report. A report doesn't wait for the one before it, which can take
+      // `deliveryLimit`.
+      await previous?.value
     }
     let played = due.filter { $0.sound.isPlayedByApp }
     if let alert = InProcessAlertEngine.preferredAlert(among: played) {
       play(alert)
     }
+  }
+
+  /// Posts the due alerts that macOS doesn't deliver: the ones it never accepted or a refresh
+  /// withdrew, at once, and later also a late one that it has accepted but doesn't deliver. One
+  /// that Salah only assumes macOS has accepted counts as late, however early the report comes.
+  ///
+  /// When the Mac wakes after an alert's time, macOS can deliver the alert just as Salah catches
+  /// up. On its way, the alert is neither scheduled nor listed as delivered. If Salah posts it then,
+  /// macOS drops both, and no banner comes. So Salah looks where macOS has it, and posts it only
+  /// when macOS hasn't delivered it after `deliveryLimit`. The Mac can sleep again within seconds.
+  /// That time doesn't count, and Salah leaves an alert for which it's too late by then.
+  private func postWhatMacOSDoesNotDeliver(
+    _ due: [PlannedAlert], late: Set<AlertOccurrenceID>
+  ) async {
+    var due = due
+    var waited = Duration.zero
+    while true {
+      // A refresh can withdraw the native request while an installation or this wait is
+      // suspended. Observe the latest installation, including one that replaces it during the
+      // await, before deciding who owns an occurrence.
+      let generation = installationGeneration
+      let handoff = await installationHandoff?.value ?? NotificationHandoff()
+      guard generation == installationGeneration else { continue }
+      let (handedOff, late) = (handoff.handedOff, late.union(handoff.assumed))
+      await post(due.filter { handedOff[$0.occurrenceID] == nil })
+      due.removeAll { handedOff[$0.occurrenceID] == nil || !late.contains($0.occurrenceID) }
+      due = await stillWithMacOS(due, after: &waited, generation: generation)
+      guard !due.isEmpty else { return }
+
+      waited += await pause(Self.deliveryLookInterval)
+      guard !isWithdrawn else { return }
+    }
+  }
+
+  /// Looks where macOS has these late alerts, and returns the ones to look at again. After
+  /// `withdrawalLimit` it withdraws those that macOS still has scheduled, unless it could then be too
+  /// late to post them. After `deliveryLimit` it posts those that macOS neither has scheduled nor has
+  /// delivered.
+  ///
+  /// macOS lists a delivered alert even when the person has switched Notification Center off for
+  /// Salah. One that the person clears before Salah has seen it in that list comes a second time.
+  private func stillWithMacOS(
+    _ late: [PlannedAlert], after waited: inout Duration, generation: UInt64
+  ) async -> [PlannedAlert] {
+    guard !late.isEmpty else { return [] }
+    let scheduled = Set(
+      ((try? await center.pendingNotificationRequests()) ?? []).map(\.identifier))
+    let delivered = await center.deliveredNotificationRecords()
+    // A refresh that began meanwhile may have replaced a request by one for a changed time, under
+    // the same identifier. Salah looks again then, rather than withdraw that one.
+    guard generation == installationGeneration else { return late }
+    let now = clock.now
+    let undelivered = late.filter { alert in
+      // Once the clock is set back, the alert's time can lie ahead again. macOS waits for it then,
+      // unless Salah has withdrawn it.
+      (alert.fireDate <= now || !scheduled.contains(alert.requestIdentifier))
+        && Self.isWithinCatchUpRange(alert, at: now, allowance: Self.postingAllowance)
+        // An earlier one under this identifier is from before the alert's time changed.
+        && !delivered.contains {
+          $0.identifier == alert.requestIdentifier
+            && $0.date > alert.fireDate.addingTimeInterval(-1)
+        }
+    }
+    // Salah posts what it withdraws after the rest of `deliveryLimit`, and a little later, because
+    // the looks take time as well.
+    let latestPosting = now.addingTimeInterval(
+      (Self.deliveryLimit - Self.withdrawalLimit + .seconds(5)) / .seconds(1))
+    let stillScheduled = undelivered.filter {
+      scheduled.contains($0.requestIdentifier)
+        && Self.isWithinCatchUpRange($0, at: latestPosting, allowance: Self.postingAllowance)
+    }
+    if waited >= Self.withdrawalLimit, !stillScheduled.isEmpty {
+      for alert in stillScheduled {
+        AppLog.notifications.error(
+          "macOS hasn't begun to deliver \(alert.id.requestIdentifier(prefix: ""), privacy: .public); withdrawing it"
+        )
+      }
+      await center.removePendingNotificationRequests(
+        withIdentifiers: stillScheduled.map(\.requestIdentifier))
+      // macOS can have begun with one of them just before. It gets the rest of the time in full,
+      // even when the last pause was a long one.
+      waited = Self.withdrawalLimit
+      return undelivered
+    }
+    guard waited >= Self.deliveryLimit else { return undelivered }
+    let lost = undelivered.filter { !scheduled.contains($0.requestIdentifier) }
+    for alert in lost {
+      AppLog.notifications.error(
+        "macOS hasn't delivered \(alert.id.requestIdentifier(prefix: ""), privacy: .public); posting it"
+      )
+    }
+    await post(lost)
+    return []
+  }
+
+  /// Posts due alerts at once. A disabled or retimed occurrence must not return as fallback
+  /// after a withdrawal, and both wording and sound can change while the decision waits. So
+  /// this resolves the latest exact occurrence and content together, immediately before
+  /// submission. By then Salah may have quit, or it may be too late for the alert: the Mac can
+  /// have slept during the wait.
+  private func post(_ due: [PlannedAlert]) async {
+    guard !due.isEmpty else { return }
+    let allowTimeSensitive = await center.timeSensitiveSetting() == .enabled
+    guard !isWithdrawn else { return }
+    let now = clock.now
+    let occurrences = Set(due.map(\.occurrenceID))
+    let alerts = (alertSchedule?.alerts ?? []).filter {
+      occurrences.contains($0.occurrenceID)
+        && Self.isWithinCatchUpRange($0, at: now, allowance: Self.postingAllowance)
+    }
+    guard !alerts.isEmpty else { return }
+    let content = PrayerAlertContent(
+      preferences: preferences, allowTimeSensitive: allowTimeSensitive)
+    _ = try? await scheduler.deliver(alerts, content: content.make)
   }
 
   private func play(_ alert: PlannedAlert) {
@@ -509,81 +654,100 @@ final class PrayerAlertCoordinator: NSObject, UNUserNotificationCenterDelegate {
   }
 }
 
+/// What an installation left with macOS.
 nonisolated private struct NotificationHandoff: Sendable {
   var report: NotificationApplyReport?
-  var occurrences: Set<AlertOccurrenceID>
+  /// Every alert of the schedule that the installation was for.
+  var schedule: Set<AlertOccurrenceID> = []
+  /// The alerts macOS has accepted and not lost, each with the content Salah asked for.
+  var handedOff: [AlertOccurrenceID: UNNotificationContent] = [:]
+  /// Those of them that macOS may not have: Salah only assumes that it has accepted them, and waits
+  /// for them as it does for late ones.
+  var assumed: Set<AlertOccurrenceID> = []
 }
 
-/// Records the native handoff separately from full content verification: macOS may
-/// rewrite interruption priority after accepting a request. Each receipt belongs to one
-/// installation and stores the original full occurrence, never just its stable identifier.
+/// Records the native handoff separately from full content verification: an accepted request
+/// is macOS's to deliver, even if it comes back changed and isn't confirmed. Each receipt
+/// belongs to one installation and stores the original full occurrence, never just its
+/// stable identifier, with the content Salah asked for.
 nonisolated private final class NotificationHandoffCenter: AlertNotificationCenter,
   @unchecked Sendable
 {
   // @unchecked: every receipt field is protected by lock; the underlying center is Sendable.
   private let center: any PrayerNotificationCenter
+  private let now: @Sendable () -> Date
   private let lock = NSLock()
   private var scope: UUID?
   private var expected: [String: PlannedAlert] = [:]
-  private var handedOff: Set<AlertOccurrenceID> = []
-  private var revoked: Set<AlertOccurrenceID> = []
-  private var retainableRequests: [String: RetainedRequest] = [:]
-  private var retainedPending: Set<String> = []
+  private var handedOff: [AlertOccurrenceID: UNNotificationContent] = [:]
+  private var assumed: Set<AlertOccurrenceID> = []
+  /// The identifiers of accepted requests that an installation doesn't withdraw, although its
+  /// future-only plan no longer has them: macOS is about to deliver them.
+  private var retained: Set<String> = []
   private var retentionAuthorized = false
+  /// The scheduled requests as the scheduler last read them.
+  private var scheduled: [UNNotificationRequest] = []
 
-  /// Content is copied and immutable, like the requests crossing the scheduler boundary.
-  private struct RetainedRequest {
-    var occurrence: AlertOccurrenceID
-    var content: UNNotificationContent
-  }
-
-  init(center: any PrayerNotificationCenter) {
+  init(center: any PrayerNotificationCenter, now: @escaping @Sendable () -> Date) {
     self.center = center
+    self.now = now
   }
 
+  /// Starts an installation. Of the `alerts` whose time has come, or that Salah has reported,
+  /// macOS keeps those that are still what Salah would ask for.
+  ///
+  /// That compares what Salah asked for then with what it would ask for now, and not with what
+  /// macOS gives back: a field macOS changes mustn't withdraw an alert that it's about to
+  /// deliver. Nor does the interruption level count, because the person can switch Time
+  /// Sensitive at any time.
   func begin(
-    _ plan: NotificationPlan, carrying occurrences: Set<AlertOccurrenceID>,
-    retaining alerts: [PlannedAlert], content: PrayerAlertContent
+    _ plan: NotificationPlan, carrying handedOff: [AlertOccurrenceID: UNNotificationContent],
+    assuming assumed: Set<AlertOccurrenceID>, retaining alerts: [PlannedAlert],
+    content: PrayerAlertContent
   ) -> UUID {
     lock.withLock {
       let token = UUID()
+      reset()
       scope = token
-      expected = [:]
-      handedOff = occurrences
-      revoked = []
-      retainableRequests = [:]
-      retainedPending = []
-      retentionAuthorized = false
+      self.handedOff = handedOff
+      self.assumed = assumed
       for alert in plan.alerts {
-        expected[alert.id.requestIdentifier(prefix: PrayerAlertCoordinator.identifierPrefix)] =
-          alert
+        expected[alert.requestIdentifier] = alert
       }
-      for alert in alerts where occurrences.contains(alert.occurrenceID) {
-        let identifier = alert.id.requestIdentifier(prefix: PrayerAlertCoordinator.identifierPrefix)
-        let body = content.make(alert)
-        retainableRequests[identifier] = RetainedRequest(
-          occurrence: alert.occurrenceID,
-          content: UNNotificationRequest(identifier: identifier, content: body, trigger: nil)
-            .content)
+      for alert in alerts {
+        guard let asked = handedOff[alert.occurrenceID] else { continue }
+        if asked.changedFields(from: content.make(alert)).isSubset(of: ["interruptionLevel"]) {
+          retained.insert(alert.requestIdentifier)
+        }
       }
       return token
     }
   }
 
-  func finish(_ token: UUID) -> Set<AlertOccurrenceID> {
+  /// Ends an installation: what macOS has accepted, which of it Salah only assumes, and the
+  /// scheduled requests as the scheduler read them back.
+  func finish(
+    _ token: UUID
+  ) -> (
+    handedOff: [AlertOccurrenceID: UNNotificationContent], assumed: Set<AlertOccurrenceID>,
+    scheduled: [UNNotificationRequest]
+  ) {
     lock.withLock {
-      guard scope == token else { return [] }
-      defer {
-        scope = nil
-        expected = [:]
-        handedOff = []
-        revoked = []
-        retainableRequests = [:]
-        retainedPending = []
-        retentionAuthorized = false
-      }
-      return handedOff
+      guard scope == token else { return ([:], [], []) }
+      defer { reset() }
+      return (handedOff, assumed.intersection(handedOff.keys), scheduled)
     }
+  }
+
+  /// Called only while lock is held.
+  private func reset() {
+    scope = nil
+    expected = [:]
+    handedOff = [:]
+    assumed = []
+    retained = []
+    retentionAuthorized = false
+    scheduled = []
   }
 
   func authorizationStatus() async -> UNAuthorizationStatus {
@@ -599,86 +763,69 @@ nonisolated private final class NotificationHandoffCenter: AlertNotificationCent
 
   func pendingNotificationRequests() async throws -> [UNNotificationRequest] {
     let token = lock.withLock { scope }
-    let requests = try await center.pendingNotificationRequests()
-    for request in requests {
-      let identifier = request.identifier
-      let fireDate = Self.calendarFireDate(of: request)
-      record(identifier: identifier, fireDate: fireDate, in: token)
-      lock.withLock {
-        if let token, token == scope, let retained = retainableRequests[identifier],
-          Self.matches(request, fireDate: fireDate, retained: retained)
-        {
-          retainedPending.insert(identifier)
-        }
+    let requests = try await center.scheduledRequests()
+    let now = now()
+    lock.withLock {
+      guard let token, token == scope else { return }
+      scheduled = requests
+      // macOS doesn't have an assumed alert whose identifier it lists with another time. Nor does it
+      // deliver anything under that identifier then.
+      for request in requests {
+        guard let occurrence = assumed.first(where: { $0.requestIdentifier == request.identifier }),
+          !request.fires(at: occurrence.fireDate)
+        else { continue }
+        assumed.remove(occurrence)
+        handedOff[occurrence] = nil
+        retained.remove(request.identifier)
+      }
+      // Before an alert's time, the list tells whether macOS has it. macOS has lost one that isn't
+      // listed. It's added again then, and if that fails, Salah posts it. Or the clock was set back
+      // while macOS delivers it. The request that's added then replaces that delivery.
+      let identifiers = Set(requests.map(\.identifier))
+      for (identifier, alert) in expected where now < alert.fireDate {
+        if !identifiers.contains(identifier) { handedOff[alert.occurrenceID] = nil }
+        assumed.remove(alert.occurrenceID)
+      }
+      for request in requests {
+        // A request without a receipt is from before this launch.
+        guard let occurrence = occurrence(of: request), handedOff[occurrence] == nil
+        else { continue }
+        handedOff[occurrence] = request.content
       }
     }
     return requests
   }
 
   func add(_ request: UNNotificationRequest) async throws {
-    let identifier = request.identifier
-    let fireDate = Self.calendarFireDate(of: request)
-    let receipt = lock.withLock {
-      let token = scope
-      return (
-        token: token,
-        occurrence: occurrence(identifier: identifier, fireDate: fireDate, in: token)
-      )
+    let now = now()
+    let (token, occurrence, isOverdue) = lock.withLock {
+      let occurrence = occurrence(of: request)
+      let isOverdue = occurrence.map { handedOff[$0] != nil && $0.fireDate <= now } ?? false
+      return (scope, occurrence, isOverdue)
     }
+    // The time of an accepted alert came while this installation ran, so macOS has taken it off
+    // the scheduled ones. Adding it again could cancel its delivery.
+    if isOverdue { return }
     // A failed replacement does not remove an existing native request or its receipt.
     try await center.add(request)
     lock.withLock {
-      guard let token = receipt.token, token == scope, let occurrence = receipt.occurrence else {
-        return
-      }
-      revoked.remove(occurrence)
-      handedOff.insert(occurrence)
+      guard let token, token == scope, let occurrence else { return }
+      handedOff[occurrence] = request.content
     }
   }
 
   func removePendingNotificationRequests(withIdentifiers identifiers: [String]) async {
     let withdrawn = lock.withLock {
-      // Applying the future-only plan must not cancel a matching on-time request the
-      // system still owns, even after its engine callback has already completed.
-      let withdrawn = identifiers.filter { !retentionAuthorized || !retainedPending.contains($0) }
-      let removed = handedOff.filter {
-        withdrawn.contains(
-          $0.notification.requestIdentifier(prefix: PrayerAlertCoordinator.identifierPrefix))
-      }
-      handedOff.subtract(removed)
-      revoked.formUnion(removed)
-      for identifier in withdrawn {
-        if let alert = expected[identifier] {
-          handedOff.remove(alert.occurrenceID)
-          revoked.insert(alert.occurrenceID)
-        }
-      }
+      // Applying the future-only plan must not cancel an unchanged request that the system
+      // still owns, even after its engine callback has already completed.
+      let withdrawn = identifiers.filter { !retentionAuthorized || !retained.contains($0) }
+      let removed = handedOff.keys.filter { withdrawn.contains($0.requestIdentifier) }
+      for occurrence in removed { handedOff[occurrence] = nil }
       return withdrawn
     }
     if !withdrawn.isEmpty {
       await center.removePendingNotificationRequests(withIdentifiers: withdrawn)
     }
-  }
-
-  /// The same comparison as the scheduler's content contract, except the two priority
-  /// fields macOS may normalize after acceptance. That exception preserves a native
-  /// handoff; it never adds an occurrence to the scheduler's confirmed coverage.
-  private static func matches(
-    _ request: UNNotificationRequest, fireDate: Date?, retained: RetainedRequest
-  ) -> Bool {
-    let seconds = (retained.occurrence.fireDate.timeIntervalSinceReferenceDate - 0.001).rounded(.up)
-    guard fireDate == Date(timeIntervalSinceReferenceDate: seconds) else { return false }
-    let a = request.content
-    let b = retained.content
-    let priorityMatches =
-      (a.interruptionLevel == b.interruptionLevel && a.relevanceScore == b.relevanceScore)
-      || (a.interruptionLevel == .active && a.relevanceScore == 0)
-    return priorityMatches && a.title == b.title && a.subtitle == b.subtitle && a.body == b.body
-      && a.sound == b.sound && a.badge == b.badge && a.threadIdentifier == b.threadIdentifier
-      && a.categoryIdentifier == b.categoryIdentifier && a.attachments.isEmpty
-      && NSDictionary(dictionary: a.userInfo).isEqual(to: b.userInfo)
-      && a.targetContentIdentifier == b.targetContentIdentifier
-      && a.filterCriteria == b.filterCriteria
   }
 
   func deliveredNotificationRecords() async -> [DeliveredNotificationRecord] {
@@ -689,35 +836,50 @@ nonisolated private final class NotificationHandoffCenter: AlertNotificationCent
     await center.removeDeliveredNotifications(withIdentifiers: identifiers)
   }
 
-  private func record(identifier: String, fireDate: Date?, in token: UUID?) {
-    lock.withLock {
-      if let occurrence = occurrence(identifier: identifier, fireDate: fireDate, in: token) {
-        if !revoked.contains(occurrence) { handedOff.insert(occurrence) }
-      }
-    }
-  }
-
-  private func occurrence(identifier: String, fireDate: Date?, in token: UUID?)
-    -> AlertOccurrenceID?
-  {
-    // Called only while lock is held.
-    guard let token, token == scope, let alert = expected[identifier] else { return nil }
-    // SalahAlerts 0.4's documented request rounding preserves a whole second within 1ms.
-    let seconds = (alert.fireDate.timeIntervalSinceReferenceDate - 0.001).rounded(.up)
-    guard fireDate == Date(timeIntervalSinceReferenceDate: seconds) else { return nil }
+  /// The plan's alert that a request is for. Called only while lock is held.
+  private func occurrence(of request: UNNotificationRequest) -> AlertOccurrenceID? {
+    guard let alert = expected[request.identifier], request.fires(at: alert.fireDate)
+    else { return nil }
     return alert.occurrenceID
   }
+}
 
-  /// Decodes only value data before a request can cross the native center's boundary.
-  private static func calendarFireDate(of request: UNNotificationRequest) -> Date? {
-    guard let trigger = request.trigger as? UNCalendarNotificationTrigger, !trigger.repeats,
-      var calendar = trigger.dateComponents.calendar, let zone = trigger.dateComponents.timeZone
-    else { return nil }
-    calendar.timeZone = zone
-    var components = trigger.dateComponents
-    components.calendar = nil
-    components.timeZone = nil
-    return calendar.date(from: components)
+/// The scheduled alerts of a plan that macOS doesn't confirm: it gives them back changed, or
+/// doesn't list them. A changed one still fires, but every refresh adds it again, which only the
+/// log shows (https://github.com/salah-kit/Salah/issues/43).
+nonisolated struct UnconfirmedAlerts: Equatable, Sendable, CustomStringConvertible {
+  /// How many there are, of how many the plan has.
+  var count: Int
+  var total: Int
+  /// The names of what macOS changed in them: fields of the content, or the trigger.
+  var changed: Set<String>
+  /// How many of them macOS doesn't list.
+  var missing: Int
+
+  var description: String {
+    "\(count) of \(total) scheduled alerts aren't confirmed: changed=\(changed.sorted().joined(separator: ",")) missing=\(missing)"
+  }
+}
+
+extension UnconfirmedAlerts {
+  /// `nil` when macOS confirms every alert it accepted. `scheduled` are the requests that the
+  /// report's read-back found.
+  nonisolated init?(
+    _ report: NotificationApplyReport, of plan: NotificationPlan,
+    scheduled: [UNNotificationRequest], content: PrayerAlertContent
+  ) {
+    let unconfirmed = plan.alerts.filter { report.failures[$0.id] == .unconfirmed }
+    guard !unconfirmed.isEmpty else { return nil }
+    self.init(count: unconfirmed.count, total: plan.alerts.count, changed: [], missing: 0)
+    for alert in unconfirmed {
+      guard let request = scheduled.first(where: { $0.identifier == alert.requestIdentifier })
+      else {
+        missing += 1
+        continue
+      }
+      changed.formUnion(request.content.changedFields(from: content.make(alert)))
+      if !request.fires(at: alert.fireDate) { changed.insert("trigger") }
+    }
   }
 }
 
@@ -756,9 +918,8 @@ nonisolated struct PrayerAlertContent: Sendable {
   /// The locale the bodies are looked up in: the app's, or English when the app's language
   /// is one Salah doesn't ship, so the fallback text also takes English plural forms.
   let bodyLocale: Locale
-  /// Whether the notification center supports Time Sensitive alerts. When false, macOS
-  /// normalizes `.timeSensitive` requests to `.active` with relevance 0, so matching the
-  /// supported level lets read-back confirmation succeed without repeated replacement.
+  /// Whether macOS lets Salah send Time Sensitive alerts. When it doesn't, it turns their
+  /// level into `.active`, so the content asks for that.
   var allowTimeSensitive: Bool
 
   @MainActor
@@ -784,8 +945,13 @@ nonisolated struct PrayerAlertContent: Sendable {
 
   /// The content of one alert: the prayer's name as the title, the place as the
   /// subtitle, the body for its kind, the prayer day's thread, Salah's category, and
-  /// Salah's interruption level and relevance. A sound the app plays itself gives the
-  /// notification no sound.
+  /// Salah's interruption level. A sound the app plays itself gives the notification no
+  /// sound.
+  ///
+  /// It asks only for what macOS keeps. The scheduler confirms a request only when it comes
+  /// back exactly as it was asked for, and adds it again at every refresh otherwise. On macOS
+  /// 27.3 every request came back with a relevance score of 0 and without a target content
+  /// identifier, so the content sets neither (https://github.com/salah-kit/Salah/issues/43).
   func make(_ alert: PlannedAlert) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
     let name = names.name(of: alert.event)
@@ -801,20 +967,10 @@ nonisolated struct PrayerAlertContent: Sendable {
       "kind": alert.kind.legacyName,
       "offsetMinutes": alert.kind == .atTime ? 0 : offset,
     ]
-    // Only the prayer time is time-sensitive when supported by macOS, so it can break
-    // through Focus. Reminders before and after are standard notifications. When Time
-    // Sensitive is unsupported or disabled, macOS normalizes priority to `.active` and 0.
-    switch alert.kind {
-    case .atTime:
-      content.interruptionLevel = allowTimeSensitive ? .timeSensitive : .active
-      content.relevanceScore = allowTimeSensitive ? 1.0 : 0.0
-    case .before:
-      content.interruptionLevel = .active
-      content.relevanceScore = allowTimeSensitive ? 0.7 : 0.0
-    case .after:
-      content.interruptionLevel = .active
-      content.relevanceScore = allowTimeSensitive ? 0.5 : 0.0
-    }
+    // Only the prayer time is time-sensitive, when macOS allows it, so it can break through
+    // Focus. Reminders before and after are standard notifications.
+    content.interruptionLevel =
+      alert.kind == .atTime && allowTimeSensitive ? .timeSensitive : .active
     if alert.sound == .system {
       content.sound = .default
     }
@@ -850,22 +1006,32 @@ nonisolated struct PrayerAlertContent: Sendable {
 // MARK: - Seams and mappings
 
 /// The part of `UNUserNotificationCenter` the coordinator uses beyond what the scheduler
-/// does: the delegate, the categories and asking for permission. Test seam: tests pass a
-/// fake.
+/// does: the delegate, the categories, asking for permission and the Time Sensitive setting.
+/// Test seam: tests pass a fake.
 nonisolated protocol PrayerNotificationCenter: AlertNotificationCenter {
   var delegate: (any UNUserNotificationCenterDelegate)? { get set }
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
-  func supportsTimeSensitive() async -> Bool
+  /// Whether macOS lets the app send Time Sensitive alerts: `.enabled` needs the app's
+  /// entitlement and the person's switch in System Settings.
+  func timeSensitiveSetting() async -> UNNotificationSetting
 }
 
 extension PrayerNotificationCenter {
-  nonisolated func supportsTimeSensitive() async -> Bool { true }
+  /// A center that doesn't say has no Time Sensitive alerts.
+  nonisolated func timeSensitiveSetting() async -> UNNotificationSetting { .notSupported }
+
+  /// The scheduled requests, asked for a second time when there are none: the call has no error to
+  /// give, so an empty list could also be a read that failed.
+  nonisolated fileprivate func scheduledRequests() async throws -> [UNNotificationRequest] {
+    let requests = try await pendingNotificationRequests()
+    return requests.isEmpty ? try await pendingNotificationRequests() : requests
+  }
 }
 
 extension UNUserNotificationCenter: PrayerNotificationCenter {
-  nonisolated func supportsTimeSensitive() async -> Bool {
-    await notificationSettings().timeSensitiveSetting == .enabled
+  nonisolated func timeSensitiveSetting() async -> UNNotificationSetting {
+    await notificationSettings().timeSensitiveSetting
   }
 }
 
@@ -895,7 +1061,17 @@ extension AdhanSound {
   }
 }
 
+extension AlertOccurrenceID {
+  /// The identifier of the alert's request.
+  nonisolated var requestIdentifier: String {
+    notification.requestIdentifier(prefix: PrayerAlertCoordinator.identifierPrefix)
+  }
+}
+
 extension PlannedAlert {
+  /// The identifier of the alert's request.
+  nonisolated var requestIdentifier: String { occurrenceID.requestIdentifier }
+
   /// A reminder's offset from its prayer, in whole minutes; 0 for an at-time alert.
   nonisolated var offsetMinutes: Int {
     Int((fireDate.timeIntervalSince(event.time) / 60).magnitude.rounded())
@@ -928,5 +1104,43 @@ extension PrayerNotificationSoundSlot {
     case .before: self = .preReminder
     case .after: self = .postReminder
     }
+  }
+}
+
+extension UNNotificationRequest {
+  /// Whether it fires once, at an alert's fire date, which SalahAlerts rounds up to a whole
+  /// second unless it's within a millisecond of one.
+  nonisolated fileprivate func fires(at fireDate: Date) -> Bool {
+    guard let trigger = trigger as? UNCalendarNotificationTrigger, !trigger.repeats,
+      var calendar = trigger.dateComponents.calendar, let zone = trigger.dateComponents.timeZone
+    else { return false }
+    calendar.timeZone = zone
+    var components = trigger.dateComponents
+    components.calendar = nil
+    components.timeZone = nil
+    let seconds = (fireDate.timeIntervalSinceReferenceDate - 0.001).rounded(.up)
+    return calendar.date(from: components) == Date(timeIntervalSinceReferenceDate: seconds)
+  }
+}
+
+extension UNNotificationContent {
+  /// The names of the fields in which it differs from the content asked for, of those the
+  /// scheduler compares (RFC 0003 §4.5, Matching).
+  nonisolated fileprivate func changedFields(from asked: UNNotificationContent) -> Set<String> {
+    let same = [
+      "title": title == asked.title,
+      "subtitle": subtitle == asked.subtitle,
+      "body": body == asked.body,
+      "sound": sound == asked.sound,
+      "badge": badge == asked.badge,
+      "threadIdentifier": threadIdentifier == asked.threadIdentifier,
+      "categoryIdentifier": categoryIdentifier == asked.categoryIdentifier,
+      "userInfo": NSDictionary(dictionary: userInfo).isEqual(to: asked.userInfo),
+      "interruptionLevel": interruptionLevel == asked.interruptionLevel,
+      "relevanceScore": relevanceScore == asked.relevanceScore,
+      "targetContentIdentifier": targetContentIdentifier == asked.targetContentIdentifier,
+      "filterCriteria": filterCriteria == asked.filterCriteria,
+    ]
+    return Set(same.filter { !$0.value }.keys)
   }
 }
