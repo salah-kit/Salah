@@ -241,6 +241,12 @@ All notable changes to this project are documented here. The format follows
   Xcode could sign it with a team's wildcard profile, which grants no group, and macOS keeps
   a process signed that way out of the group's container, where the widget reads what Salah
   mirrors.
+- With the du'a on, Salah keeps working while the system looks for its voice. Until the voice
+  was found, the app stood still and Stop did nothing: on Apple TV and Apple Watch as the
+  adhan began, on iPhone, iPad and Mac as it ended. Salah now looks for the voice while the
+  adhan plays. If it isn't found within ten seconds of the adhan's end, there's no du'a
+  ([#101](https://github.com/salah-kit/Salah/issues/101)).
+- On Apple TV and Apple Watch, Stop no longer waits while the system ends the audio session.
 
 ### Pending
 

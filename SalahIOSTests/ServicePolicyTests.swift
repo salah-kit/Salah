@@ -8,7 +8,9 @@ import SalahCore
 import Testing
 import UIKit
 
-@Suite("iOS location, audio and alert boundaries")
+/// Serialized because the tests that play sound share the process's audio session and Now
+/// Playing card.
+@Suite("iOS location, audio and alert boundaries", .serialized)
 struct ServicePolicyTests {
   @Test @MainActor
   func activityPublicationUsesTheServiceClockForImmediatePlaybackDuaAndStop() throws {
@@ -135,14 +137,267 @@ struct ServicePolicyTests {
     #expect(IOSAudioMetadata(locale: arabic, isDua: true).artist == "صلاة")
   }
 
-  /// Plays through the real audio session, player and speech synthesizer. The limit leaves
-  /// room for a hosted simulator, where stopping the du’a has stalled for over a minute
-  /// while the audio session ended (https://github.com/salah-kit/Salah/issues/88).
+  /// Plays through the real audio session, player and speech synthesizer. Only the system’s
+  /// answer to the voice lookup is a stand-in, because a hosted simulator can take minutes to
+  /// give it (https://github.com/salah-kit/Salah/issues/101). The limit leaves room for one
+  /// where stopping the du’a has stalled for over a minute while the audio session ended
+  /// (https://github.com/salah-kit/Salah/issues/88).
   @Test(.timeLimit(.minutes(5))) @MainActor
   func nativePlaybackPublishesLocalizedDuaAndIgnoresAnOldSpeechCompletion() async throws {
     let files = temporaryFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let filename = try importShortRecording(into: files)
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    lookup.answer()
+    let audio = IOSAudioService(files: files)
+    defer { audio.stop() }
+    let legacy = files.audioDirectory.appendingPathComponent("legacy-long.wav")
+    try ServiceWaveFixture.writeSparseWave(
+      to: legacy, duration: IOSPlaybackSession.maximumRecordingDuration + 1)
+    audio.play(.custom(legacy.lastPathComponent), volume: 0, duaAfter: true)
+    #expect(!audio.isPlaying && !audio.hasQueuedDua)
+    #expect(audio.errorMessage == IOSAudioImportError.tooLong.errorDescription)
+    audio.play(.none, volume: 0, duaAfter: true)
+    #expect(!audio.isPlaying && !audio.hasQueuedDua)
+    let staleSynthesizer = AVSpeechSynthesizer()
+    let staleUtterance = AVSpeechUtterance(string: "old")
+    var phaseChanges = 0
+    var nowPlaying: [String: Any]?
+    var playsTheDua = false
+    var playsOnAfterTheStaleCallbacks = false
+    let (duaStarts, duaStart) = AsyncStream<Void>.makeStream()
+    // The stand-in’s voice speaks for a moment only. So all of this happens as the du’a starts,
+    // and its end can’t come in between.
+    audio.onPlaybackChanged = { [unowned audio] in
+      if $0 { phaseChanges += 1 }
+      guard audio.isPlayingDua else { return }
+      playsTheDua = audio.isPlaying && !audio.hasQueuedDua && audio.errorMessage == nil
+      nowPlaying = MPNowPlayingInfoCenter.default().nowPlayingInfo
+      audio.speechSynthesizer(staleSynthesizer, didStart: staleUtterance)
+      audio.speechSynthesizer(staleSynthesizer, didFinish: staleUtterance)
+      // The nonisolated delegate hops to the main actor. This runs there right after its hops.
+      Task {
+        playsOnAfterTheStaleCallbacks =
+          audio.isPlaying && audio.isPlayingDua && lookup.speech == ["speak"]
+        duaStart.yield()
+      }
+    }
+    audio.play(.custom(filename), volume: 0, duaAfter: true, locale: Locale(identifier: "ar"))
+    #expect(audio.hasQueuedDua)
+    var starts = duaStarts.makeAsyncIterator()
+    await starts.next()
+    #expect(playsTheDua && phaseChanges >= 2)
+    #expect(nowPlaying?[MPMediaItemPropertyTitle] as? String == "الدعاء بعد الأذان")
+    #expect(nowPlaying?[MPMediaItemPropertyArtist] as? String == "صلاة")
+    #expect(playsOnAfterTheStaleCallbacks)
+    audio.stop()
+    #expect(!audio.isPlaying && !audio.isPlayingDua && !audio.hasQueuedDua)
+    #expect(audio.playbackStartedAt == nil && audio.expectedPlaybackEnd == nil)
+    #expect(MPNowPlayingInfoCenter.default().nowPlayingInfo == nil)
+  }
+
+  /// The system can take minutes to find the du’a’s voice. The app goes on meanwhile: it says
+  /// what plays, Stop works, and an answer that comes later starts nothing
+  /// (https://github.com/salah-kit/Salah/issues/101).
+  @Test(.timeLimit(.minutes(1))) @MainActor
+  func aVoiceLookupThatHangsHoldsUpNothing() async throws {
+    let files = temporaryFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let filename = try importShortRecording(into: files)
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    let audio = IOSAudioService(
+      files: files, session: unusedSession, longestSilence: .seconds(60))
+    defer { audio.stop() }
+    audio.play(.custom(filename), volume: 0, duaAfter: true)
+    // The recording lasts a tenth of a second. Its voice isn’t there when it ends.
+    #expect(await eventually { audio.player == nil || lookup.mainThreadLookups > 0 })
+    #expect(lookup.mainThreadLookups == 0)
+    #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
+    audio.stop()
+    #expect(!audio.isPlaying && !audio.hasQueuedDua)
+    try await lookup.answerAndSettle()
+    #expect(!audio.isPlaying && !audio.hasQueuedDua && !audio.isPlayingDua)
+  }
+
+  /// The recording ends before the voice is found: the du’a waits for it, and not for long.
+  /// The playback stays as it was meanwhile, for the app and for external Stop controls.
+  @Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor
+  func theDuaWaitsForItsVoiceForAShortTime(foundInTime: Bool) async throws {
+    let files = temporaryFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let filename = try importShortRecording(into: files)
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    let audio = IOSAudioService(
+      files: files, session: unusedSession,
+      longestSilence: foundInTime ? .seconds(60) : .milliseconds(20))
+    defer { audio.stop() }
+    var phases: [String] = []
+    var duaEnd: Date?
+    audio.onPlaybackChanged = { [unowned audio] _ in
+      phases.append(phase(of: audio))
+      if audio.isPlayingDua { duaEnd = audio.expectedPlaybackEnd }
+    }
+    audio.play(.custom(filename), volume: 0, duaAfter: true, locale: Locale(identifier: "en"))
+    let end = try #require(audio.expectedPlaybackEnd)
+    if foundInTime {
+      #expect(await eventually { audio.player == nil })
+      #expect(audio.isPlaying && audio.hasQueuedDua && !audio.isPlayingDua)
+      #expect(audio.expectedPlaybackEnd == end && nowPlayingTitle == "Adhan")
+      let answered = Date()
+      lookup.answer()
+      #expect(await eventually { phases.count > 1 })
+      #expect(phases.prefix(2) == ["Adhan, then the du’a", "Du’a after adhan"])
+      // The silence doesn’t shorten the du’a’s own two minutes.
+      #expect(
+        try #require(duaEnd).timeIntervalSince(answered) >= IOSPlaybackSession.duaMaximumDuration)
+      #expect(lookup.speech == ["speak"])
+    } else {
+      #expect(await eventually { phases.count > 1 })
+      #expect(phases == ["Adhan, then the du’a", "nothing"])
+      #expect(!audio.hasQueuedDua && audio.expectedPlaybackEnd == nil)
+      try await lookup.answerAndSettle()
+      #expect(!audio.isPlaying && !audio.isPlayingDua && lookup.speech.isEmpty)
+    }
+  }
+
+  /// A voice that’s found early waits for the adhan to end. Without one the adhan plays on.
+  @Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor
+  func theAdhanPlaysToItsEndBeforeTheDua(hasVoice: Bool) async throws {
+    let files = packagedFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let lookup = try HeldVoiceLookup(voices: hasVoice ? ["ar-SA"] : [])
+    defer { lookup.end() }
+    let audio = IOSAudioService(files: files, session: unusedSession)
+    defer { audio.stop() }
+    var phases: [String] = []
+    audio.onPlaybackChanged = { [unowned audio] _ in phases.append(phase(of: audio)) }
+    audio.play(.adhan, volume: 0, duaAfter: true, locale: Locale(identifier: "en"))
+    try await lookup.answerAndSettle()
+    #expect(audio.isPlaying && !audio.isPlayingDua)
+    // Also without a voice nothing changes yet, so the Live Activity can start undisturbed.
+    #expect(phases == ["Adhan, then the du’a"])
+    audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
+    #expect(await eventually { phases.count > 1 })
+    #expect(phases.prefix(2).last == (hasVoice ? "Du’a after adhan" : "nothing"))
+    #expect(lookup.speech == (hasVoice ? ["speak"] : []))
+  }
+
+  /// Salah plays nothing during the silence, and in the background iOS may suspend such an app.
+  /// So Salah asks for time, and still has it a moment after the du’a was started or the playback
+  /// ended: only then is the du’a heard, and the Live Activity gone.
+  @Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor
+  func salahStaysAwakeDuringTheSilence(untilTheDua: Bool) async throws {
+    let files = packagedFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    var isAwake = false
+    let audio = IOSAudioService(
+      files: files, session: unusedSession,
+      longestSilence: untilTheDua ? .seconds(60) : .milliseconds(200),
+      stayAwake: { _, work in
+        isAwake = true
+        await work()
+        isAwake = false
+      })
+    defer { audio.stop() }
+    audio.play(.adhan, volume: 0, duaAfter: true)
+    #expect(!isAwake)
+    var isDecided = false
+    audio.onPlaybackChanged = { _ in isDecided = true }
+    audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
+    if untilTheDua { lookup.answer() }
+    #expect(await eventually { isDecided })
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(isAwake)
+  }
+
+  enum DuaCancellation: CaseIterable { case stop, anotherAdhan, interruption, lostHeadphones }
+
+  /// Whatever ends the playback cancels its du’a, also in the silence when only the du’a is left.
+  @Test(.timeLimit(.minutes(1)), arguments: DuaCancellation.allCases, [true, false]) @MainActor
+  func aVoiceFoundTooLateStartsNothing(
+    after cancellation: DuaCancellation, inTheSilence: Bool
+  ) async throws {
+    let files = packagedFiles()
+    defer {
+      try? FileManager.default.removeItem(at: files.audioDirectory.deletingLastPathComponent())
+    }
+    let lookup = try HeldVoiceLookup()
+    defer { lookup.end() }
+    let audio = IOSAudioService(
+      files: files, session: unusedSession, longestSilence: .seconds(60))
+    defer { audio.stop() }
+    audio.play(.adhan, volume: 0, duaAfter: true)
+    if inTheSilence {
+      audio.audioPlayerDidFinishPlaying(try #require(audio.player), successfully: true)
+    }
+    #expect(audio.isPlaying && audio.hasQueuedDua)
+    switch cancellation {
+    case .stop: audio.stop()
+    case .anotherAdhan: audio.play(.fajrAdhan, volume: 0)
+    case .interruption:
+      NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil)
+    case .lostHeadphones:
+      NotificationCenter.default.post(
+        name: AVAudioSession.routeChangeNotification, object: nil,
+        userInfo: [
+          AVAudioSessionRouteChangeReasonKey:
+            AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+        ])
+    }
+    #expect(await eventually { !audio.hasQueuedDua })
+    try await lookup.answerAndSettle()
+    #expect(audio.isPlaying == (cancellation == .anotherAdhan))
+    #expect(!audio.hasQueuedDua && !audio.isPlayingDua)
+    if let player = audio.player {
+      // The other adhan has no du’a of its own.
+      audio.audioPlayerDidFinishPlaying(player, successfully: true)
+      #expect(!audio.isPlaying && !audio.isPlayingDua)
+    }
+    #expect(lookup.speech.isEmpty)
+  }
+
+  /// An audio session that stays as it is. Ending the real one has taken over a minute on a
+  /// hosted simulator, and the next test would wait for it.
+  private var unusedSession: IOSAudioSessionGate {
+    IOSAudioSessionGate(setActive: { _ in }, later: { $0() })
+  }
+
+  @MainActor private var nowPlayingTitle: String? {
+    MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
+  }
+
+  /// What plays. The tests note it at each change, because their voice speaks for a moment only.
+  @MainActor private func phase(of audio: IOSAudioService) -> String {
+    let title = nowPlayingTitle ?? "nothing"
+    return audio.hasQueuedDua ? title + ", then the du’a" : title
+  }
+
+  /// The packaged recordings, which last over a minute and a half.
+  private func packagedFiles() -> IOSAudioFiles {
+    let files = temporaryFiles()
+    return IOSAudioFiles(
+      audioDirectory: files.audioDirectory, soundsDirectory: files.soundsDirectory,
+      resourcesDirectory: IOSAudioFiles().resourcesDirectory)
+  }
+
+  /// A tenth of a second of silence, imported as a person's own recording.
+  private func importShortRecording(into files: IOSAudioFiles) throws -> String {
     let directory = files.audioDirectory.deletingLastPathComponent()
-    defer { try? FileManager.default.removeItem(at: directory) }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let source = directory.appendingPathComponent("short-adhan.caf")
     let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1))
@@ -155,45 +410,7 @@ struct ServicePolicyTests {
       let writer = try AVAudioFile(forWriting: source, settings: format.settings)
       try writer.write(from: buffer)
     }
-    let filename = try files.importAudio(from: source)
-    let audio = IOSAudioService(files: files)
-    defer { audio.stop() }
-    let legacy = files.audioDirectory.appendingPathComponent("legacy-long.wav")
-    try ServiceWaveFixture.writeSparseWave(
-      to: legacy, duration: IOSPlaybackSession.maximumRecordingDuration + 1)
-    audio.play(.custom(legacy.lastPathComponent), volume: 0, duaAfter: true)
-    #expect(!audio.isPlaying && !audio.hasQueuedDua)
-    #expect(audio.errorMessage == IOSAudioImportError.tooLong.errorDescription)
-    audio.play(.none, volume: 0, duaAfter: true)
-    #expect(!audio.isPlaying && !audio.hasQueuedDua)
-    var phaseChanges = 0
-    audio.onPlaybackChanged = { if $0 { phaseChanges += 1 } }
-    audio.play(.custom(filename), volume: 0, duaAfter: true, locale: Locale(identifier: "ar"))
-    #expect(audio.hasQueuedDua)
-    for _ in 0..<100 where !audio.isPlayingDua && audio.isPlaying {
-      try await Task.sleep(for: .milliseconds(10))
-    }
-    #expect(audio.errorMessage == nil)
-    #expect(audio.isPlaying && audio.isPlayingDua)
-    #expect(!audio.hasQueuedDua)
-    #expect(phaseChanges >= 2)
-    #expect(
-      MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
-        == "الدعاء بعد الأذان")
-    #expect(
-      MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtist] as? String
-        == "صلاة")
-    let staleSynthesizer = AVSpeechSynthesizer()
-    let staleUtterance = AVSpeechUtterance(string: "old")
-    audio.speechSynthesizer(staleSynthesizer, didStart: staleUtterance)
-    audio.speechSynthesizer(staleSynthesizer, didFinish: staleUtterance)
-    // Allow the nonisolated delegate's MainActor hop to execute before checking active state.
-    try await Task.sleep(for: .milliseconds(20))
-    #expect(audio.isPlaying && audio.isPlayingDua)
-    audio.stop()
-    #expect(!audio.isPlaying && !audio.isPlayingDua && !audio.hasQueuedDua)
-    #expect(audio.playbackStartedAt == nil && audio.expectedPlaybackEnd == nil)
-    #expect(MPNowPlayingInfoCenter.default().nowPlayingInfo == nil)
+    return try files.importAudio(from: source)
   }
 
   /// Ending the audio session has taken seconds, and Stop waited for it on the main actor

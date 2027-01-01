@@ -102,19 +102,27 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
     let cleanup: Task<Void, Never>
   }
 
-  private var audioPlayer: AVAudioPlayer?
+  /// What plays the recording. Readable so tests can end it.
+  private(set) var audioPlayer: AVAudioPlayer?
   private var currentPlayerID: ObjectIdentifier?
   private var speechSynthesizer: AVSpeechSynthesizer?
   private var activeUtteranceID: ObjectIdentifier?
   private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] = [:]
   private var speechTimeoutTask: Task<Void, Never>?
   private var followUpRequest: AudioPlaybackRequest?
+  /// When the follow-up is speech: says when it can start.
+  private var speechCue: DuaCue?
 
   private let music: ExternalAudioPauser
+  private let longestSilence: Duration
   @ObservationIgnored private(set) var pendingMusicPause: Task<Void, Never>?
 
-  init(music: ExternalAudioPauser = ExternalAudioPauser()) {
+  init(
+    music: ExternalAudioPauser = ExternalAudioPauser(),
+    longestSilence: Duration = DuaCue.longestSilence
+  ) {
     self.music = music
+    self.longestSilence = longestSilence
     super.init()
   }
 
@@ -124,6 +132,7 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
 
   isolated deinit {
     pendingMusicPause?.cancel()
+    speechCue?.cancel()
     speechTimeoutTask?.cancel()
     speechSynthesizer?.delegate = nil
     for entry in retiringSynthesizers.values {
@@ -132,10 +141,19 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
     }
   }
 
+  /// Plays a recording, and then the follow-up. Speech can also play by itself; nothing
+  /// follows it.
   func play(_ request: AudioPlaybackRequest, followUp: AudioPlaybackRequest? = nil) {
     stop()
-    followUpRequest = followUp
-    if startPlayback(request), request.context.source == .prayerAlert {
+    if case .speech = request.resource {
+      state = .playing(request.context)
+      queue(request)
+      speechCue?.recordingEnded()
+      return
+    }
+    guard startPlayback(request) else { return }
+    if let followUp { queue(followUp) }
+    if request.context.source == .prayerAlert {
       pendingMusicPause = music.pauseIfRunning()
     }
   }
@@ -149,6 +167,11 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
 
   func cancelFollowUp() {
     followUpRequest = nil
+    guard let speechCue else { return }
+    speechCue.cancel()
+    self.speechCue = nil
+    // The recording had ended, so only the speech was left to play.
+    if audioPlayer == nil { clearPlayback() }
   }
 
   func setVolume(_ volume: Float) {
@@ -202,40 +225,44 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
     }
   }
 
+  /// Keeps what follows. Speech has its voice looked up now, while the recording plays.
+  private func queue(_ request: AudioPlaybackRequest) {
+    followUpRequest = request
+    guard case .speech(let text, let language) = request.resource else { return }
+    speechCue = DuaCue(language: language, longestSilence: longestSilence) { [weak self] voice in
+      guard let self, let request = self.followUpRequest else { return }
+      self.speechCue = nil
+      self.followUpRequest = nil
+      if let voice {
+        self.speak(text, in: voice, request: request)
+      } else {
+        AppLog.audio.error("No speech voice was ready for \(language, privacy: .public)")
+        // A recording that still plays ends the playback itself.
+        if self.audioPlayer == nil { self.clearPlayback() }
+      }
+    }
+  }
+
+  private func speak(_ text: String, in voice: SpeechVoice, request: AudioPlaybackRequest) {
+    retireActiveSpeechSynthesizer()
+    let synthesizer = AVSpeechSynthesizer()
+    synthesizer.delegate = self
+    speechSynthesizer = synthesizer
+    let utterance = voice.utterance(text, volume: max(0, min(request.volume, 1)))
+    let utteranceID = ObjectIdentifier(utterance)
+    activeUtteranceID = utteranceID
+    speechTimeoutTask?.cancel()
+    speechTimeoutTask = Task { [weak self] in
+      do { try await Task.sleep(for: Self.speechMaximumDuration) } catch { return }
+      guard let self, self.activeUtteranceID == utteranceID else { return }
+      self.stop()
+    }
+    state = .playing(request.context)
+    synthesizer.speak(utterance)
+  }
+
   @discardableResult
   private func startPlayback(_ request: AudioPlaybackRequest) -> Bool {
-    if case .speech(let text, let language) = request.resource {
-      let baseLanguage = String(language.prefix(while: { $0 != "-" && $0 != "_" }))
-      guard
-        let voice =
-          AVSpeechSynthesisVoice(language: language)
-          ?? (baseLanguage != language ? AVSpeechSynthesisVoice(language: baseLanguage) : nil)
-      else {
-        AppLog.audio.error(
-          "No speech synthesis voice available for \(language, privacy: .public)")
-        clearPlayback()
-        return false
-      }
-      retireActiveSpeechSynthesizer()
-      let synthesizer = AVSpeechSynthesizer()
-      synthesizer.delegate = self
-      speechSynthesizer = synthesizer
-      let utterance = AVSpeechUtterance(string: text)
-      utterance.voice = voice
-      utterance.volume = max(0, min(request.volume, 1))
-      utterance.rate = 0.42
-      let utteranceID = ObjectIdentifier(utterance)
-      activeUtteranceID = utteranceID
-      speechTimeoutTask?.cancel()
-      speechTimeoutTask = Task { [weak self] in
-        do { try await Task.sleep(for: Self.speechMaximumDuration) } catch { return }
-        guard let self, self.activeUtteranceID == utteranceID else { return }
-        self.stop()
-      }
-      state = .playing(request.context)
-      synthesizer.speak(utterance)
-      return true
-    }
     do {
       let player =
         switch request.resource {
@@ -244,7 +271,7 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
         case .data(let data):
           try AVAudioPlayer(data: data)
         case .speech:
-          fatalError("Handled above")
+          fatalError("Speech waits for its voice: queue(_:)")
         }
       player.volume = max(0, min(request.volume, 1))
       player.delegate = self
@@ -287,9 +314,13 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
     audioPlayer?.delegate = nil
     audioPlayer = nil
     currentPlayerID = nil
-    followUpRequest = nil
 
-    startPlayback(nextRequest)
+    if let speechCue {
+      speechCue.recordingEnded()
+    } else {
+      followUpRequest = nil
+      startPlayback(nextRequest)
+    }
   }
 
   /// Moves any in-flight synthesizer out of the active slot and cancels it in isolation so a
@@ -346,14 +377,7 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
     speechSynthesizer?.delegate = nil
     speechSynthesizer = nil
     activeUtteranceID = nil
-    speechTimeoutTask?.cancel()
-    speechTimeoutTask = nil
-    if let nextRequest = followUpRequest {
-      followUpRequest = nil
-      startPlayback(nextRequest)
-    } else {
-      clearPlayback()
-    }
+    clearPlayback()
   }
 
   private func handleDecodeError(_ message: String, playerID: ObjectIdentifier) {
@@ -364,6 +388,8 @@ final class AudioPlaybackController: NSObject, AVAudioPlayerDelegate, AVSpeechSy
   }
 
   private func clearPlayback() {
+    speechCue?.cancel()
+    speechCue = nil
     speechTimeoutTask?.cancel()
     speechTimeoutTask = nil
     audioPlayer?.delegate = nil

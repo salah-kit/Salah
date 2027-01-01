@@ -221,6 +221,7 @@ targets:
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       - path: Shared
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       # The app icon, an Icon Composer document that Xcode compiles.
       - path: Design/AppIcon/Salah.icon
         type: file
@@ -339,6 +340,7 @@ targets:
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       - path: Shared
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       - path: SalahTests
         excludes:
           - Baselines
@@ -594,6 +596,7 @@ targets:
           - SalahIOS.entitlements
           - PrivacyInfo.xcprivacy
       - path: SalahIOSTests
+      - path: SalahTests/Support/HeldVoiceLookup.swift
       - path: SalahIOSWidgets/IOSWidgetFaces.swift
       - path: SalahIOSWidgets/IOSWidgetSunArc.swift
       - path: SalahIOSWidgets/IOSPrayerWidget.swift
@@ -671,6 +674,8 @@ targets:
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Data/Location/IOSCitySearchService.swift
       - path: SalahIOS/Data/Location/IOSMapLocation.swift
+      - path: SalahIOS/Data/Audio/IOSAudioSessionGate.swift
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
       - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
@@ -766,6 +771,8 @@ targets:
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Data/Location/IOSCitySearchService.swift
       - path: SalahIOS/Data/Location/IOSMapLocation.swift
+      - path: SalahIOS/Data/Audio/IOSAudioSessionGate.swift
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
       - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
@@ -777,6 +784,7 @@ targets:
       - path: SalahIOS/Resources/Audio/fajr-adhan-ahmed-khalaf.mp3
         buildPhase: resources
       - path: SalahTVTests
+      - path: SalahTests/Support/HeldVoiceLookup.swift
     dependencies:
       - package: SalahKit
         product: SalahAlerts
@@ -839,6 +847,8 @@ targets:
       - path: SalahIOS/Data/IOSPreferencesRepository.swift
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Features/Today/IOSPrayerPresentation.swift
+      - path: SalahIOS/Data/Audio/IOSAudioSessionGate.swift
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
       - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
@@ -950,6 +960,8 @@ targets:
       - path: SalahIOS/Data/IOSPreferencesRepository.swift
       - path: SalahIOS/Domain/IOSAppStore.swift
       - path: SalahIOS/Features/Today/IOSPrayerPresentation.swift
+      - path: SalahIOS/Data/Audio/IOSAudioSessionGate.swift
+      - path: SalahIOS/Data/Audio/SpeechVoice.swift
       - path: SalahIOS/Data/Audio/IOSAudioFiles.swift
       - path: SalahIOSShared/IOSNotificationClip.swift
       - path: SalahIOSShared/ActivityPlaybackSession.swift
@@ -964,6 +976,7 @@ targets:
       - path: SalahIOSWidgets/IOSAccessoryCopy.swift
       - path: SalahIOSWidgets/PrayerGlyph.swift
       - path: SalahWatchTests
+      - path: SalahTests/Support/HeldVoiceLookup.swift
     dependencies:
       - package: SalahKit
         product: SalahAlerts

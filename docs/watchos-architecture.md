@@ -22,8 +22,10 @@ adhan while Salah is open, and the complications.
 The app compiles the iOS app's [`IOSAppStore`](../SalahIOS/Domain/IOSAppStore.swift),
 [`IOSPreferences`](../SalahIOSShared/IOSPreferences.swift),
 [`IOSPreferencesRepository`](../SalahIOS/Data/IOSPreferencesRepository.swift),
-[`IOSPrayerPresentation`](../SalahIOS/Features/Today/IOSPrayerPresentation.swift) and
-[`IOSAudioFiles`](../SalahIOS/Data/Audio/IOSAudioFiles.swift) unchanged, and the
+[`IOSPrayerPresentation`](../SalahIOS/Features/Today/IOSPrayerPresentation.swift),
+[`IOSAudioFiles`](../SalahIOS/Data/Audio/IOSAudioFiles.swift),
+[`IOSAudioSessionGate`](../SalahIOS/Data/Audio/IOSAudioSessionGate.swift) and
+[`SpeechVoice`](../SalahIOS/Data/Audio/SpeechVoice.swift) unchanged, and the
 complications compile the Lock Screen's
 [`IOSAccessoryCopy`](../SalahIOSWidgets/IOSAccessoryCopy.swift) and
 [`PrayerGlyph`](../SalahIOSWidgets/PrayerGlyph.swift). A change to one of those files is a

@@ -118,6 +118,14 @@ before copying, and playback checks the same limit again for previously stored f
 Accepted recordings play intact. The optional spoken du'a has a two-minute deadline,
 and the shared playback contract covers the full session for at most thirty-two
 minutes, preserving external Stop throughout that window.
+The system holds up whoever asks it for the du'a's voice until it has found one, which has
+taken minutes on a simulator. So
+[`SpeechVoice`](../SalahIOS/Data/Audio/SpeechVoice.swift), which all four apps use, asks on a
+thread of its own while the recording plays. When the recording ends first, the playback
+stays silent until the voice is found, for ten seconds at most, and then ends without the
+du'a. iOS may suspend an app that plays nothing in the background, so the iPhone app asks
+for background time during that silence. Nothing but `SpeechVoice` may ask the system for a
+voice; [a script](../scripts/test_speech_voice_lookup.py) checks that in CI.
 [`IOSAudioService`](../SalahIOS/Data/Audio/IOSAudioService.swift) starts full playback
 only from an explicit action, manages audio interruptions and remote Stop, and may
 speak the optional du'a after a built-in or imported adhan. Previews stop in the background;

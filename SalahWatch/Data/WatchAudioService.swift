@@ -19,7 +19,11 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   }
 
   @ObservationIgnored private let files: IOSAudioFiles
-  @ObservationIgnored private var player: AVAudioPlayer?
+  @ObservationIgnored private let session: IOSAudioSessionGate
+  @ObservationIgnored private let longestSilence: Duration
+  /// What plays the recording. Readable so tests can end it.
+  @ObservationIgnored private(set) var player: AVAudioPlayer?
+  @ObservationIgnored private var duaCue: DuaCue?
   @ObservationIgnored private var speech: AVSpeechSynthesizer?
   @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
   @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
@@ -28,8 +32,13 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   @ObservationIgnored private var volume = 0.75
   @ObservationIgnored private var interruptionObserver: NSObjectProtocol?
 
-  init(files: IOSAudioFiles = IOSAudioFiles()) {
+  init(
+    files: IOSAudioFiles = IOSAudioFiles(), session: IOSAudioSessionGate = .system,
+    longestSilence: Duration = DuaCue.longestSilence
+  ) {
     self.files = files
+    self.session = session
+    self.longestSilence = longestSilence
     super.init()
     interruptionObserver = NotificationCenter.default.addObserver(
       forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
@@ -39,6 +48,7 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   }
 
   isolated deinit {
+    duaCue?.cancel()
     duaTimeoutTask?.cancel()
     speech?.delegate = nil
     for entry in retiringSynthesizers.values {
@@ -61,7 +71,9 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   /// anything started.
   @discardableResult
   func play(_ sound: IOSSound, volume: Double, duaAfter: Bool = false) -> Bool {
-    stop()
+    // What was playing stops, but its session carries over to what starts now.
+    halt()
+    defer { if !isPlaying { session.deactivateLater() } }
     errorMessage = nil
     self.volume = min(1, max(0, volume.isFinite ? volume : 0.75))
     let sound = Self.playable(sound)
@@ -73,19 +85,23 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
     }
     do {
       let player = try AVAudioPlayer(contentsOf: url)
-      let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.playback, mode: .default)
-      try session.setActive(true)
+      try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+      try session.activate()
       player.delegate = self
       player.volume = Float(self.volume)
       player.prepareToPlay()
       guard player.play() else { throw IOSAudioImportError.unreadable }
       self.player = player
-      hasQueuedDua = duaAfter && sound != .softTone && Self.duaVoice() != nil
+      hasQueuedDua = duaAfter && sound != .softTone
       updatePlaying(true)
+      if hasQueuedDua {
+        duaCue = DuaCue(longestSilence: longestSilence) { [weak self] voice in
+          if let voice { self?.speakDua(in: voice) } else { self?.endWithoutDua() }
+        }
+      }
       return true
     } catch {
-      stop()
+      halt()
       errorMessage = "This sound couldn’t be played."
       return false
     }
@@ -97,7 +113,16 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
   }
 
   func stop() {
+    halt()
+    // Ending the session can take seconds, and Stop has already happened for the person.
+    session.deactivateLater()
+  }
+
+  /// Stops the sound and clears what's playing, leaving the audio session as it is.
+  private func halt() {
     hasQueuedDua = false
+    duaCue?.cancel()
+    duaCue = nil
     duaTimeoutTask?.cancel()
     duaTimeoutTask = nil
     player?.delegate = nil
@@ -106,17 +131,21 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
     retireActiveSpeechSynthesizer()
     isPlayingDua = false
     updatePlaying(false)
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 
   func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
     guard self.player === player else { return }
     self.player?.delegate = nil
     self.player = nil
-    guard flag, hasQueuedDua, let voice = Self.duaVoice() else {
+    guard flag, let duaCue else {
       stop()
       return
     }
+    duaCue.recordingEnded()
+  }
+
+  private func speakDua(in voice: SpeechVoice) {
+    duaCue = nil
     hasQueuedDua = false
     isPlayingDua = true
     duaTimeoutTask = Task { [weak self] in
@@ -126,10 +155,7 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
       guard let self, self.isPlayingDua else { return }
       self.stop()
     }
-    let utterance = AVSpeechUtterance(string: Self.dua)
-    utterance.voice = voice
-    utterance.volume = Float(volume)
-    utterance.rate = 0.42
+    let utterance = voice.utterance(Self.dua, volume: Float(volume))
     retireActiveSpeechSynthesizer()
     let synthesizer = AVSpeechSynthesizer()
     synthesizer.delegate = self
@@ -137,6 +163,14 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
     activeUtteranceID = ObjectIdentifier(utterance)
     synthesizer.speak(utterance)
     onPlaybackChanged?(true)
+  }
+
+  /// There's no Arabic voice, or none was found in time.
+  private func endWithoutDua() {
+    duaCue = nil
+    hasQueuedDua = false
+    // A recording that still plays ends the playback itself.
+    if player == nil { stop() } else { onPlaybackChanged?(true) }
   }
 
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
@@ -173,10 +207,6 @@ final class WatchAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesi
     Task { @MainActor in
       self.handleFinishedSpeech(synthesizerID: synthesizerID, utteranceID: utteranceID)
     }
-  }
-
-  private static func duaVoice() -> AVSpeechSynthesisVoice? {
-    AVSpeechSynthesisVoice(language: "ar-SA") ?? AVSpeechSynthesisVoice(language: "ar")
   }
 
   private func retireActiveSpeechSynthesizer() {

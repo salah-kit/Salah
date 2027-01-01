@@ -81,7 +81,8 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
   - Qibla against a known bearing, and on iOS 26 with the device lying flat;
   - setup and the current location with Precise Location off;
   - notifications while locked, with Mute on and off;
-  - full adhan playback and Stop, a route change and an interruption;
+  - full adhan playback and the du'a after it, also with the iPhone locked, Stop, a route
+    change and an interruption;
   - alerts renewed across days without opening Salah: by an update from the App Store, by a
     widget, by clearing one alert on the iPhone or a paired watch, and by background work,
     with the widget's alerts still Time Sensitive and playing the chosen sounds;

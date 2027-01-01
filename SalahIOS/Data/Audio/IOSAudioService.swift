@@ -17,6 +17,9 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
   private(set) var errorMessage: String?
   var onPlaybackChanged: ((Bool) -> Void)?
 
+  /// Does `work`, and until it's done iOS lets Salah run in the background.
+  typealias StayAwake = @MainActor (_ name: String, _ work: () async -> Void) async -> Void
+
   private struct RetiringSynthesizer {
     let synthesizer: AVSpeechSynthesizer
     let cleanup: Task<Void, Never>
@@ -24,7 +27,11 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
 
   @ObservationIgnored private let files: IOSAudioFiles
   @ObservationIgnored private let session: IOSAudioSessionGate
-  @ObservationIgnored private var player: AVAudioPlayer?
+  @ObservationIgnored private let longestSilence: Duration
+  @ObservationIgnored private let stayAwake: StayAwake
+  /// What plays the recording. Readable so tests can end it.
+  @ObservationIgnored private(set) var player: AVAudioPlayer?
+  @ObservationIgnored private var duaCue: DuaCue?
   @ObservationIgnored private var speech: AVSpeechSynthesizer?
   @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
   @ObservationIgnored private var retiringSynthesizers: [ObjectIdentifier: RetiringSynthesizer] =
@@ -36,9 +43,15 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
   @ObservationIgnored private var observers: [NSObjectProtocol] = []
   @ObservationIgnored private var commandTargets: [(MPRemoteCommand, Any)] = []
 
-  init(files: IOSAudioFiles = IOSAudioFiles(), session: IOSAudioSessionGate = .system) {
+  init(
+    files: IOSAudioFiles = IOSAudioFiles(), session: IOSAudioSessionGate = .system,
+    longestSilence: Duration = DuaCue.longestSilence,
+    stayAwake: @escaping StayAwake = IOSBackgroundTime.extend
+  ) {
     self.files = files
     self.session = session
+    self.longestSilence = longestSilence
+    self.stayAwake = stayAwake
     super.init()
     do { try files.prepareSounds() } catch {
       errorMessage = "Sound files could not be prepared. Try reopening Salah."
@@ -78,6 +91,7 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
   }
 
   isolated deinit {
+    duaCue?.cancel()
     duaTimeoutTask?.cancel()
     speech?.delegate = nil
     for entry in retiringSynthesizers.values {
@@ -149,6 +163,8 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
   /// Stops the sound and clears what's playing, leaving the audio session as it is.
   private func halt() {
     hasQueuedDua = false
+    duaCue?.cancel()
+    duaCue = nil
     duaTimeoutTask?.cancel()
     duaTimeoutTask = nil
     player?.delegate = nil
@@ -192,6 +208,11 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
         ]
       }
       updatePlayback(true)
+      if hasQueuedDua {
+        duaCue = DuaCue(longestSilence: longestSilence) { [weak self] voice in
+          if let voice { self?.speakDua(in: voice) } else { self?.endWithoutDua() }
+        }
+      }
     } catch let error as IOSAudioImportError {
       halt()
       errorMessage = error.errorDescription
@@ -205,58 +226,63 @@ final class IOSAudioService: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesize
     guard self.player === player else { return }
     self.player?.delegate = nil
     self.player = nil
-    guard flag else {
+    guard flag, let duaCue else {
       stop()
       return
     }
-    if hasQueuedDua {
-      guard
-        let voice = AVSpeechSynthesisVoice(language: "ar-SA")
-          ?? AVSpeechSynthesisVoice(language: "ar")
-      else {
-        stop()
+    // In the background iOS may suspend an app that plays nothing. So Salah asks for time: for
+    // the longest silence, and for the du’a to start after it or the Live Activity to end.
+    Task { [stayAwake, longestSilence] in
+      await stayAwake("Du’a after the adhan") {
+        try? await Task.sleep(for: longestSilence + .seconds(5))
+      }
+    }
+    duaCue.recordingEnded()
+  }
+
+  private func speakDua(in voice: SpeechVoice) {
+    duaCue = nil
+    hasQueuedDua = false
+    isPlayingDua = true
+    let now = Date()
+    let latestEnd = (playbackStartedAt ?? now).addingTimeInterval(
+      IOSPlaybackSession.maximumDuration)
+    let end = min(now.addingTimeInterval(IOSPlaybackSession.duaMaximumDuration), latestEnd)
+    expectedPlaybackEnd = end
+    duaTimeoutTask = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch {
         return
       }
-      hasQueuedDua = false
-      isPlayingDua = true
-      let now = Date()
-      let latestEnd = (playbackStartedAt ?? now).addingTimeInterval(
-        IOSPlaybackSession.maximumDuration)
-      let end = min(now.addingTimeInterval(IOSPlaybackSession.duaMaximumDuration), latestEnd)
-      expectedPlaybackEnd = end
-      duaTimeoutTask = Task { [weak self] in
-        do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch {
-          return
-        }
-        guard let self, self.isPlayingDua else { return }
-        self.stop()
-      }
-      if !isPreview {
-        let labels = IOSAudioMetadata(locale: playbackLocale, isDua: true)
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-          MPMediaItemPropertyTitle: labels.title,
-          MPMediaItemPropertyArtist: labels.artist,
-          MPNowPlayingInfoPropertyElapsedPlaybackTime: 0,
-          MPNowPlayingInfoPropertyPlaybackRate: 1,
-        ]
-      }
-      let utterance = AVSpeechUtterance(
-        string:
-          "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ"
-      )
-      utterance.voice = voice
-      utterance.volume = Float(volume)
-      utterance.rate = 0.42
-      retireActiveSpeechSynthesizer()
-      let synthesizer = AVSpeechSynthesizer()
-      synthesizer.delegate = self
-      speech = synthesizer
-      activeUtteranceID = ObjectIdentifier(utterance)
-      synthesizer.speak(utterance)
-      onPlaybackChanged?(true)
-    } else {
-      stop()
+      guard let self, self.isPlayingDua else { return }
+      self.stop()
     }
+    if !isPreview {
+      let labels = IOSAudioMetadata(locale: playbackLocale, isDua: true)
+      MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+        MPMediaItemPropertyTitle: labels.title,
+        MPMediaItemPropertyArtist: labels.artist,
+        MPNowPlayingInfoPropertyElapsedPlaybackTime: 0,
+        MPNowPlayingInfoPropertyPlaybackRate: 1,
+      ]
+    }
+    let utterance = voice.utterance(
+      "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ",
+      volume: Float(volume))
+    retireActiveSpeechSynthesizer()
+    let synthesizer = AVSpeechSynthesizer()
+    synthesizer.delegate = self
+    speech = synthesizer
+    activeUtteranceID = ObjectIdentifier(utterance)
+    synthesizer.speak(utterance)
+    onPlaybackChanged?(true)
+  }
+
+  /// There's no Arabic voice, or none was found in time.
+  private func endWithoutDua() {
+    duaCue = nil
+    // A recording that still plays ends the playback itself. Until then nothing is reported: a
+    // change right after Play can keep the playback's Live Activity from starting.
+    if player == nil { stop() }
   }
 
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
@@ -368,57 +394,5 @@ nonisolated struct IOSAudioMetadata: Equatable, Sendable {
       ? IOSL10n.text("Du’a after adhan", arabic: "الدعاء بعد الأذان", locale: locale)
       : IOSL10n.text("Adhan", arabic: "الأذان", locale: locale)
     artist = IOSL10n.text("Salah", arabic: "صلاة", locale: locale)
-  }
-}
-
-/// Starts and ends the audio session, ending it off the main actor.
-///
-/// Deactivating the session waits for the system's audio to settle, which has taken seconds.
-/// Stop asks for the ending and returns at once; the session ends on a queue of its own. A
-/// start and an ending never overlap, so playback is never left without its session: a start
-/// waits out an ending already under way, and an ending asked for before a start is dropped.
-nonisolated final class IOSAudioSessionGate: Sendable {
-  static let system = IOSAudioSessionGate(
-    setActive: { active in
-      try AVAudioSession.sharedInstance().setActive(
-        active, options: active ? [] : .notifyOthersOnDeactivation)
-    },
-    later: { work in queue.async(execute: work) })
-
-  private static let queue = DispatchQueue(label: "com.omarkhaled.salah.audio-session")
-  private let setActive: @Sendable (Bool) throws -> Void
-  private let later: @Sendable (@escaping @Sendable () -> Void) -> Void
-  /// Guards the count only, so asking for an ending never waits.
-  private let count = NSLock()
-  /// Held while the session changes.
-  private let session = NSLock()
-  nonisolated(unsafe) private var activations = 0
-  nonisolated(unsafe) private var isActive = false
-
-  init(
-    setActive: @escaping @Sendable (Bool) throws -> Void,
-    later: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
-  ) {
-    self.setActive = setActive
-    self.later = later
-  }
-
-  func activate() throws {
-    count.withLock { activations += 1 }
-    try session.withLock {
-      try setActive(true)
-      isActive = true
-    }
-  }
-
-  func deactivateLater() {
-    let seen = count.withLock { activations }
-    later { [self] in
-      session.withLock {
-        guard isActive, count.withLock({ activations }) == seen else { return }
-        isActive = false
-        try? setActive(false)
-      }
-    }
   }
 }

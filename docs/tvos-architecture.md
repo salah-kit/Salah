@@ -22,8 +22,10 @@ The app compiles the iOS app's [`IOSAppStore`](../SalahIOS/Domain/IOSAppStore.sw
 [`IOSPreferences`](../SalahIOSShared/IOSPreferences.swift),
 [`IOSPreferencesRepository`](../SalahIOS/Data/IOSPreferencesRepository.swift),
 [`IOSCitySearchService`](../SalahIOS/Data/Location/IOSCitySearchService.swift),
-[`IOSMapLocation`](../SalahIOS/Data/Location/IOSMapLocation.swift) and
-[`IOSAudioFiles`](../SalahIOS/Data/Audio/IOSAudioFiles.swift) unchanged, with the portable
+[`IOSMapLocation`](../SalahIOS/Data/Location/IOSMapLocation.swift),
+[`IOSAudioFiles`](../SalahIOS/Data/Audio/IOSAudioFiles.swift),
+[`IOSAudioSessionGate`](../SalahIOS/Data/Audio/IOSAudioSessionGate.swift) and
+[`SpeechVoice`](../SalahIOS/Data/Audio/SpeechVoice.swift) unchanged, with the portable
 models in [`Shared`](../Shared) and the iOS asset catalog's semantic colors. A change to
 one of those files is a change to both apps; the tvOS build and journeys check it.
 
