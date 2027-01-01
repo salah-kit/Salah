@@ -53,9 +53,6 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 ### Open bugs
 
-- [#17]: VoiceOver gets the widgets' running countdown with its seconds ("2:16:00") and stops
-  at the "+" of a count-up by itself, and it goes through the medium widget line by line,
-  across both columns.
 - [#107]: in the dropdown, Today and the menu bar item, VoiceOver says some durations as they
   are by themselves, without the ending they take in a sentence. In Arabic that's two hours or
   two minutes after "in", "before" and "since" ("بعد ساعتان و١٦ دقيقة", "قبل ساعة ودقيقتان",

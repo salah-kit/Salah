@@ -19,8 +19,7 @@ import UserNotifications
 ///   `MenuBarItemTests` checks.
 /// - The results of a city search, which only MapKit makes, and the buttons for a login item
 ///   that macOS wants approved: text and titled buttons.
-/// - Widgets on the desktop, which another process draws. The Appearance pane's preview is
-///   the same view.
+/// - Widgets on the desktop, which another process draws. Their faces are read here.
 /// - Menus, the About panel, and the panels for a file or a permission: macOS makes them.
 /// - Custom actions and custom content, which no screen has.
 /// - How it sounds. `VoiceOverSpeechUITests` records what VoiceOver says, and whether that
@@ -153,24 +152,11 @@ struct SpokenInterfaceTests {
     }
   }
 
-  /// The Appearance pane's preview draws the widget, whose live timer has no words yet: see
-  /// https://github.com/salah-kit/Salah/issues/17.
-  private static let widgetTimer = "The widget's timer is read as digits, and its plus alone."
-
   private static let allowances = [
-    Allowance(
-      rule: .noDurationIsReadAsDigits, screen: "Appearance", element: /\d+(?::\d\d)+/,
-      reason: widgetTimer),
-    Allowance(
-      rule: .noDurationIsReadAsDigits, screen: "Appearance, after a prayer",
-      element: /\d+(?::\d\d)+/, reason: widgetTimer),
-    Allowance(
-      rule: .everyStopSaysSomething, screen: "Appearance, after a prayer", element: /\+/,
-      reason: widgetTimer),
     Allowance(
       rule: .noUnitIsShortened, screen: "Adjustments", languages: [.english],
       element: /Isha 120 min after .*/,
-      reason: "A whole sentence, whose “120 min” the voices say as minutes."),
+      reason: "A whole sentence, whose “120 min” the voices say as minutes.")
   ]
 
   @Test(arguments: Rule.allCases) func everyScreenKeeps(_ rule: Rule) {
@@ -196,17 +182,6 @@ struct SpokenInterfaceTests {
     }
   }
 
-  /// The Appearance pane's preview, from its title to its caption. The medium widget in it is
-  /// read across its columns, line by line, so its order isn't right from right to left yet:
-  /// see https://github.com/salah-kit/Salah/issues/17.
-  private static func preview(in stops: [String]) -> Range<Int>? {
-    guard let title = stops.firstIndex(of: "AXHeading “Preview”"),
-      let caption = stops.lastIndex(
-        of: "AXStaticText “The widget and the dropdown share these colors.”")
-    else { return nil }
-    return title + 1..<caption
-  }
-
   /// VoiceOver moves through a screen that's laid out from right to left as it does from left
   /// to right, from the leading side. AppKit sorts what's in a scroll view or in a segmented
   /// control from left to right in either, so the order has to come from a group of SwiftUI's
@@ -216,16 +191,12 @@ struct SpokenInterfaceTests {
     let rightToLeft = Self.screens(in: .english, direction: .rightToLeft)
     #expect(leftToRight.map(\.name) == rightToLeft.map(\.name))
     for (screen, mirrored) in zip(leftToRight, rightToLeft) {
+      // A widget's timer may reach its next minute between the two readings.
       func stops(_ screen: Screen) -> [String] {
         screen.elements.filter { ![.container, .macOS].contains(Self.kind(of: $0)) }
-          .map { "\($0)" }
+          .map { screen.timer.contains($0.text) ? "the timer" : "\($0)" }
       }
-      var (expected, actual) = (stops(screen), stops(mirrored))
-      if let preview = Self.preview(in: expected), preview == Self.preview(in: actual) {
-        #expect(expected[preview] != actual[preview], "\(screen.name) needs no allowance")
-        expected.removeSubrange(preview)
-        actual.removeSubrange(preview)
-      }
+      let (expected, actual) = (stops(screen), stops(mirrored))
       let first = zip(expected, actual).first { $0 != $1 }.map { "\($1) instead of \($0)" }
       #expect(expected == actual, "\(screen.name): \(first ?? "more or fewer stops")")
     }
@@ -407,6 +378,41 @@ struct SpokenInterfaceTests {
       ] + note)
   }
 
+  static let widgetSizes: [(name: String, size: SalahWidgetSize)] = [
+    ("small", .small), ("medium", .medium), ("large", .large), ("extra large", .extraLarge),
+  ]
+
+  /// Every size of the widget reads the next prayer and the time until it, then the day's
+  /// prayers, not across both, and its timer in words.
+  @Test(arguments: [AppLanguage.english, .arabic])
+  func theWidgetReadsTheNextPrayerThenTheDaysPrayers(_ language: AppLanguage) throws {
+    let isArabic = language == .arabic
+    let hero =
+      isArabic
+      ? ["الصلاة القادمة", "العصر", "ساعتان و١٦ دقيقة"]
+      : ["Next prayer", "Asr", "2 hours, 16 minutes"]
+    let prayers =
+      isArabic
+      ? ["الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"]
+      : ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+    for (name, _) in Self.widgetSizes {
+      let said = try Self.screen("Widget, \(name), idle", in: language).elements.map(\.text)
+        .filter { !$0.isEmpty }
+      let start = try #require(said.firstIndex(of: hero[0]), "\(name): \(said)")
+      #expect(Array(said[start...].prefix(3)) == hero, "\(name)")
+      // On the desktop the words count on with the digits. All the rest is the same.
+      let running = try Self.screen("Running widget, \(name), idle", in: language)
+      #expect(
+        running.elements.map { running.timer.contains($0.text) ? hero[2] : $0.text }
+          .filter { !$0.isEmpty } == said, "\(name): \(running.timer)")
+      guard name != "small" else { continue }
+      let rows = said[(start + 3)...].compactMap { text in
+        prayers.first { text.hasPrefix($0) }
+      }
+      #expect(rows == prayers, "\(name)")
+    }
+  }
+
   /// A stepper says what its row shows, with the unit and the minus in words.
   @Test func theSteppersSayTheirMinutesAndDaysInWords() throws {
     let expected: [(AppLanguage, String, [String])] = [
@@ -520,6 +526,8 @@ struct SpokenInterfaceTests {
     let language: AppLanguage
     /// The clock times it shows.
     let times: [String]
+    /// What a widget's running timer on it could say while the screen was read.
+    var timer: Set<String> = []
     var elements: [SpokenElement] = []
     /// What it had to say and didn't.
     var missing: [String] = []
@@ -538,6 +546,7 @@ struct SpokenInterfaceTests {
       host.readSidebar(selecting: .today)
       for pane in WindowPane.allCases { host.read(pane) }
       host.readDropdown()
+      host.readWidgets()
       host.readWelcomeAndNote()
       return host.screens
     }
@@ -569,19 +578,34 @@ struct SpokenInterfaceTests {
         let said = elements.map(\.text)
         return texts.map(\.withoutDirectionMarks).filter { !said.contains($0) }
       }
+      let start = Date()
       let elements = SpokenTree.elements(
         of: view, in: language.locale, direction: direction, width: width,
         until: { missing(from: $0).isEmpty })
+      let timer = display?.focus.map { self.timer(for: $0.event.time, from: start, to: Date()) }
       let events =
-        [display?.listedDay, lastKnown].flatMap { $0?.events ?? [] }
+        [display?.listedDay, display?.nextDay, lastKnown].flatMap { $0?.events ?? [] }
         + [display?.focus?.event].compactMap { $0 }
       // The longer first: "11:35 PM" before "1:35 PM", which is in it.
       let times = events.compactMap { display?.timeText(of: $0).withoutDirectionMarks }
         .sorted { $0.count > $1.count }
       screens.append(
         Screen(
-          name: name, language: language, times: times, elements: elements,
+          name: name, language: language, times: times, timer: timer ?? [], elements: elements,
           missing: missing(from: elements)))
+    }
+
+    /// What a running timer says from `start` to `end`, a text for each minute. It runs on the
+    /// Mac's own clock, and the fixture's day is long past, so it says how long ago `prayer` was.
+    private func timer(for prayer: Date, from start: Date, to end: Date) -> Set<String> {
+      let minutes = [start, end].map { Int($0.timeIntervalSince(prayer) / 60) }
+      let format = Duration.UnitsFormatStyle(
+        allowedUnits: [.hours, .minutes], width: .wide, zeroValueUnits: .show(length: 1)
+      ).locale(language.locale)
+      return Set(
+        (minutes[0]...minutes[1]).map {
+          Duration.seconds($0 * 60).formatted(format).withoutDirectionMarks
+        })
     }
 
     private func text(_ key: String) -> String {
@@ -704,6 +728,29 @@ struct SpokenInterfaceTests {
           lastKnown: lastKnownDay?.day,
           MenuDropdownContent(
             display: display, lastKnownDay: lastKnownDay, attention: attention))
+      }
+    }
+
+    /// Every size of the widget in every state, its timer held still, and counting down and up.
+    func readWidgets() {
+      for (state, display, _) in states {
+        for (name, size) in SpokenInterfaceTests.widgetSizes {
+          let face = WidgetContentView(display: display, size: size)
+          // The small one ends with the next prayer, the others with the day's last, if known.
+          var last = display.focus.map { display.name(of: $0.event) } ?? display.labels.nextUnknown
+          if name != "small", let event = display.listedDay?.events.last {
+            last = LocationText.pair(
+              display.name(of: event), display.timeText(of: event), locale: display.locale)
+          }
+          let width = size.desktopPointSize.width
+          add(
+            "Widget, \(name), \(state)", until: [last], showing: display, width: width,
+            face.environment(\.salahTimerPause, display.date))
+          guard ["\(SpecState.idle)", "\(SpecState.countUp)"].contains(state) else { continue }
+          add(
+            "Running widget, \(name), \(state)", until: [last], showing: display, width: width,
+            face)
+        }
       }
     }
 

@@ -177,8 +177,10 @@ All notable changes to this project are documented here. The format follows
   The steppers in Adjustments and Notifications say "minus 5 minutes" instead of a bare
   number, the dropdown and Today spell out how long each prayer is away and how early its
   reminder comes, and the menu bar preview says what the menu bar item says.
-- On Mac, VoiceOver reads Today in the order it's seen: the next prayer, the day's prayers,
-  then the note with its button.
+- On Mac, VoiceOver says the widgets' countdown in hours and minutes as it runs, without a bare
+  "+" after a prayer begins. On macOS 14 it says the seconds too.
+- On Mac, VoiceOver reads Today and the medium widget in the order they're seen: the next
+  prayer, then the day's prayers, and in Today the note with its button last.
 - On Mac, the prayer picker in Notifications has its name for VoiceOver again, which it lost
   when it moved into the section's header. It also says which prayers have their alert off,
   and in Arabic VoiceOver goes through it from Fajr to Jumu'ah.

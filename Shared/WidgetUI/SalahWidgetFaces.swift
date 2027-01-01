@@ -252,6 +252,34 @@ private struct WidgetTimer: View {
     .lineLimit(1)
     .minimumScaleFactor(0.6)
     .lineBox(lineHeight)
+    // VoiceOver would say the seconds too, which are past by then, and stop at the plus alone.
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(spoken)
+    .accessibilityAddTraits(.isStaticText)
+  }
+
+  /// The timer in words, without its seconds: "2 hours, 16 minutes". It counts on by itself, as
+  /// the digits do, also in a placed widget.
+  private var spoken: Text {
+    if let pause {
+      let seconds = abs(hero.event.time.timeIntervalSince(pause))
+      return Text(
+        verbatim: PrayerDurationFormat.string(seconds, width: .spoken, locale: locale))
+    }
+    guard #available(macOS 15, *) else {
+      // The digits, whose hours, minutes and seconds the voices say as such. The relative style
+      // shortens its units, in Arabic to letters: "٢ س ١٦ د".
+      return hero.kind == .justStarted
+        ? Text(
+          timerInterval: hero.event.time...hero.event.time.addingTimeInterval(86_400),
+          countsDown: false, showsHours: true)
+        : Text(
+          timerInterval: date...max(date, hero.event.time), countsDown: true, showsHours: true)
+    }
+    return Text(
+      .currentDate,
+      format: .offset(
+        to: hero.event.time, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never))
   }
 
   /// The countdown's line height: 34 for the 28-point timer, 28 for the 22-point one.
@@ -406,10 +434,15 @@ private struct MediumFace: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
+      // VoiceOver reads the next prayer first, then the times: by itself it would read across
+      // both columns, line by line.
+      .accessibilityElement(children: .contain)
+      .accessibilitySortPriority(1)
       WidgetHairline(style: style)
       WidgetTimes(display: display, rowHeight: 21, nameSize: 13, style: style)
         .frame(width: 132)
     }
+    .accessibilityElement(children: .contain)
     .padding(.horizontal, 16)
     .padding(.vertical, 15)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
