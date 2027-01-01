@@ -10,8 +10,9 @@ saved changes. Screenshots are kept as result-bundle attachments.
   room display with Back and with Home and back, the adhan at prayer time with Stop, with
   Play/Pause and Back over the room display, over a prayer's sound page and over a browsed
   week, the week turning at both ends and coming back to the current week, About scrolling
-  to its end, persistence across relaunch, Arabic right to left, and Larger Text with
-  Today's hero and source line in reach.
+  to its end, persistence across relaunch, the minus of an earlier prayer and date in words
+  for VoiceOver, Arabic right to left, and Larger Text with Today's hero and source line in
+  reach.
 - `TVTopShelfJourneys` goes to the Home Screen, checks the three banners the Top Shelf
   extension drew from the app's mirror, and opens the room display from its banner.
 - `TVPermissionJourneys` answers the real location alert with Allow Once and with Don't

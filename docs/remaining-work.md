@@ -53,11 +53,17 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 
 ### Open bugs
 
+- [#17]: VoiceOver gets the widgets' running countdown with its seconds ("2:16:00") and stops
+  at the "+" of a count-up by itself, and it goes through the medium widget line by line,
+  across both columns.
+- [#107]: in the dropdown, Today and the menu bar item, VoiceOver says some durations as they
+  are by themselves, without the ending they take in a sentence. In Arabic that's two hours or
+  two minutes after "in", "before" and "since" ("بعد ساعتان و١٦ دقيقة", "قبل ساعة ودقيقتان",
+  "منذ دقيقتان"), and in Urdu one hour with "in" ("گھنٹہ میں"). The words come from SalahKit,
+  which can't yet be told where in a sentence they stand ([SalahKit#73]).
 - [#28]: the extra-large desktop widget measured 704 × 344 pt, but its faces still draw at
   715 × 342; moving them needs new visual baselines. The banner's Before and After variants
   still need measuring on a Mac.
-- The VoiceOver findings listed in [#17]'s comments: check each against the current app, and
-  fix the ones that still happen.
 - [#82]: Xcode signs the UI tests' runner with a team's wildcard provisioning profile, which
   grants no App Group, so the two alert tests would have nothing to read on such a team.
 
@@ -104,6 +110,11 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
   - iOS records no excessive processor use. Its reports are in Settings › Privacy & Security ›
     Analytics & Improvements › Analytics Data, with names that begin with
     `SalahIOSWidgets.cpu_resource`.
+
+### Open bugs
+
+- [#17]: VoiceOver gets the running countdown of the widgets and the Live Activities with its
+  seconds ("2:16:00"), not as hours and minutes in words. So do the watch's complications.
 
 ### Not built
 
@@ -215,3 +226,5 @@ Store record, and distribution signing covers its bundle identifiers,
 [#86]: https://github.com/salah-kit/Salah/issues/86
 [#93]: https://github.com/salah-kit/Salah/issues/93
 [#98]: https://github.com/salah-kit/Salah/issues/98
+[#107]: https://github.com/salah-kit/Salah/issues/107
+[SalahKit#73]: https://github.com/salah-kit/SalahKit/issues/73

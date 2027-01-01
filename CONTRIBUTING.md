@@ -377,6 +377,31 @@ xcodebuild test -project Salah.xcodeproj -scheme Salah -destination 'platform=ma
 The scheme pins the test process's languages to US English; keep it that way, or the
 visual baselines depend on the machine's language list.
 
+### What VoiceOver gets
+
+`SpokenInterfaceTests` hosts the Mac app's screens in a window that's never shown, in
+English and in Arabic, and reads their accessibility tree, so it needs no VoiceOver and runs
+in CI. What it can't open, such as the menu bar item, is listed at the top of the suite. Its
+rules are about kinds of elements, not about the elements there are today: a control or a
+picture has a name, a stepper or a slider says its value in words, a duration isn't digits
+("2:16" is spoken "two sixteen"), a minus is a word, and a screen laid out from right to left
+is read in the same order as from left to right.
+
+- Add a new screen, or a new state that changes what a screen says, to `ScreenHost`, with the
+  text it ends in.
+- A kind of element that the app didn't have before fails until `kinds` says what it has to
+  tell.
+- An exception needs an entry in `allowances`, with its reason. One that nothing needs any
+  more fails.
+
+Most voices leave out the minus of "−5 minutes". Get the spoken words of an amount that can
+be negative from `SalahText.spokenMinutes` or `spokenDays`, and pass any other spoken text
+with a minus through `SalahText.spokenMinus`; the visible text keeps its sign. The iPhone
+and Apple TV journeys check this with `assertEveryMinusIsAWord(in:)`.
+
+How it sounds is another question: `VoiceOverSpeechUITests`, below, records what VoiceOver
+says.
+
 ### UI tests
 
 `SalahUITests` launches the real app and checks its status item, the menu-bar dropdown,
@@ -403,9 +428,9 @@ couldn't read it ([#82](https://github.com/salah-kit/Salah/issues/82)). The runn
 and launches the app, so it needs your team in `Config/Local.xcconfig`, and your own
 identifiers there unless your team holds Salah's ([Signing](#signing)). UI testing on
 macOS runs in Automation Mode; the first time, macOS may ask an administrator to allow it
-(`automationmodetool` shows whether it will). A full run takes about 15 minutes: the two
+(`automationmodetool` shows whether it will). A full run takes about 50 minutes: the two
 alert tests take about five, and `VoiceOverSpeechUITests`, which turns VoiceOver on
-(below), about ten:
+(below), about 40:
 
 ```sh
 xcodebuild test -project Salah.xcodeproj -scheme SalahUITests -destination 'platform=macOS' \
@@ -429,20 +454,24 @@ Two things follow on the Mac you run them on:
   every alert off after a full run, or, after the alert tests without the others, a
   prayer moved by the last one's adjustment, with its alert.
 
-The dropdown tests skip when the menu bar is so full that macOS puts Salah's status
-item behind the camera housing or in its overflow, where a click doesn't reach it.
+The dropdown tests skip when the menu bar is so full that macOS puts Salah's status item
+behind the camera housing or in its overflow, where a click doesn't reach it. The audit and
+the contrast test measure with the Mac's own Increase Contrast setting, so run them once
+with it off and once with it on (System Settings → Accessibility → Display). The contrast
+test skips on a display that isn't Retina.
 
-`VoiceOverSpeechUITests` turns VoiceOver on through XCTest's VoiceOver service and checks
-what VoiceOver says for the pop-ups and pickers each Settings pane shows when it opens, the
-Appearance preview, and the dropdown's prayers and countdown in English and Arabic. Keys
-reach VoiceOver too: one test opens the time zone's pop-up with VO-Space, and another
-changes the name style with VoiceOver and back. They need macOS 27 in English, with
+`VoiceOverSpeechUITests` turns VoiceOver on through XCTest's VoiceOver service. It reads
+each pane of Salah's window from start to end, and the dropdown's prayers and countdown, in
+English and Arabic, and checks the words that matter. In the panes it also fails when
+VoiceOver passes over an element. Everything VoiceOver said is attached for a person to
+read. Keys reach VoiceOver too: one test opens the time zone's pop-up with VO-Space, and
+another changes the name style with VoiceOver and back. They need macOS 27 in English, with
 VoiceOver's default settings: VoiceOver says its own words, such as "selected" and
 "dimmed", in the Mac's language and as its verbosity settings choose, and the tests send
 VO-Space as Control-Option. They turn VoiceOver on and off themselves, and skip when it's
 already on, leaving it as it is: turn it off and run them again. They also skip before
 macOS 27, on a Mac that isn't in English, and when VoiceOver doesn't turn on. They take
-about ten minutes:
+about 40 minutes:
 
 ```sh
 xcodebuild test -project Salah.xcodeproj -scheme SalahUITests -destination 'platform=macOS' \
@@ -452,7 +481,7 @@ xcodebuild test -project Salah.xcodeproj -scheme SalahUITests -destination 'plat
 VoiceOver speaks aloud while these tests run and reads whichever app is in front, so leave
 the Mac alone, with Do Not Disturb on, until they end. If VoiceOver Quickstart, VoiceOver's
 welcome window, is open, close it first: VoiceOver reads it instead of Salah, and the tests
-fail with "VoiceOver didn't say anything in Settings". A test keeps only what VoiceOver
+fail with "VoiceOver didn't say anything in" and the place. A test keeps only what VoiceOver
 says after its own moves in the window it reads, and, after a key press, the exact words it
 waits for; it fails at the first move after Salah leaves the front or that window closes.
 Speech VoiceOver makes for another app right after a move, such as a notification it reads
