@@ -151,8 +151,8 @@ or `.derived/ios-Duo`; remove those directories when they are no longer needed. 
 run has its own `Results` directory containing the unit and journey result bundles.
 The phone, tablet and iPhone Duo have separate core journey classes. Permission journeys
 uninstall and reinstall only the app on the task's simulator before each case, so both
-Allow and Don't Allow encounter a fresh system prompt. A fixed simulator location supplies
-a real Core Location fix. CI runs all three and uploads those bundles.
+Allow and Don't Allow encounter a fresh system prompt. A simulated location, repeated every
+second, supplies a real Core Location fix. CI runs all three and uploads those bundles.
 
 An iPhone Duo simulator starts closed, so its journeys check the outer display. XCTest
 can't fold or turn it, but Device Hub, which Xcode installs in

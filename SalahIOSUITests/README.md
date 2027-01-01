@@ -23,8 +23,8 @@ read the saved changes. Screenshots are kept as result-bundle attachments.
   simulator for each and checks what was installed.
 - `IOSPermissionJourneys` answers the actual SpringBoard alerts and completes onboarding.
   Run each method separately after a fresh app installation, since XCTest cannot reset
-  iOS notification authorization. The allow journey needs a simulated location, for example
-  latitude `21.4225`, longitude `39.8262`. Neither journey grants consent through a fixture.
+  iOS notification authorization. The allow journey needs a simulated location that repeats,
+  as [below](#the-simulated-location). Neither journey grants consent through a fixture.
 
 Run the following permission methods independently, reinstalling the app between them:
 
@@ -32,9 +32,21 @@ Run the following permission methods independently, reinstalling the app between
 SalahIOSUITests/IOSPermissionJourneys/testNotificationDeniedKeepsManualCityAndCompletesSetup
 SalahIOSUITests/IOSPermissionJourneys/testLocationAndNotificationsAllowCompleteSetup
 SalahIOSUITests/IOSPermissionJourneys/testSettingsPermissionGrantSchedulesSavedAlertsImmediately
+SalahIOSUITests/IOSPermissionJourneys/testSilentSetupGoesBackAndAsksWhenAnAlertIsTurnedOn
 SalahIOSUITests/IOSPermissionJourneys/testDeniedNotificationsRecoverFromSystemSettings
 ```
 
 The city journeys use Apple's live search and need a network connection. Prayer arithmetic,
 notification content/planning, stale results and repository failures are tested below the UI;
 these journeys observe the production construction and interaction boundaries instead.
+
+## The simulated location
+
+`simctl location set` hands its position over once. When another process in the simulator holds
+the location provider at that moment, Salah's request gets nothing and setup says that it could
+not get the location. Repeat the position instead, as `scripts/verify-ios.sh` does:
+
+```sh
+xcrun simctl location <simulator id> start --speed=0.01 --interval=1 \
+  21.4225,39.8262 21.4235,39.8262
+```
