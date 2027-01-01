@@ -49,7 +49,8 @@ can wait nearly two minutes to hear that the app is up and most of a minute for 
 but it gives up after 60 and 30 seconds. `IOSJourneyLimits` raises both to five minutes. An app that
 doesn't launch still fails.
 
-Without a network, or when Apple's search is down, the journeys that look for a city fail too. When
-setup or the search finds none, the failure quotes what the page says. When setup stays after
-**Start**, the log also says what the app opens when it's started again: Today if setup had been
-saved.
+Without a network, or when Apple's search is down, the journeys that look for a city fail too. A
+single search sometimes fails as well. When the page says that it could not search cities, the
+journey presses **Try again**, once per search, and the log says so. When setup or the search finds
+no city, the failure quotes what the page says. When setup stays after **Start**, the log also says
+what the app opens when it's started again: Today if setup had been saved.

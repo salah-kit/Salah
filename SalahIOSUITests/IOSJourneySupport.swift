@@ -361,6 +361,12 @@ extension XCTestCase {
     return requireCityResult(cityName, in: app)
   }
 
+  /// Waits for the city in the results of Apple's live search.
+  ///
+  /// A single search sometimes fails, for example when Apple's service refuses it. When the page
+  /// says that it could not search cities, which it says for any error, the journey presses Try
+  /// again, as a person would: once per search, and the log says so. A second error fails, like any
+  /// other message, another city or no answer.
   @MainActor
   @discardableResult
   func requireCityResult(_ cityName: String, in app: XCUIApplication) -> XCUIElement {
@@ -372,9 +378,24 @@ extension XCTestCase {
       ])
     ).firstMatch
     let problem = element("location.searchError", in: app)
+    let refusal = "Could not search cities. Check your connection and try again."
+    let refused = app.staticTexts.matching(
+      NSPredicate(format: "identifier == %@ AND label == %@", "location.searchError", refusal)
+    ).firstMatch
+
+    var story = "The page says: "
+    let deadline = Date().addingTimeInterval(45)
+    while !result.waitForExistence(timeout: 2), !refused.exists, Date() < deadline {}
+    if !result.exists, refused.exists {
+      XCTContext.runActivity(named: "The page says: \(refusal) Pressing Try again, once") { _ in
+        tap("location.retrySearch", in: app)
+      }
+      story = "First the page said: \(refusal) After Try again it says: "
+      _ = result.waitForExistence(timeout: 45)
+    }
     XCTAssertTrue(
-      result.exists || result.waitForExistence(timeout: 45),
-      "The real city search did not return \(cityName). The page says: "
+      result.exists,
+      "The real city search did not return \(cityName). \(story)"
         + "\(problem.exists ? problem.label : "nothing")\n\(app.debugDescription)")
     return result
   }
