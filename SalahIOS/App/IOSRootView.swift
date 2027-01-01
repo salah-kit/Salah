@@ -3,6 +3,7 @@ import SwiftUI
 /// One navigation owner per tab; settings paths also accept widget and notification links.
 struct IOSRootView: View {
   @State private var onboardingFlow = IOSOnboardingFlow()
+  @State private var setupClosings = 0
   @Environment(IOSAppStore.self) private var store
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -11,9 +12,10 @@ struct IOSRootView: View {
     // Keep the tabs mounted so finishing setup dismisses its entire navigation stack.
     appTabs
       .safeAreaInset(edge: .top) { if !needsSetup { persistenceBanner } }
-      .sheet(isPresented: Binding(get: { store.needsOnboarding }, set: { _ in })) {
+      .setupSheet(isNeeded: { store.needsOnboarding }, closings: $setupClosings) { close in
         let regular = horizontalSizeClass == .regular
-        IOSOnboardingView(presentation: regular ? .formSheet : .fullScreen, flow: onboardingFlow)
+        let presentation = regular ? IOSOnboardingPresentation.formSheet : .fullScreen
+        IOSOnboardingView(presentation: presentation, flow: onboardingFlow, close: close)
           .safeAreaInset(edge: .top) { persistenceBanner }
           .frame(
             idealWidth: regular ? 540 : nil, maxWidth: regular ? 540 : .infinity,

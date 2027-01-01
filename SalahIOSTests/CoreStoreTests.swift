@@ -28,6 +28,67 @@ struct CoreStoreTests {
     #expect(!flow.notificationDenied && flow.path.last == .step(.reminders))
   }
 
+  @Test func startClosesSetupOnceItIsFinished() {
+    let store = IOSAppStore(repository: CoreMemoryPreferences())
+    let flow = IOSOnboardingFlow()
+    flow.path = [.step(.ready)]
+    var closings = 0
+    flow.finish(in: store) { closings += 1 }
+    #expect(closings == 0 && flow.path == [.step(.location)], "There's no place to start with")
+    store.select(location: Self.makkah)
+    flow.finish(in: store) { closings += 1 }
+    #expect(closings == 1 && !store.needsOnboarding)
+  }
+
+  /// `Setup` isn't observable, so SwiftUI hears of no change here. A sheet that only waits to hear
+  /// of one stays, which looks like setup did in #89. This bundle has no window scene, and without
+  /// one UIKit never finishes opening a sheet. So the test looks at what the sheet is told, not at
+  /// the sheet closing. The journeys press Start on a real one.
+  @Test func closingSetupMakesItsSheetAskAgain() async throws {
+    final class Setup {
+      var isNeeded = true
+      var answer: Bool?
+      var close: (() -> Void)?
+
+      func ask() -> Bool {
+        answer = isNeeded
+        return isNeeded
+      }
+      func page(close: @escaping () -> Void) -> Color {
+        self.close = close
+        return .clear
+      }
+    }
+    struct Root: View {
+      let setup: Setup
+      @State private var closings = 0
+      var body: some View {
+        Color.clear.setupSheet(isNeeded: setup.ask, closings: $closings, setup: setup.page)
+      }
+    }
+    let setup = Setup()
+    let host = UIHostingController(rootView: Root(setup: setup))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+    window.rootViewController = host
+    window.isHidden = false
+    defer { window.isHidden = true }
+    /// The limit is for a sheet that never asks: an overloaded machine has needed 28 seconds for
+    /// less than this.
+    func eventually(_ condition: () -> Bool) async throws -> Bool {
+      let deadline = ContinuousClock.now.advanced(by: .seconds(60))
+      while !condition(), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(25))
+      }
+      return condition()
+    }
+
+    #expect(try await eventually { host.presentedViewController != nil && setup.close != nil })
+    setup.isNeeded = false
+    setup.close?()
+    #expect(
+      try await eventually { setup.answer == false }, "The sheet has to hear that setup is done")
+  }
+
   @Test func newSetupPresentationPicksUpNotificationPermissionGrantedBetweenDisplays() async throws
   {
     let store = IOSAppStore(repository: CoreMemoryPreferences())
@@ -46,7 +107,7 @@ struct CoreStoreTests {
 
     var appeared = false
     let host = UIHostingController(
-      rootView: IOSOnboardingView(presentation: .formSheet, flow: flow)
+      rootView: IOSOnboardingView(presentation: .formSheet, flow: flow, close: {})
         .environment(store).environment(IOSLocationService()).environment(notifications)
         .onAppear { appeared = true })
     // The standalone simulator test bundle has no UIWindowScene. Mounting in a window

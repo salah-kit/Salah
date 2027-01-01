@@ -179,6 +179,8 @@ All notable changes to this project are documented here. The format follows
   permissions or returning from Settings to enable notifications. Opening or closing iPhone Duo
   during setup keeps the current step and alert choice. Setup also picks up a permission granted while
   switching displays.
+- On iPhone and iPad, **Start** closes setup itself. Before the App Store release, setup's last page
+  sometimes stayed open until Salah was started again (#89).
 - On Mac, keep the selected city's name when an earlier translation finishes after a
   change of location or language. Allow macOS to ask permission to pause Music for a
   prayer alert.
