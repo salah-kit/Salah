@@ -50,6 +50,10 @@ three minutes for an answer about what it shows. It gives up after 60, 30 and th
 seconds. `IOSJourneyLimits` raises the first two to five minutes and the last to three times two. An
 app that doesn't launch or never answers still fails.
 
+Settings drops a touch while a page is still sliding in, and XCTest can call it idle by then. So
+where a tap in Settings or on a system alert has no effect within ten seconds, the permission
+journeys repeat it, twice at most. In Salah they never do: a tap without effect there is a failure.
+
 Without a network, or when Apple's search is down, the journeys that look for a city fail too. A
 single search sometimes fails as well. When the page says that it could not search cities, the
 journey presses **Try again**, once per search, and the log says so. When setup or the search finds
