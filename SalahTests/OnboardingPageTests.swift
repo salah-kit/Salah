@@ -87,6 +87,60 @@ struct OnboardingPageTests {
     #expect(try !click(2).isRepeatedPress(at: 110))
   }
 
+  /// The window takes its height from the page, and never the other way round. Each step is
+  /// done after a few passes of macOS's layout. A window and a page that size each other
+  /// take many more. In the running app they never stopped where the page's height ended on
+  /// half a point, in Arabic, Bengali and Persian, and macOS ended Salah.
+  @Test func theWindowSettlesAtOnceInEveryLanguage() async throws {
+    _ = NSApplication.shared
+    let passes = LayoutPasses()
+    defer { passes.stop() }
+    for language in AppLanguage.concreteCases {
+      // Each language starts without a place, not with the last one's.
+      let scratch = ScratchDefaults()
+      defer { withExtendedLifetime(scratch) {} }
+      let session = OnboardingSession.answered(
+        Preferences(defaults: scratch.defaults), language: language, usesCurrentLocation: false)
+      let window = AppLanguageScope.with(language) { OnboardingPresenter.makeWindow(for: session) }
+      // Layout passes only run for a window that's shown, so it's there and can't be seen.
+      window.alphaValue = 0
+      window.ignoresMouseEvents = true
+      window.center()
+      let centered = window.frame
+      passes.watch(window)
+      defer { window.orderOut(nil) }
+      window.orderFrontRegardless()
+      await passes.settle { passes.count > 0 }
+      #expect((1...4).contains(passes.count), "\(language) appears after \(passes.count) passes")
+      #expect(window.frame == centered, "\(language)")
+      while session.flow.page != .ready {
+        passes.reset()
+        await session.goOn()
+        await passes.settle { passes.count > 0 }
+        #expect(
+          (1...4).contains(passes.count),
+          "\(language) \(session.flow.page): \(passes.count) passes")
+      }
+      for words in [20, 0, 20] {
+        let before = try height(of: window)
+        passes.reset()
+        session.preferences.updateLocation(
+          latitude: 1, longitude: 1, city: "City", state: "State", country: "GB",
+          countryName: "A" + String(repeating: " Long Name", count: words),
+          timeZone: "Europe/London")
+        try await passes.settle {
+          let height = try height(of: window)
+          return try height != before && height == neededHeight(of: window)
+        }
+        #expect(
+          (1...4).contains(passes.count), "\(language), \(words) words: \(passes.count) passes")
+        #expect(try height(of: window) != before, "\(language), \(words) words")
+        #expect(try height(of: window) == neededHeight(of: window), "\(language), \(words) words")
+        #expect(window.frame.maxY == centered.maxY, "\(language), \(words) words")
+      }
+    }
+  }
+
   /// macOS may find the place while the welcome is open. A country whose name makes the
   /// Calculation page taller makes the window taller too.
   @Test func theWindowGrowsWithItsPage() async throws {
@@ -94,16 +148,26 @@ struct OnboardingPageTests {
     let session = makeSession(.english, usesCurrentLocation: false)
     let window = AppLanguageScope.with(.english) { OnboardingPresenter.makeWindow(for: session) }
     while session.flow.page != .calculation { await session.goOn() }
-    let content = try #require(window.contentViewController?.view)
-    let before = content.frame.height
+    let before = try height(of: window)
     session.preferences.updateLocation(
       latitude: 1, longitude: 1, city: "City", state: "State", country: "GB",
       countryName: String(repeating: "A Long Name ", count: 20), timeZone: "Europe/London")
-    for _ in 0..<50 where content.frame.height == before {
+    for _ in 0..<50 where try height(of: window) == before {
+      window.layoutIfNeeded()
       try await Task.sleep(for: .milliseconds(20))
     }
-    #expect(content.frame.height > before)
-    #expect(content.frame.height == content.fittingSize.height)
+    #expect(try height(of: window) > before)
+    #expect(try height(of: window) == neededHeight(of: window))
+  }
+
+  private func height(of window: NSWindow) throws -> CGFloat {
+    try #require(window.contentView).frame.height
+  }
+
+  /// What the page needs at the window's width, title bar included, in whole points.
+  private func neededHeight(of window: NSWindow) throws -> CGFloat {
+    let content = try #require(window.contentViewController as? any HostedContent)
+    return content.sizeThatFits(in: NSSize(width: 480, height: 0)).height.rounded(.up)
   }
 
   /// Welcome's pickers and the buttons need no more width than the window has for them,
@@ -272,6 +336,54 @@ struct OnboardingPageTests {
         #expect(!detail(method, language).contains("%"), "\(language) \(method)")
         #expect(!detail(method, language).isEmpty, "\(language) \(method)")
       }
+    }
+  }
+}
+
+private protocol HostedContent { @MainActor func sizeThatFits(in size: CGSize) -> CGSize }
+extension NSHostingController: HostedContent {}
+
+/// Counts how often macOS updates the constraints of one window.
+@MainActor
+private final class LayoutPasses {
+  private typealias Update = @convention(c) (AnyObject, Selector) -> Void
+  private let method: Method
+  private let original: IMP
+  private weak var window: NSWindow?
+  private(set) var count = 0
+
+  init() {
+    let selector = #selector(NSWindow.updateConstraintsIfNeeded)
+    method = class_getInstanceMethod(NSWindow.self, selector)!
+    original = method_getImplementation(method)
+    let update = unsafeBitCast(original, to: Update.self)
+    let counting: @convention(block) (AnyObject) -> Void = { [weak self] window in
+      MainActor.assumeIsolated { if let self, window === self.window { self.count += 1 } }
+      update(window, selector)
+    }
+    method_setImplementation(method, imp_implementationWithBlock(counting))
+  }
+
+  func stop() { method_setImplementation(method, original) }
+
+  func watch(_ window: NSWindow) {
+    self.window = window
+    count = 0
+  }
+
+  func reset() { count = 0 }
+
+  /// Returns once `isReady`, which a busy Mac may take seconds for, and no pass has come for
+  /// a moment.
+  func settle(once isReady: () throws -> Bool) async rethrows {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while try !isReady(), ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+    var last = -1
+    for _ in 0..<100 where last != count {
+      last = count
+      try? await Task.sleep(for: .milliseconds(40))
     }
   }
 }

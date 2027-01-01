@@ -100,10 +100,6 @@ final class OnboardingPresenter {
 
   /// The welcome's window, as tall as its tallest page.
   static func makeWindow(for session: OnboardingSession) -> NSWindow {
-    let view = OnboardingView(session: session)
-      .environment(\.locale, .app)
-      .environment(\.layoutDirection, Locale.app.preferredLayoutDirection)
-
     let window = NSWindow(
       contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
       backing: .buffered, defer: false)
@@ -113,16 +109,36 @@ final class OnboardingPresenter {
     window.isMovableByWindowBackground = true
     window.isReleasedWhenClosed = false
     // The content starts below the title bar, whose height the window adds as its safe area.
+    let view = OnboardingView(session: session) { [weak window] height in
+      // macOS may find the place while the welcome is open, and Calculation then names its
+      // country. The window follows after the layout pass that noticed, never during it.
+      DispatchQueue.main.async { if let window { fit(window, to: height) } }
+    }
+    .environment(\.locale, .app)
+    .environment(\.layoutDirection, Locale.app.preferredLayoutDirection)
     let content = NSHostingController(rootView: view)
-    // The window grows with its content: macOS may find the place while the welcome is open,
-    // and Calculation then names its country.
-    content.sizingOptions = .preferredContentSize
+    // The content never sizes the window by itself. A window is a whole number of points
+    // high. For a page of 515.5 points, as in Arabic, macOS went back and forth between 515
+    // and 516 until it ended Salah.
+    content.sizingOptions = []
     window.contentViewController = content
-    // Sized before it's centered: a window that grows afterwards grows downwards. The first
-    // layout adds the title bar's height.
-    window.setContentSize(content.view.fittingSize)
-    window.layoutIfNeeded()
+    // Sized before it's centered: a window that grows afterwards grows downwards.
+    window.setContentSize(NSSize(width: 480, height: 480))
+    let whole = content.sizeThatFits(in: NSSize(width: 480, height: 0)).height
+    fit(window, to: whole - content.view.safeAreaInsets.top)
     return window
+  }
+
+  /// Makes the window as tall as its content needs, in whole points, below its title bar. The
+  /// top edge stays where it is.
+  private static func fit(_ window: NSWindow, to height: CGFloat) {
+    let bar = window.frame.height - window.contentLayoutRect.height
+    let change = bar + height.rounded(.up) - window.frame.height
+    guard change != 0 else { return }
+    var frame = window.frame
+    frame.size.height += change
+    frame.origin.y -= change
+    window.setFrame(frame, display: true)
   }
 
   /// Makes `window` the welcome's: Salah's window waits for it, and closing it ends it early.

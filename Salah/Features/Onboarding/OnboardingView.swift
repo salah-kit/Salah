@@ -6,6 +6,9 @@ import SwiftUI
 /// macOS asks for the permissions itself.
 struct OnboardingView: View {
   var session: OnboardingSession
+  /// Gets the height the welcome needs, first and whenever it changes. It doesn't depend on
+  /// the window's height, so a window that follows it never changes it in turn.
+  var heightChanged: (CGFloat) -> Void = { _ in }
 
   @AccessibilityFocusState private var readTitle: OnboardingFlow.Page?
   @Environment(\.locale) private var locale
@@ -18,17 +21,15 @@ struct OnboardingView: View {
 
   var body: some View {
     VStack(spacing: 14) {
-      ZStack {
+      // The pages with a card, the tall ones, keep their symbol and title in one place.
+      // Welcome and Ready stand in the middle.
+      ZStack(alignment: session.flow.page.hasCard ? .top : .center) {
         // The pages not shown only lend their height: the window and its buttons stay where
         // they are from page to page.
         ForEach(session.flow.possiblePages.filter { $0 != session.flow.page }, id: \.self) {
           OnboardingPage(page: $0, session: session).hidden()
         }
         OnboardingPage(page: session.flow.page, session: session, readTitle: $readTitle)
-          // So do the symbol and the title of the pages with a card, the tall ones. Welcome
-          // and Ready stand in the middle.
-          .frame(
-            maxHeight: .infinity, alignment: session.flow.page.hasCard ? .top : .center)
       }
       if session.flow.pages.count > 1 { pageDots }
       OnboardingButtons(session: session).padding(.top, 10)
@@ -38,6 +39,9 @@ struct OnboardingView: View {
     .padding(.top, 17)
     .padding(.bottom, 25)
     .frame(width: 480)
+    .fixedSize(horizontal: false, vertical: true)
+    .onGeometryChange(for: CGFloat.self, of: \.size.height, action: heightChanged)
+    .frame(maxHeight: .infinity, alignment: .top)
     .disabled(session.isAsking)
     // VoiceOver stays on the button that was pressed, which says nothing about the new page.
     .onChange(of: session.flow.page) { readTitle = $1 }

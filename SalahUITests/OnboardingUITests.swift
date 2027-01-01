@@ -136,7 +136,7 @@ final class OnboardingUITests: XCTestCase {
   }
 
   /// Somebody new to Salah gets the pages that set it up, also where nothing is left to ask
-  /// macOS. Closed on the way, the welcome leaves Salah in the menu bar.
+  /// macOS. Closed on the way, the welcome leaves Salah running.
   @MainActor
   func testAFirstInstallHasPagesWithNothingToAsk() {
     let words = Words.english
@@ -153,8 +153,9 @@ final class OnboardingUITests: XCTestCase {
     assertPage(words.calculation, 3, of: 4, in: welcome, words)
     welcome.buttons[XCUIIdentifierCloseWindow].click()
     XCTAssertTrue(welcome.waitForNonExistence(timeout: 10), app.debugDescription)
-    XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 10))
     XCTAssertFalse(app.salahWindow.waitForExistence(timeout: 2), "Nothing else opens")
+    // Not its menu bar item: macOS hides the ones a full menu bar has no room for.
+    XCTAssertTrue([.runningBackground, .runningForeground].contains(app.state), "Salah runs on")
   }
 
   /// Return continues and ⌘[ goes back.
