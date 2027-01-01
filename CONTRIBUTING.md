@@ -136,6 +136,10 @@ Run the shared CI entry point from the repository root:
 # runs unit tests and real-app journeys on an iPhone simulator.
 bash scripts/verify-ios.sh
 
+# CI splits the iPhone's run in two: its core journeys, and everything else.
+bash scripts/verify-ios.sh core
+bash scripts/verify-ios.sh rest
+
 # Runs unit tests and the iPad journeys on an iPad simulator.
 SALAH_IOS_SIMULATOR_FAMILY=iPad bash scripts/verify-ios.sh
 
