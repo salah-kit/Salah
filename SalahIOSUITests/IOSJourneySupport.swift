@@ -1,5 +1,61 @@
 import XCTest
 
+/// Gives XCTest more time than its own limits, which it can run into on an overloaded machine.
+///
+/// XCTest learns that the app is up or gone, and gets its pictures, from the simulator's
+/// `testmanagerd`. Without CPU to spare that can take minutes while the app is fine: on GitHub's
+/// runners, XCTest heard of a launch up to 113 seconds after it had asked for it, and a picture
+/// was ready only after 46. XCTest gives up after 60 and 30 seconds, which ends the journey (#89).
+///
+/// This is the bundle's principal class (`NSPrincipalClass` in `Info.plist`): XCTest creates it
+/// when it loads the bundle, before any test runs.
+@objc(IOSJourneyLimits)
+nonisolated final class IOSJourneyLimits: NSObject {
+  /// What the next step may take. XCTest's own limit is 60 seconds.
+  @MainActor private static var stateLimit = 300.0
+
+  override init() {
+    super.init()
+    Self.setLimit("_XCTSetEventConfirmationTimeout", to: 300)  // for pictures and taps
+  }
+
+  /// Runs a step that ends when XCTest hears of the app's state.
+  ///
+  /// Before every tap XCTest waits just as long for an app that doesn't come to rest, so the limit
+  /// is raised for these steps only. Once a step has failed or taken all its time, the rest of the
+  /// run gets XCTest's own limit, or an app that doesn't launch or come to rest would cost five
+  /// minutes in every journey.
+  @MainActor
+  static func awaitState(_ step: () -> Void) {
+    let limit = stateLimit
+    setLimit("_XCTSetApplicationStateTimeout", to: limit)
+    stateLimit = 60  // and stays so when XCTest ends the test inside the step
+    let start = ContinuousClock.now
+    step()
+    if ContinuousClock.now - start < .seconds(limit) { stateLimit = limit }
+    setLimit("_XCTSetApplicationStateTimeout", to: 60)
+  }
+
+  /// XCTest has no public setting for them. Without these functions it keeps its own limits.
+  private static func setLimit(_ function: String, to seconds: Double) {
+    guard let address = dlsym(UnsafeMutableRawPointer(bitPattern: -2), function) else {
+      return print("IOSJourneyLimits: this XCTest has no \(function) and keeps its own limit")
+    }
+    unsafeBitCast(address, to: (@convention(c) (Double) -> Void).self)(seconds)
+  }
+}
+
+/// In this bundle these stand in for XCTest's methods of the same names, so every journey gets the
+/// longer limit without asking for it.
+extension XCUIApplication {
+  @nonobjc func launch() { IOSJourneyLimits.awaitState { self.XCUIAutomation::launch() } }
+  @nonobjc func activate() { IOSJourneyLimits.awaitState { self.XCUIAutomation::activate() } }
+  @nonobjc func terminate() { IOSJourneyLimits.awaitState { self.XCUIAutomation::terminate() } }
+}
+extension XCUISystem {
+  @nonobjc func open(_ url: URL) { IOSJourneyLimits.awaitState { self.XCUIAutomation::open(url) } }
+}
+
 /// Launches the real app with an isolated, durable preferences suite. Only the first
 /// launch resets it, so relaunch assertions read what the app saved. These launches use the
 /// Debug build's defaults-backed preferences; `IOSProductionJourneys` covers the App Group
