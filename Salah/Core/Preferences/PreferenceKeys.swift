@@ -39,6 +39,8 @@ extension Preferences {
     static let followsTimeOfDay = "salah.followsTimeOfDay"
     static let onboardingCompleted = "salah.onboardingCompleted"
     static let notificationPromptDeferred = "salah.notificationPromptDeferred"
+    /// Set at the first launch on a Mac, until its welcome is finished.
+    static let firstWelcomePending = "salah.firstWelcomePending"
     /// The retired widget theme's appearance, read once to carry an Always Dark or Always
     /// Light choice over to `appearance`. Only the custom theme drew it.
     static let retiredWidgetAppearance = "salah.widgetAppearance"

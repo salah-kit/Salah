@@ -13,12 +13,17 @@ struct OnboardingPresenterTests {
     _ preferences: Preferences, locationUndetermined: Bool, notificationsUndetermined: Bool,
     presence: PresenceCounter = PresenceCounter()
   ) -> OnboardingPresenter {
-    let coordinator = AppWindowCoordinator(
-      presence: presence, defaults: scratch.defaults, startOnboarding: { $0() })
-    return OnboardingPresenter(
-      preferences: preferences, coordinator: { coordinator },
-      locationUndetermined: { locationUndetermined },
-      notificationsUndetermined: { notificationsUndetermined })
+    .make(
+      preferences, defaults: scratch.defaults, locationUndetermined: locationUndetermined,
+      notificationsUndetermined: notificationsUndetermined, presence: presence)
+  }
+
+  /// A store that another version's welcome left unfinished.
+  private func updatedPreferences() -> Preferences {
+    for (key, value) in AppStore100.store(welcomeFinished: false) {
+      scratch.defaults.set(value, forKey: key)
+    }
+    return Preferences(defaults: scratch.defaults)
   }
 
   /// An unfinished welcome offers each feature macOS hasn't asked for.
@@ -34,10 +39,10 @@ struct OnboardingPresenterTests {
     #expect(!preferences.onboardingCompleted, "Showing it doesn't finish it")
   }
 
-  /// With nothing left to ask, as on a Mac that answered both, or after a city was chosen,
-  /// the welcome is marked done and doesn't show.
+  /// With nothing left to ask after an update, as on a Mac that answered both, or after a
+  /// city was chosen, the welcome is marked done and doesn't show.
   @Test func nothingLeftToAskMarksTheWelcomeDone() async {
-    let preferences = Preferences(defaults: scratch.defaults)
+    let preferences = updatedPreferences()
     preferences.useCurrentLocation = false
     let presenter = makePresenter(
       preferences, locationUndetermined: true, notificationsUndetermined: false)
@@ -116,15 +121,15 @@ struct OnboardingPresenterTests {
     let nextLaunch = makePresenter(
       Preferences(defaults: scratch.defaults), locationUndetermined: true,
       notificationsUndetermined: true)
-    var resumed = await nextLaunch.decide()
+    let resumed = await nextLaunch.decide()
     #expect(resumed?.offersLocation == false)
     #expect(resumed?.offersNotifications == true)
-    #expect(resumed?.advance() == nil)
-    #expect(resumed?.advance() == .location)
+    #expect(resumed?.setsUp == true)
+    #expect(preferences.awaitsCity, "The welcome still ends on the city search")
   }
 
   @Test func closingBeforeCitySearchKeepsTheLocationPaneForTheNextOpen() async {
-    let preferences = Preferences(defaults: scratch.defaults)
+    let preferences = updatedPreferences()
     let coordinator = AppWindowCoordinator(
       presence: PresenceCounter(), defaults: scratch.defaults, startOnboarding: { $0() })
     let presenter = OnboardingPresenter(
@@ -145,9 +150,8 @@ struct OnboardingPresenterTests {
     preferences.city = "Cairo"
     let presenter = makePresenter(
       preferences, locationUndetermined: true, notificationsUndetermined: true)
-    var flow = await presenter.decide()
-    #expect(flow?.advance() == nil)
-    #expect(flow?.advance() == .today)
+    #expect(await presenter.decide()?.choosesCity == false)
+    #expect(!preferences.awaitsCity)
   }
 
   @Test func resumingAfterNotNowStillSkipsNotifications() async {
@@ -179,16 +183,4 @@ private func makeWindow() -> NSWindow {
   window.isReleasedWhenClosed = false
   window.orderFront(nil)
   return window
-}
-
-@MainActor
-private final class PresenceCounter: AppPresenceControlling {
-  var presences: [AppLifecycle.Presence] = []
-  var bringForwards = 0
-
-  func setPresence(_ presence: AppLifecycle.Presence) {
-    if presences.last != presence { presences.append(presence) }
-  }
-  func bringForward() { bringForwards += 1 }
-  func terminate() {}
 }

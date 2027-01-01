@@ -15,6 +15,8 @@ nonisolated struct Baseline: Sendable, Hashable, Codable, CustomTestStringConver
     /// The medium widget in each time of day, and in the neutral sky when Salah doesn't
     /// follow the time of day.
     case phase
+    /// A page of the first launch's welcome, without the window's dots and buttons.
+    case welcome
   }
 
   enum Family: String, Sendable, Codable, CaseIterable { case small, medium, large, extraLarge }
@@ -23,13 +25,15 @@ nonisolated struct Baseline: Sendable, Hashable, Codable, CustomTestStringConver
 
   var surface: Surface
   var state: String
-  /// nil for the menu-bar dropdown.
+  /// nil for the menu-bar dropdown and the welcome.
   var family: Family?
   var language: Language
   var appearance: Appearance
 
   var path: String {
-    "\(surface.rawValue)/\(state)-\(family?.rawValue ?? "dropdown")-\(language.rawValue)-\(appearance.rawValue).png"
+    let shape = surface == .menu ? "dropdown" : family?.rawValue
+    let name = [state, shape, language.rawValue, appearance.rawValue].compactMap(\.self)
+    return "\(surface.rawValue)/\(name.joined(separator: "-")).png"
   }
 
   var testDescription: String { path }
@@ -39,14 +43,15 @@ nonisolated struct Baseline: Sendable, Hashable, Codable, CustomTestStringConver
   static let mainProcessLanguages = ["en-US"]
 
   /// The preferred languages of the process that renders this image. The menu-bar
-  /// dropdown runs in the app's own process, which the app gives its chosen language
-  /// (`AppLanguage.appleLanguagesOverride`), and Arabic gives text taller lines, so
-  /// the Arabic dropdown renders in an Arabic process (`-testLanguage ar`). English
+  /// dropdown and the welcome run in the app's own process, which the app gives its chosen
+  /// language (`AppLanguage.appleLanguagesOverride`), and Arabic gives text taller lines,
+  /// so in Arabic they render in an Arabic process (`-testLanguage ar`). English
   /// and French render the same in their own languages as under US English. The
   /// widget extension runs in the system's languages and the previews in Xcode's, so
   /// those render as on a Mac whose languages are US English.
   var processLanguages: [String] {
-    surface == .menu && language == .ar ? ["ar"] : Self.mainProcessLanguages
+    (surface == .menu || surface == .welcome) && language == .ar
+      ? ["ar"] : Self.mainProcessLanguages
   }
 }
 
@@ -123,6 +128,23 @@ nonisolated enum PreviewScenario: String, Sendable, CaseIterable {
   case idle, imminent, countUp, countUpEnded, since, tomorrow, silent, playing
 }
 
+/// The welcome's pages that set Salah up, as the baselines show them. Welcome itself has
+/// macOS's own pickers, which a render leaves out.
+nonisolated enum WelcomePage: String, Sendable, CaseIterable {
+  case notifications, reminders, calculation, ready, readyWithoutCity
+
+  /// What the page shows, for the index.
+  var specName: String {
+    switch self {
+    case .notifications: "What happens at prayer time, with Adhan chosen"
+    case .reminders: "The three moments an alert can come at"
+    case .calculation: "The suggested method, another one and the way to every setting"
+    case .ready: "The next prayer and the time until then"
+    case .readyWithoutCity: "The last page when there's still a city to choose"
+    }
+  }
+}
+
 nonisolated enum BaselineCatalog {
   /// The images this test process renders: those whose process languages are its own.
   static var forThisProcess: [Baseline] {
@@ -168,6 +190,13 @@ nonisolated enum BaselineCatalog {
           baselines.append(
             Baseline(
               surface: .phase, state: phase.rawValue, family: .medium, language: language,
+              appearance: appearance))
+        }
+        // One left-to-right language and one right-to-left: the other texts are unit tests.
+        for page in WelcomePage.allCases where language != .fr {
+          baselines.append(
+            Baseline(
+              surface: .welcome, state: page.rawValue, family: nil, language: language,
               appearance: appearance))
         }
       }

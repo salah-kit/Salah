@@ -1,23 +1,13 @@
-import AppKit
 import SalahUI
 import SwiftUI
 
-/// Welcome holds the setup choices. macOS handles location permission directly.
+/// The welcome's window: the page, the dots that say how far along it is, and the buttons.
+/// macOS asks for the permissions itself.
 struct OnboardingView: View {
-  @State var flow: OnboardingFlow
-  /// Asks macOS for the location, and returns once it has answered.
-  let allowLocation: @MainActor () async -> Void
-  /// Asks macOS to alert, and returns once it has answered.
-  let allowNotifications: @MainActor () async -> Bool
-  /// Choose a City… on Welcome.
-  let chooseCity: () -> Void
-  /// Not Now on Welcome.
-  let deferNotifications: () -> Void
-  /// The welcome is over; Salah's window opens on the destination.
-  let finish: (OnboardingFlow.Destination) -> Void
+  var session: OnboardingSession
 
-  @State private var isAsking = false
-  @State private var requestFailed = false
+  @AccessibilityFocusState private var readTitle: OnboardingFlow.Page?
+  @Environment(\.locale) private var locale
   @Environment(\.colorScheme) private var scheme
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -27,157 +17,101 @@ struct OnboardingView: View {
 
   var body: some View {
     VStack(spacing: 14) {
-      art
-      Text(title)
-        .accessibilityAddTraits(.isHeader)
-        .font(.system(size: 22))
-        .foregroundStyle(palette.labelPrimary.color)
-        .multilineTextAlignment(.center)
-        .frame(width: 400)
-        .fixedSize(horizontal: false, vertical: true)
-      Text(message)
-        .font(.body)
-        .foregroundStyle(palette.labelSecondary.color)
-        .multilineTextAlignment(.center)
-        .frame(width: 380)
-        .fixedSize(horizontal: false, vertical: true)
-      if flow.page == .welcome { choices }
-      if flow.showsNotificationPage { pageDots }
-      HStack(spacing: 10) {
-        if requestFailed {
-          Button("onboarding.notifications.notNow") {
-            deferNotifications()
-            advance()
-          }
-          .buttonStyle(.bordered)
-          .keyboardShortcut(.cancelAction)
+      ZStack {
+        // The pages not shown only lend their height: the window and its buttons stay where
+        // they are from page to page.
+        ForEach(session.flow.possiblePages.filter { $0 != session.flow.page }, id: \.self) {
+          OnboardingPage(page: $0, session: session).hidden()
         }
-        continueButton
+        OnboardingPage(page: session.flow.page, session: session, readTitle: $readTitle)
+          // So do the symbol and the title of the pages with a card, the tall ones. Welcome
+          // and Ready stand in the middle.
+          .frame(
+            maxHeight: .infinity, alignment: session.flow.page.hasCard ? .top : .center)
       }
-      .controlSize(.large)
-      .buttonBorderShape(.capsule)
-      .frame(maxWidth: .infinity, alignment: .trailing)
-      .padding(.top, 10)
+      if session.flow.pages.count > 1 { pageDots }
+      OnboardingButtons(session: session).padding(.top, 10)
     }
     .padding(.horizontal, 40)
     // The design's 16 and 24, plus the 1 pt its window border takes at each edge.
     .padding(.top, 17)
     .padding(.bottom, 25)
     .frame(width: 480)
-    .disabled(isAsking)
-  }
-
-  // MARK: Pieces
-
-  @ViewBuilder
-  private var art: some View {
-    switch flow.page {
-    case .welcome:
-      // The icon's art fills 96 pt: macOS draws it on 824 of the image's 1,024 points.
-      Image(nsImage: NSApp.applicationIconImage)
-        .resizable()
-        .frame(width: 96 * 1024 / 824, height: 96 * 1024 / 824)
-        .frame(width: 96, height: 96)
-        .accessibilityHidden(true)
-    case .notifications:
-      Image(systemName: "bell.fill")
-        .font(.system(size: 30))
-        .foregroundStyle(palette.accent.color)
-        .frame(width: 88, height: 88)
-        .background(Circle().fill(palette.accentSubtle.color))
-        .accessibilityHidden(true)
-    }
+    .disabled(session.isAsking)
+    // VoiceOver stays on the button that was pressed, which says nothing about the new page.
+    .onChange(of: session.flow.page) { readTitle = $1 }
   }
 
   private var pageDots: some View {
-    HStack(spacing: 6) {
-      ForEach([OnboardingFlow.Page.welcome, .notifications], id: \.self) { page in
+    let pages = session.flow.pages
+    return HStack(spacing: 6) {
+      ForEach(pages, id: \.self) { page in
         Circle()
-          .fill(
-            (page == flow.page ? palette.labelPrimary : palette.fillSecondary).color
-          )
+          .fill((page == session.flow.page ? palette.labelPrimary : palette.fillSecondary).color)
           .frame(width: 6, height: 6)
       }
     }
     .frame(height: 12, alignment: .bottom)
-    .accessibilityHidden(true)
+    .accessibilityElement(children: .ignore)
+    .accessibilityAddTraits(.isStaticText)
+    .accessibilityLabel(
+      String(
+        format: localizedString("onboarding.step", locale: locale), locale: locale,
+        Int64((pages.firstIndex(of: session.flow.page) ?? 0) + 1), Int64(pages.count))
+    )
+    .accessibilityIdentifier("onboarding.step")
   }
+}
 
-  private var choices: some View {
-    Form {
-      if flow.offersLocation {
-        Picker("settings.tab.location", selection: $flow.useCurrentLocation) {
-          Text("onboarding.location.chooseCity").tag(false)
-          Text("settings.location.current").tag(true)
-        }
+/// Back, and Continue until the last page's Start or Choose a City…. Not Now joins them when
+/// macOS couldn't be asked to post notifications.
+struct OnboardingButtons: View {
+  let session: OnboardingSession
+
+  @Environment(\.locale) private var locale
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  var body: some View {
+    HStack(spacing: 10) {
+      if session.flow.canGoBack {
+        Button(text("onboarding.back")) { session.goBack() }
+          .buttonStyle(.bordered)
+          .keyboardShortcut("[", modifiers: .command)
+          .accessibilityIdentifier("onboarding.back")
       }
-      if flow.offersNotifications {
-        Picker("settings.tab.notifications", selection: $flow.defersNotifications) {
-          Text("settings.notif.section.atPrayerTime").tag(false)
-          Text("onboarding.notifications.notNow").tag(true)
-        }
+      Spacer(minLength: 0)
+      if session.requestFailed {
+        Button(text("onboarding.notifications.notNow")) { session.skipNotifications() }
+          .buttonStyle(.bordered)
+          .keyboardShortcut(.cancelAction)
       }
+      continueButton
     }
-    .formStyle(.columns)
-    .pickerStyle(.segmented)
+    .controlSize(.large)
+    .buttonBorderShape(.capsule)
   }
 
   private var continueButton: some View {
-    Button(action: continueSetup) {
-      Text("onboarding.continue").foregroundStyle(palette.labelOnAccent.color)
+    let palette = SalahPalette(isDark: scheme == .dark, increasedContrast: contrast == .increased)
+    return Button {
+      Task { await session.goOn() }
+    } label: {
+      Text(verbatim: continueTitle).foregroundStyle(palette.labelOnAccent.color)
     }
     .buttonStyle(.borderedProminent)
     .tint(palette.accentFill.color)
     .keyboardShortcut(.defaultAction)
+    .accessibilityIdentifier("onboarding.continue")
   }
 
-  private func continueSetup() {
-    guard !isAsking else { return }
-    switch flow.page {
-    case .welcome:
-      if flow.choosesCity { chooseCity() }
-      if flow.defersNotifications { deferNotifications() }
-      if flow.requestsLocation {
-        ask {
-          await allowLocation()
-          return true
-        }
-      } else {
-        advance()
-      }
-    case .notifications:
-      ask(allowNotifications)
-    }
+  private var continueTitle: String {
+    guard session.flow.page == .ready else { return text("onboarding.continue") }
+    return session.needsCity
+      ? text("onboarding.location.chooseCity") : text("onboarding.ready.start")
   }
 
-  private func ask(_ request: @escaping @MainActor () async -> Bool) {
-    isAsking = true
-    requestFailed = false
-    Task {
-      let answered = await request()
-      isAsking = false
-      if answered { advance() } else { requestFailed = true }
-    }
-  }
-
-  private func advance() {
-    if let destination = flow.advance() { finish(destination) }
-  }
-
-  // MARK: Text
-
-  private var title: LocalizedStringKey {
-    switch flow.page {
-    case .welcome: "onboarding.welcome.title"
-    case .notifications: "onboarding.notifications.title"
-    }
-  }
-
-  private var message: LocalizedStringKey {
-    switch flow.page {
-    case .welcome: "onboarding.welcome.message"
-    case .notifications:
-      requestFailed ? "settings.notif.permission.error" : "onboarding.notifications.message"
-    }
+  private func text(_ key: String.LocalizationValue) -> String {
+    localizedString(key, locale: locale)
   }
 }

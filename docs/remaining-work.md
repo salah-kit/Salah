@@ -63,12 +63,6 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
 - [#82]: Xcode signs the UI tests' runner with a team's wildcard provisioning profile, which
   grants no App Group, so the two alert tests would have nothing to read on such a team.
 
-### After 1.0
-
-- [#98]: the Mac welcome asks only for the location and notifications. Add the iPhone's
-  choice of what happens at prayer time, its Reminders, Calculation and Ready steps, and
-  Back, in the release after 1.0.
-
 ### Not released
 
 A download outside the Mac App Store, signed with a Developer ID and notarized. It's the
@@ -210,6 +204,5 @@ Store record, and distribution signing covers its bundle identifiers,
 [#82]: https://github.com/salah-kit/Salah/issues/82
 [#86]: https://github.com/salah-kit/Salah/issues/86
 [#93]: https://github.com/salah-kit/Salah/issues/93
-[#98]: https://github.com/salah-kit/Salah/issues/98
 [#107]: https://github.com/salah-kit/Salah/issues/107
 [SalahKit#73]: https://github.com/salah-kit/SalahKit/issues/73

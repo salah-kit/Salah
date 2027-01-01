@@ -200,6 +200,9 @@ enum BaselinePipeline {
       let display = display(for: phase, language: baseline.language)
       pause = display.date
       content = AnyView(WidgetPreviewContainer(display: display, size: .medium))
+    case .welcome:
+      pause = BaselineWelcome.moment
+      content = BaselineWelcome.view(for: baseline)
     }
     return AnyView(
       content

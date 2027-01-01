@@ -5,8 +5,9 @@ import SwiftUI
 import Testing
 
 /// Renders every widget state, `WidgetPreviewContainer` scenario, widget family and
-/// the menu-bar dropdown, in English, Arabic and French, light and dark, and checks
-/// them against `Baselines/` (see its README for the inputs and the record command).
+/// the menu-bar dropdown, in English, Arabic and French, and the welcome's pages in English
+/// and Arabic, light and dark, and checks them against `Baselines/` (see its README for the
+/// inputs and the record command).
 @Suite("Visual baselines")
 struct VisualBaselineTests {
   init() { TestEnvironment.configure() }
@@ -61,7 +62,8 @@ struct VisualBaselineTests {
   }
 
   /// Each run renders its own share (`Baseline.processLanguages`): the main run
-  /// everything but the Arabic menu dropdown, the `-testLanguage ar` run only that.
+  /// everything but the Arabic menu dropdown and welcome, the `-testLanguage ar` run only
+  /// those.
   @Test(
     .enabled(if: BaselineMode.current.renders, BaselineMode.current.skipReason),
     .enabled(if: !BaselineCatalog.forThisProcess.isEmpty, BaselineCatalog.processSkipReason),
@@ -210,10 +212,11 @@ struct VisualBaselineTests {
     #expect(
       all.filter { $0.surface == .preview }.count == PreviewScenario.allCases.count * 4 * 3 * 2)
     #expect(all.filter { $0.surface == .phase }.count == SalahPhase.allCases.count * 3 * 2)
-    // Only the Arabic menu dropdown renders in the Arabic run.
+    #expect(all.filter { $0.surface == .welcome }.count == WelcomePage.allCases.count * 2 * 2)
+    // Only what the app itself shows renders in the Arabic run: the dropdown and the welcome.
     #expect(
       all.filter { $0.processLanguages == ["ar"] }
-        == all.filter { $0.surface == .menu && $0.language == .ar })
+        == all.filter { [.menu, .welcome].contains($0.surface) && $0.language == .ar })
     #expect(
       Set(all.map(\.processLanguages)) == [Baseline.mainProcessLanguages, ["ar"]])
   }

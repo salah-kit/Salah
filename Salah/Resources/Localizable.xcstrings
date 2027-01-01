@@ -2564,6 +2564,1064 @@
         }
       }
     },
+    "onboarding.alerts.adhan": {
+      "comment": "Welcome, what happens at prayer time: the adhan plays.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الأذان"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adhan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adhan"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اذان"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ezan"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اذان"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আজান"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azan"
+          }
+        }
+      }
+    },
+    "onboarding.alerts.adhan.detail": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يُشغَّل الأذان مع كل تنبيه"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The adhan plays with each alert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’adhan accompagne chaque alerte"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہر الرٹ کے ساتھ اذان چلتی ہے"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan diputar pada setiap pemberitahuan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Her uyarıyla ezan çalar"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "با هر هشدار اذان پخش می‌شود"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "প্রতিটি সতর্কতার সাথে আজান বাজে"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Azan dimainkan dengan setiap makluman"
+          }
+        }
+      }
+    },
+    "onboarding.alerts.notification": {
+      "comment": "Welcome, what happens at prayer time: a notification with the usual sound.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الإشعار"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notification"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اطلاع"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notifikasi"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bildirim"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اعلان"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "বিজ্ঞপ্তি"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pemberitahuan"
+          }
+        }
+      }
+    },
+    "onboarding.alerts.notification.detail": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "صوت التنبيه المعتاد، دون أذان"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The usual alert sound, no adhan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le son d’alerte habituel, sans adhan"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "معمول کی الرٹ آواز، اذان کے بغیر"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Suara pemberitahuan biasa, tanpa azan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Alışılmış uyarı sesi, ezan yok"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "صدای هشدار معمول، بدون اذان"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সাধারণ সতর্কতার শব্দ, আজান ছাড়া"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bunyi makluman biasa, tanpa azan"
+          }
+        }
+      }
+    },
+    "onboarding.alerts.silent": {
+      "comment": "Welcome, what happens at prayer time: nothing.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "صامت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silent"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Silencieux"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خاموش"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Senyap"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sessiz"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بی‌صدا"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নীরব"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Senyap"
+          }
+        }
+      }
+    },
+    "onboarding.alerts.silent.detail": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دون تنبيهات. اطّلع على المواقيت في تطبيق صلاة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No alerts. Check the times in Salah."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Aucune alerte. Consultez les horaires dans Salah."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئی الرٹ نہیں۔ اوقات Salah میں دیکھیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tanpa pemberitahuan. Lihat waktunya di Salah."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Uyarı yok. Vakitlere Salah’ta bakın."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بدون هشدار. اوقات را در Salah ببینید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "কোনো সতর্কতা নেই। সময়গুলো Salah-এ দেখুন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tiada makluman. Semak waktu dalam Salah."
+          }
+        }
+      }
+    },
+    "onboarding.back": {
+      "comment": "Returns to the welcome's previous page.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رجوع"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Retour"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "واپس"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kembali"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Geri"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بازگشت"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ফিরে যান"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kembali"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.all": {
+      "comment": "Opens the calculation and adjustment settings in a sheet.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "كل الطرق والتعديلات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All methods and adjustments"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Toutes les méthodes et tous les ajustements"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تمام طریقے اور تبدیلیاں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Semua metode dan penyesuaian"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tüm yöntemler ve düzeltmeler"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "همه روش‌ها و تنظیم‌ها"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সব পদ্ধতি ও সমন্বয়"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Semua kaedah dan pelarasan"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.fajrAngle": {
+      "comment": "A calculation method's Fajr angle, in degrees.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الفجر %@°"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fajr %@°"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fajr %@°"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فجر %@°"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Subuh %@°"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "İmsak %@°"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فجر %@°"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ফজর %@°"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Subuh %@°"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.fajrSeasonal": {
+      "comment": "Fajr of the Moonsighting Committee's method.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الفجر الموسمي"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seasonal Fajr"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fajr saisonnier"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "موسمی فجر"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Subuh musiman"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mevsimsel imsak"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فجر فصلی"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "মৌসুমি ফজর"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Subuh bermusim"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.ishaAngle": {
+      "comment": "A calculation method's Isha angle, in degrees.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "العشاء %@°"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isha %@°"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isha %@°"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عشاء %@°"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isya %@°"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Yatsı %@°"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عشا %@°"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "এশা %@°"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isyak %@°"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.ishaMinutes": {
+      "comment": "A calculation method's Isha, as minutes after Maghrib.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "العشاء بعد المغرب بـ%@ دقيقة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isha %@ min after Maghrib"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isha %@ min après Maghrib"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مغرب کے %@ منٹ بعد عشاء"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isya %@ mnt setelah Magrib"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Akşamdan %@ dk sonra yatsı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عشا %@ دقیقه پس از مغرب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "মাগরিবের %@ মিনিট পর এশা"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isyak %@ min selepas Maghrib"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.ishaSeasonal": {
+      "comment": "Isha of the Moonsighting Committee's method.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "العشاء الموسمي"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seasonal Isha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isha saisonnier"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "موسمی عشاء"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isya musiman"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mevsimsel yatsı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عشای فصلی"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "মৌসুমি এশা"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isyak bermusim"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.message.country": {
+      "comment": "The country, then the method Salah suggests for it.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الطريقة المقترحة في %@ هي %@. يمكنك تغيير الطريقة ومذهب حساب العصر وتعديل الدقائق في أي وقت."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For %@, %@ is suggested. You can change the method, the madhab for Asr and minute adjustments anytime."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pour %@, %@ est suggérée. Vous pouvez modifier la méthode, l’école juridique de l’Asr et les ajustements en minutes à tout moment."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کے لیے %@ تجویز کیا گیا ہے۔ آپ طریقہ، عصر کا مسلک اور منٹوں کی تبدیلیاں کسی بھی وقت بدل سکتے ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Untuk %@, %@ disarankan. Metode, mazhab Asar, dan penyesuaian menit dapat diubah kapan saja."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ için %@ önerilir. Yöntemi, ikindi mezhebini ve dakika düzeltmelerini istediğiniz zaman değiştirebilirsiniz."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "برای %@، %@ پیشنهاد می‌شود. هر زمان می‌توانید روش، مذهب عصر و تنظیم دقیقه‌ها را تغییر دهید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@-এর জন্য %@ প্রস্তাবিত। পদ্ধতি, আসরের মাজহাব ও মিনিটের সমন্বয় যেকোনো সময় বদলাতে পারবেন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Untuk %@, %@ disyorkan. Anda boleh menukar kaedah, mazhab Asar dan pelarasan minit pada bila-bila masa."
+          }
+        }
+      }
+    },
+    "onboarding.calculation.message.noPlace": {
+      "comment": "Shown while the city is still to be chosen or the location hasn't arrived yet.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يقترح تطبيق صلاة طريقة الحساب بعد تحديد موقعك. يمكنك تغيير الطريقة ومذهب حساب العصر وتعديل الدقائق في أي وقت."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salah suggests a method once your location is set. You can change the method, the madhab for Asr and minute adjustments anytime."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah suggère une méthode dès que votre lieu est défini. Vous pouvez modifier la méthode, l’école juridique de l’Asr et les ajustements en minutes à tout moment."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کا مقام طے ہوتے ہی Salah ایک طریقہ تجویز کرے گا۔ آپ طریقہ، عصر کا مسلک اور منٹوں کی تبدیلیاں کسی بھی وقت بدل سکتے ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah menyarankan metode setelah lokasi Anda ditentukan. Metode, mazhab Asar, dan penyesuaian menit dapat diubah kapan saja."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Konumunuz belirlenince Salah bir yöntem önerir. Yöntemi, ikindi mezhebini ve dakika düzeltmelerini istediğiniz zaman değiştirebilirsiniz."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پس از تعیین موقعیت شما، Salah روشی پیشنهاد می‌کند. هر زمان می‌توانید روش، مذهب عصر و تنظیم دقیقه‌ها را تغییر دهید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার অবস্থান ঠিক হলে Salah একটি পদ্ধতি প্রস্তাব করবে। পদ্ধতি, আসরের মাজহাব ও মিনিটের সমন্বয় যেকোনো সময় বদলাতে পারবেন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah mengesyorkan kaedah setelah lokasi anda ditetapkan. Anda boleh menukar kaedah, mazhab Asar dan pelarasan minit pada bila-bila masa."
+          }
+        }
+      }
+    },
+    "onboarding.calculation.message.place": {
+      "comment": "The method Salah suggests, when the place has no country.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الطريقة المقترحة لموقعك هي %@. يمكنك تغيير الطريقة ومذهب حساب العصر وتعديل الدقائق في أي وقت."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is suggested for your location. You can change the method, the madhab for Asr and minute adjustments anytime."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ est suggérée pour votre position. Vous pouvez modifier la méthode, l’école juridique de l’Asr et les ajustements en minutes à tout moment."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کے مقام کے لیے %@ تجویز کیا گیا ہے۔ آپ طریقہ، عصر کا مسلک اور منٹوں کی تبدیلیاں کسی بھی وقت بدل سکتے ہیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ disarankan untuk lokasi Anda. Metode, mazhab Asar, dan penyesuaian menit dapat diubah kapan saja."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Konumunuz için %@ önerilir. Yöntemi, ikindi mezhebini ve dakika düzeltmelerini istediğiniz zaman değiştirebilirsiniz."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ برای موقعیت شما پیشنهاد می‌شود. هر زمان می‌توانید روش، مذهب عصر و تنظیم دقیقه‌ها را تغییر دهید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার অবস্থানের জন্য %@ প্রস্তাবিত। পদ্ধতি, আসরের মাজহাব ও মিনিটের সমন্বয় যেকোনো সময় বদলাতে পারবেন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ disyorkan untuk lokasi anda. Anda boleh menukar kaedah, mazhab Asar dan pelarasan minit pada bila-bila masa."
+          }
+        }
+      }
+    },
+    "onboarding.calculation.suggested": {
+      "comment": "Badge beside the calculation method Salah suggests.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مقترحة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Suggéré"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تجویز کردہ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Disarankan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Önerilen"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پیشنهادی"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "প্রস্তাবিত"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Disyorkan"
+          }
+        }
+      }
+    },
+    "onboarding.calculation.title": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "طريقة حساب المواقيت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How times are calculated"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Comment les horaires sont calculés"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اوقات کا حساب کیسے ہوتا ہے"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cara menghitung waktu"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vakitler nasıl hesaplanır"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "روش محاسبه اوقات"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সময় কীভাবে গণনা করা হয়"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cara waktu dikira"
+          }
+        }
+      }
+    },
     "onboarding.continue": {
       "localizations": {
         "ar": {
@@ -2618,6 +3676,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Teruskan"
+          }
+        }
+      }
+    },
+    "onboarding.done": {
+      "comment": "Closes the sheet with every calculation setting.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Terminé"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مکمل"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Selesai"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bitti"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "انجام شد"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সম্পন্ন"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Selesai"
           }
         }
       }
@@ -2684,56 +3801,56 @@
       "localizations": {
         "ar": {
           "stringUnit": {
-            "state": "translated",
-            "value": "احصل على تنبيه بالأذان عند دخول الوقت، وتذكيرات لطيفة قبل الصلاة أو بعدها، للصلوات التي تختارها."
+            "state": "needs_review",
+            "value": "اختر ما يحدث عند دخول وقت الصلاة. يمكنك تغييره في أي وقت من الإعدادات."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get an alert at prayer time with the adhan, and gentle reminders before or after. You choose the prayers."
+            "value": "Choose what happens at prayer time. You can change it anytime in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Recevez une alerte à l’heure de la prière avec l’adhan, et de doux rappels avant ou après. Vous choisissez les prières."
+            "value": "Choisissez ce qui se passe à l’heure de la prière. Vous pouvez le modifier à tout moment dans Réglages."
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "نماز کے وقت اذان کے ساتھ الرٹ، اور پہلے یا بعد میں ہلکی یاد دہانیاں پائیں۔ نمازیں آپ چنتے ہیں۔"
+            "value": "منتخب کریں کہ نماز کے وقت کیا ہو۔ آپ اسے کسی بھی وقت ترتیبات میں بدل سکتے ہیں۔"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Dapatkan peringatan dengan azan saat waktu salat, serta pengingat lembut sebelum atau sesudahnya. Anda memilih salatnya."
+            "value": "Pilih apa yang terjadi saat waktu salat tiba. Anda dapat mengubahnya kapan saja di Pengaturan."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Namaz vaktinde ezanla bir uyarı, önce veya sonra nazik hatırlatıcılar alın. Namazları siz seçersiniz."
+            "value": "Namaz vaktinde ne olacağını seçin. Bunu istediğiniz zaman Ayarlar’dan değiştirebilirsiniz."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "در وقت نماز هشداری با اذان، و یادآوری‌های آرام پیش یا پس از آن دریافت کنید. نمازها را خودتان انتخاب می‌کنید."
+            "value": "انتخاب کنید هنگام وقت نماز چه اتفاقی بیفتد. هر زمان می‌توانید آن را در تنظیمات تغییر دهید."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "নামাজের সময় আজানসহ সতর্কতা এবং আগে বা পরে মৃদু অনুস্মারক পান। নামাজগুলো আপনিই বেছে নেন।"
+            "value": "নামাজের সময় কী হবে তা বেছে নিন। আপনি যেকোনো সময় সেটিংসে এটি বদলাতে পারবেন।"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Dapatkan amaran dengan azan pada waktu solat, serta peringatan lembut sebelum atau selepasnya. Anda pilih solatnya."
+            "value": "Pilih apa yang berlaku apabila masuk waktu solat. Anda boleh menukarnya bila-bila masa dalam Tetapan."
           }
         }
       }
@@ -2800,56 +3917,1049 @@
       "localizations": {
         "ar": {
           "stringUnit": {
-            "state": "translated",
-            "value": "اسمع الأذان عند كل صلاة"
+            "state": "needs_review",
+            "value": "كيف تريد أن ينبّهك تطبيق صلاة؟"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hear the adhan at each prayer"
+            "value": "How should Salah alert you?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Entendez l’adhan à chaque prière"
+            "value": "Comment Salah doit-il vous alerter ?"
           }
         },
         "ur": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "ہر نماز پر اذان سنیں"
+            "value": "Salah آپ کو کیسے خبردار کرے؟"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Dengarkan azan di setiap salat"
+            "value": "Bagaimana Salah memberi tahu Anda?"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Her namazda ezanı duyun"
+            "value": "Salah sizi nasıl uyarsın?"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "در هر نماز اذان را بشنوید"
+            "value": "Salah چگونه به شما هشدار دهد؟"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "প্রতিটি নামাজে আজান শুনুন"
+            "value": "Salah আপনাকে কীভাবে জানাবে?"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Dengar azan pada setiap solat"
+            "value": "Bagaimanakah Salah patut memaklumkan anda?"
+          }
+        }
+      }
+    },
+    "onboarding.ready.chooseCity.message": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اختر مدينتك لعرض مواقيت الصلاة فيها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your city to see its prayer times."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Choisissez votre ville pour voir ses horaires de prière."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے اوقات دیکھنے کے لیے اپنا شہر منتخب کریں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pilih kota Anda untuk melihat waktu salatnya."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz vakitlerini görmek için şehrinizi seçin."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "برای دیدن اوقات نماز، شهر خود را انتخاب کنید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সময় দেখতে আপনার শহর বেছে নিন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pilih bandar anda untuk melihat waktu solatnya."
+          }
+        }
+      }
+    },
+    "onboarding.ready.chooseCity.title": {
+      "comment": "The last page's title when the city is still to be chosen.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حُفظت إعداداتك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your settings are saved"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos réglages sont enregistrés"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی ترتیبات محفوظ ہیں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengaturan Anda tersimpan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ayarlarınız kaydedildi"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنظیمات شما ذخیره شد"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার সেটিংস সংরক্ষিত আছে"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tetapan anda disimpan"
+          }
+        }
+      }
+    },
+    "onboarding.ready.next": {
+      "comment": "The prayer, its time and how long until it: Next prayer: Asr at 3:35 PM, in 2:16.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الصلاة القادمة: %@ الساعة %@، بعد %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next prayer: %@ at %@, in %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Prochaine prière : %@ à %@, dans %@."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اگلی نماز: %@، %@ بجے، %@ میں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salat berikutnya: %@ pukul %@, dalam %@."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sonraki namaz: %@, saat %@, %@ sonra."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز بعدی: %@ ساعت %@، تا %@ دیگر."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "পরবর্তী নামাজ: %@, সময় %@, বাকি %@।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solat seterusnya: %@ pada %@, dalam %@."
+          }
+        }
+      }
+    },
+    "onboarding.ready.saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حُفظت إعداداتك. افتح تطبيق صلاة لعرض المواقيت المتاحة لموقعك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your settings are saved. Open Salah to see the times available for your location."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos réglages sont enregistrés. Ouvrez Salah pour voir les horaires disponibles pour votre lieu."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی ترتیبات محفوظ ہیں۔ اپنے مقام کے دستیاب اوقات دیکھنے کے لیے Salah کھولیں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengaturan Anda tersimpan. Buka Salah untuk melihat waktu yang tersedia di lokasi Anda."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ayarlarınız kaydedildi. Konumunuz için kullanılabilir vakitleri görmek üzere Salah’ı açın."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنظیمات شما ذخیره شد. برای دیدن اوقات موجود برای موقعیت خود Salah را باز کنید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার সেটিংস সংরক্ষিত আছে। অবস্থানের জন্য পাওয়া সময়সূচি দেখতে Salah খুলুন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Seting anda disimpan. Buka Salah untuk melihat waktu yang tersedia bagi lokasi anda."
+          }
+        }
+      }
+    },
+    "onboarding.ready.start": {
+      "comment": "Ends the welcome and opens Salah.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ابدأ"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Commencer"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "شروع کریں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mulai"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Başla"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "شروع"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "শুরু করুন"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mula"
+          }
+        }
+      }
+    },
+    "onboarding.ready.title": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "كل شيء جاهز"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re all set"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tout est prêt"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب تیار ہے"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Semua siap"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Hazırsınız"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "همه‌چیز آماده است"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "সব প্রস্তুত"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Semuanya sedia"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.after": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بعد الصلاة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the prayer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Après la prière"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے بعد"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sesudah salat"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namazdan sonra"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پس از نماز"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের পরে"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Selepas solat"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.after.detail": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تذكير بعد دخول الوقت بدقائق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A reminder minutes after it begins"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un rappel quelques minutes après son début"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "وقت شروع ہونے کے چند منٹ بعد یاد دہانی"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengingat beberapa menit setelah waktunya tiba"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vakit girdikten dakikalar sonra bir hatırlatıcı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یادآوری چند دقیقه پس از آغاز وقت"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "শুরুর কয়েক মিনিট পরে একটি অনুস্মারক"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan beberapa minit selepas masuk waktu"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.atTime": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عند دخول الوقت"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At prayer time"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "À l’heure de la prière"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کے وقت"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Saat waktu salat"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz vaktinde"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هنگام وقت نماز"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সময়ে"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pada waktu solat"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.atTime.chosen": {
+      "comment": "Shown after the page where the person chose what happens at prayer time.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "التنبيه الذي اخترته للتو"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The alert you just chose"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’alerte que vous venez de choisir"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "وہ الرٹ جو آپ نے ابھی منتخب کیا"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pemberitahuan yang baru saja Anda pilih"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Az önce seçtiğiniz uyarı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشداری که هم‌اکنون انتخاب کردید"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনি এইমাত্র যে সতর্কতা বেছে নিয়েছেন"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Makluman yang baru anda pilih"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.atTime.detail": {
+      "comment": "Shown when the person wasn't asked what happens at prayer time.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تنبيه لكل صلاة في وقتها"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An alert when it begins"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Une alerte à son début"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "وقت شروع ہونے پر الرٹ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pemberitahuan saat waktunya tiba"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vakit girince bir uyarı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشداری هنگام آغاز وقت"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "শুরু হওয়ার সময় একটি সতর্কতা"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Makluman apabila masuk waktu"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.before": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "قبل الصلاة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the prayer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Avant la prière"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز سے پہلے"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sebelum salat"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namazdan önce"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پیش از نماز"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের আগে"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sebelum solat"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.before.detail": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تذكير قبل دخول الوقت بدقائق"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A reminder minutes before it begins"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un rappel quelques minutes avant son début"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "وقت شروع ہونے سے چند منٹ پہلے یاد دہانی"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengingat beberapa menit sebelum waktunya tiba"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vakit girmeden dakikalar önce bir hatırlatıcı"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یادآوری چند دقیقه پیش از آغاز وقت"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "শুরুর কয়েক মিনিট আগে একটি অনুস্মারক"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan beberapa minit sebelum masuk waktu"
+          }
+        }
+      }
+    },
+    "onboarding.reminders.message": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "إلى جانب التنبيه عند دخول الوقت، يمكن لكل صلاة أن تذكّرك قبلها وبعدها، ولكلٍّ صوته."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each prayer can also remind you before it begins and after it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chaque prière peut aussi vous envoyer un rappel avant son début et après."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہر نماز اپنے وقت سے پہلے اور بعد میں بھی آپ کو یاد دلا سکتی ہے۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Setiap salat juga dapat mengingatkan Anda sebelum waktunya tiba dan sesudahnya."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Her namaz, vakti girmeden önce ve sonra da size hatırlatma yapabilir."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هر نماز می‌تواند پیش از آغاز و پس از آن نیز به شما یادآوری کند."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "প্রতিটি নামাজ শুরুর আগে ও পরে আপনাকে মনে করিয়ে দিতে পারে।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Setiap solat juga boleh mengingatkan anda sebelum masuk waktunya dan selepasnya."
+          }
+        }
+      }
+    },
+    "onboarding.reminders.settings": {
+      "comment": "Names the Notifications pane of Salah's window as settings.tab.notifications does.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اضبطها لكل صلاة من «التنبيهات» في الإعدادات."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set them for each prayer in Settings › Notifications."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Réglez-les pour chaque prière dans Réglages › Notifications."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "انہیں ہر نماز کے لیے ترتیبات › نوٹیفکیشنز میں مقرر کریں۔"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atur untuk setiap salat di Pengaturan › Notifikasi."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bunları her namaz için Ayarlar › Bildirimler’den ayarlayın."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آن‌ها را برای هر نماز در تنظیمات › اعلان‌ها تنظیم کنید."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "প্রতিটি নামাজের জন্য সেটিংস › বিজ্ঞপ্তি থেকে এগুলো ঠিক করুন।"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tetapkannya untuk setiap solat dalam Tetapan › Pemberitahuan."
+          }
+        }
+      }
+    },
+    "onboarding.reminders.title": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تذكير قبل الصلاة وبعدها"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders before and after"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rappels avant et après"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز سے پہلے اور بعد کی یاد دہانیاں"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pengingat sebelum dan sesudah"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Öncesinde ve sonrasında hatırlatıcılar"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یادآورهای پیش و پس از نماز"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আগে ও পরে অনুস্মারক"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan sebelum dan selepas"
+          }
+        }
+      }
+    },
+    "onboarding.step": {
+      "comment": "VoiceOver, for the dots: the page's place in the welcome.",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "الخطوة %lld من %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %lld of %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Étape %lld sur %lld"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مرحلہ %lld از %lld"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Langkah %lld dari %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Adım %lld / %lld"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مرحله %lld از %lld"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ধাপ %lld / %lld"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Langkah %lld daripada %lld"
           }
         }
       }

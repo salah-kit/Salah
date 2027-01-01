@@ -314,7 +314,16 @@ final class Preferences {
   /// Whether the first launch's welcome is behind us. Until then, Salah asks for neither
   /// location nor notifications by itself. The welcome handles both choices.
   var onboardingCompleted: Bool = false {
-    didSet { defaults.set(onboardingCompleted, forKey: Key.onboardingCompleted) }
+    didSet {
+      defaults.set(onboardingCompleted, forKey: Key.onboardingCompleted)
+      if onboardingCompleted { firstWelcomePending = false }
+    }
+  }
+
+  /// Whether Salah is new on this Mac and its first welcome isn't finished yet, however many
+  /// launches ago it opened. An update never sets it, and finishing the welcome ends it.
+  private(set) var firstWelcomePending: Bool = false {
+    didSet { defaults.set(firstWelcomePending, forKey: Key.firstWelcomePending) }
   }
 
   /// Whether the welcome's Not Now put off the notification prompt. Salah then doesn't ask
@@ -435,10 +444,22 @@ final class Preferences {
 
   // MARK: - Init
 
+  /// Whether a Salah has run with `defaults` before. Every version saves all its settings at
+  /// launch, so one of them being there is enough, readable or not. These three have no
+  /// registered default, which would be in an empty store too. Neither do launch arguments
+  /// say what a store holds: they stand in front of it, and the UI tests pass settings there.
+  private static func holdsSettings(_ defaults: UserDefaults) -> Bool {
+    let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+    return [Key.notificationSettings, Key.onboardingCompleted, Key.notificationPromptDeferred]
+      .contains { arguments[$0] == nil && defaults.object(forKey: $0) != nil }
+  }
+
   /// Loads every preference from `defaults`. The app uses `shared`; tests build
   /// their own instances over throwaway suites.
   init(defaults: UserDefaults) {
     self.defaults = defaults
+    // First of all: loading saves every setting, and then a new store looks like a used one.
+    if !Self.holdsSettings(defaults) { defaults.set(true, forKey: Key.firstWelcomePending) }
     registerDefaults()
 
     displayNextPrayer = defaults.bool(forKey: Key.displayNextPrayer)
@@ -508,6 +529,7 @@ final class Preferences {
 
     appearance = Self.loadAppearance(from: defaults)
     followsTimeOfDay = defaults.bool(forKey: Key.followsTimeOfDay)
+    firstWelcomePending = defaults.bool(forKey: Key.firstWelcomePending)
     onboardingCompleted = defaults.bool(forKey: Key.onboardingCompleted)
     notificationPromptDeferred = defaults.bool(forKey: Key.notificationPromptDeferred)
     Key.retiredWidgetTheme.forEach(defaults.removeObject(forKey:))

@@ -29,7 +29,7 @@ enum BaselineIndex {
     var baselines: [Entry]
   }
 
-  /// The main run, then the Arabic menu's run in an Arabic process.
+  /// The main run, then the Arabic menu's and welcome's run in an Arabic process.
   static let rerenderCommands = [
     "TEST_RUNNER_SALAH_RECORD_BASELINES=1 xcodebuild test -project Salah.xcodeproj -scheme Salah -destination 'platform=macOS' -only-testing:SalahTests/VisualBaselineTests CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=",
     "TEST_RUNNER_SALAH_RECORD_BASELINES=1 xcodebuild test -project Salah.xcodeproj -scheme Salah -destination 'platform=macOS' -only-testing:SalahTests/VisualBaselineTests -testLanguage ar CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=",
@@ -65,6 +65,9 @@ enum BaselineIndex {
       setup =
         baseline.state == "neutral"
         ? "idle, with the time of day off" : "idle, in the \(baseline.state) period"
+    case .welcome:
+      moment = BaselineWelcome.moment
+      setup = WelcomePage(rawValue: baseline.state)!.specName
     }
     return Entry(
       path: baseline.path, surface: baseline.surface.rawValue, state: baseline.state,
@@ -102,7 +105,7 @@ enum BaselineIndex {
     add("# Visual baselines")
     add()
     add(
-      "PNG renders of the app's widget faces and menu-bar dropdown, made by `VisualBaselineTests` in SalahTests. They were first recorded from the app before it moved onto SalahKit, and kept through the move: the faces now draw from SalahKit's schedule, state and formatting, and every image still matches the earlier render within the comparison below. The folder's `git log` shows every re-record. The same test writes this index along with the images: don't edit it by hand."
+      "PNG renders of the app's widget faces, menu-bar dropdown and welcome, made by `VisualBaselineTests` in SalahTests. The widget faces and the dropdown were first recorded from the app before it moved onto SalahKit, and kept through the move: the faces now draw from SalahKit's schedule, state and formatting, and every image still matches the earlier render within the comparison below. The folder's `git log` shows every re-record. The same test writes this index along with the images: don't edit it by hand."
     )
     add()
     add("## Re-render or check")
@@ -114,7 +117,7 @@ enum BaselineIndex {
     add("```")
     add()
     add(
-      "The first renders every image but the Arabic menu dropdown; the second, whose `-testLanguage ar` replaces the scheme's language pin, renders only the Arabic dropdown (below). Without the `TEST_RUNNER_SALAH_RECORD_BASELINES=1` prefix the same commands compare every render with its PNG, fail on any difference and leave the new render in `.baseline-failures/`. After a re-render, `git status SalahTests/Baselines` lists what changed."
+      "The first renders every image but the Arabic menu dropdown and welcome; the second, whose `-testLanguage ar` replaces the scheme's language pin, renders only those (below). Without the `TEST_RUNNER_SALAH_RECORD_BASELINES=1` prefix the same commands compare every render with its PNG, fail on any difference and leave the new render in `.baseline-failures/`. After a re-render, `git status SalahTests/Baselines` lists what changed."
     )
     add()
     add("## How they're rendered")
@@ -126,7 +129,7 @@ enum BaselineIndex {
       "- Each state at a fixed moment (below), with the process in the Asia/Riyadh time zone and the language set through the app's own language preference (English, Arabic, French). The setup face has no settings to take a language from: the extension shows it in the device's language, here US English, whatever the language set in the app."
     )
     add(
-      "- Each image renders in a process with fixed preferred languages, because with a tall script such as Arabic among them macOS gives system-font text taller lines in every language. The main run prefers US English only (the scheme's test arguments pass `-AppleLanguages (en-US)`; `environment.json` records the list): the widget faces as the extension shows them on a Mac whose languages are English, and the previews. The menu-bar dropdown runs in the app's own process, which the app gives its chosen language, so the Arabic dropdown renders in a second run preferring Arabic (`-testLanguage ar`); English and French render the same in their own languages as under US English. `index.json` lists each image's process languages."
+      "- Each image renders in a process with fixed preferred languages, because with a tall script such as Arabic among them macOS gives system-font text taller lines in every language. The main run prefers US English only (the scheme's test arguments pass `-AppleLanguages (en-US)`; `environment.json` records the list): the widget faces as the extension shows them on a Mac whose languages are English, and the previews. The menu-bar dropdown and the welcome run in the app's own process, which the app gives its chosen language, so in Arabic they render in a second run preferring Arabic (`-testLanguage ar`); English and French render the same in their own languages as under US English. `index.json` lists each image's process languages."
     )
     add(
       "- Light and dark through the `colorScheme` environment, with the sky of the time of day at each moment; the `phase` images show each time of day's sky, and the neutral one."
@@ -138,6 +141,9 @@ enum BaselineIndex {
       "- Widget faces render in `WidgetPreviewContainer` at normal desktop reference sizes (164×164, 344×164, 344×344 and 704×344 points), measured on Mac14,10 with macOS 27.0.1 ([#28](https://github.com/salah-kit/Salah/issues/28)). The extension uses its host's actual bounds, which can vary. The setup and stale (timeline expired) faces mirror the extension shell's message branches in that same reference container (`WidgetShellMessage` in the tests), since WidgetKit's container renders only in a widget host."
     )
     add("- The menu-bar dropdown is `MenuDropdownContent`, 300 points wide.")
+    add(
+      "- The welcome is `OnboardingPage`, as wide as its window, 480 points. The window's dots and buttons and the Welcome page are left out: macOS draws its own pickers and buttons only in a window."
+    )
     add(
       "- Compared pixel by pixel. A channel difference of up to \(PixelComparison.noiseFloor)/255 counts as equal, and up to \(PixelComparison.allowedOutliers) pixels per image may differ by more, none of them by more than \(PixelComparison.jitterCeiling)/255: antialiasing can shift a pixel or two by a few levels between processes, while a changed digit, glyph, diacritic, icon or color moves pixels far more. Recording keeps a PNG that still matches, so a re-render only rewrites real changes. Comparisons run only on the macOS major version in `environment.json`, because fonts and text rendering change between releases."
     )
@@ -187,6 +193,16 @@ enum BaselineIndex {
     add(
       "The medium widget in each time of day, from the fixture's idle setup half an hour or an hour into the period, and in the neutral sky with the time of day off. Files are `phase/<phase>-medium-<language>-<appearance>.png`: \(SalahPhase.allCases.map { "`\($0.rawValue)`" }.joined(separator: ", "))."
     )
+    add()
+    add("## The first launch's welcome: `welcome/`")
+    add()
+    add(
+      "The pages that set Salah up after the Welcome page, in English and Arabic, with the fixture's calculation settings at \(clock(BaselineWelcome.moment)). Files are `welcome/<page>-<en|ar>-<light|dark>.png`."
+    )
+    add()
+    add("| Page | Shows |")
+    add("|---|---|")
+    for page in WelcomePage.allCases { add("| `\(page.rawValue)` | \(page.specName) |") }
     add()
     add("## Count")
     add()

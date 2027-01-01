@@ -10,6 +10,12 @@ All notable changes to this project are documented here. The format follows
 
 - A **Renew prayer alerts** action in Shortcuts on iPhone and iPad. In a daily automation it
   keeps the alerts coming without opening Salah and without a widget.
+- The Mac's first launch goes on to set Salah up, as on the iPhone: choose **Adhan**,
+  **Notification** or **Silent** at prayer time, see the reminders before and after a
+  prayer, pick the calculation method, and finish on the next prayer. **Back** returns to a
+  page with its choice kept. The pages after the notifications show only on a Mac that's
+  new to Salah
+  ([#98](https://github.com/salah-kit/Salah/issues/98)).
 
 ### Changed
 
@@ -18,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- In Persian and Urdu, sentences in the Mac's welcome that begin with Salah's name start at
+  the right. The name stood at their other end.
 - Prayer alerts on iPhone and iPad keep coming without opening Salah: a Salah widget, an
   update of Salah, clearing an alert or background work schedules the next days. When none
   of them could, a notification before the alerts end offers **Renew Alerts**, which needs

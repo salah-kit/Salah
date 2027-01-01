@@ -16,8 +16,6 @@ final class OnboardingPresenter {
   private var closeObserver: (any NSObjectProtocol)?
   /// The welcome is ending through its buttons; a later close changes nothing.
   private var isFinishing = false
-  /// macOS refused the location: the welcome ends on the Location pane, to choose a city.
-  private var locationWasDenied = false
   private let preferences: Preferences
   private let coordinator: () -> AppWindowCoordinator
   /// Whether macOS hasn't asked for the location yet.
@@ -42,8 +40,8 @@ final class OnboardingPresenter {
       }
   }
 
-  /// Shows the welcome while it's unfinished and there's a permission to ask for; otherwise
-  /// calls `otherwise`, which opens Salah's window.
+  /// Shows the welcome while it's unfinished and there's something to ask or to set up;
+  /// otherwise calls `otherwise`, which opens Salah's window.
   func start(otherwise: @escaping @MainActor () -> Void) {
     guard Self.isForced(preferences) || !preferences.onboardingCompleted else {
       otherwise()
@@ -58,8 +56,8 @@ final class OnboardingPresenter {
     }
   }
 
-  /// The welcome to show, or nil when it's done. An unfinished welcome with nothing left to
-  /// ask, as on a Mac that answered both already, is marked done.
+  /// The welcome to show, or nil when it's done. After an update, an unfinished welcome with
+  /// nothing left to ask, as on a Mac that answered both already, is marked done.
   func decide() async -> OnboardingFlow? {
     let forced = Self.isForced(preferences)
     guard forced || !preferences.onboardingCompleted else { return nil }
@@ -68,36 +66,43 @@ final class OnboardingPresenter {
     let asksForNotifications =
       forced || (notificationsPending && !preferences.notificationPromptDeferred)
     // Setup may have closed after the city choice but before the search opened.
-    let resumesCitySearch = !forced && !preferences.useCurrentLocation && preferences.isDefaultPlace
-    if resumesCitySearch { coordinator().navigation.pane = .location }
-    guard
-      OnboardingFlow.isNeeded(
-        asksForLocation: asksForLocation, asksForNotifications: asksForNotifications)
-    else {
+    if !forced, preferences.awaitsCity { coordinator().navigation.pane = .location }
+    let flow = OnboardingFlow(
+      asksForLocation: asksForLocation, asksForNotifications: asksForNotifications,
+      // Who walks through the pages that set Salah up: only somebody new to it.
+      setsUp: forced || preferences.firstWelcomePending)
+    guard flow.isNeeded else {
       preferences.onboardingCompleted = true
       return nil
     }
-    return OnboardingFlow(
-      asksForLocation: asksForLocation, asksForNotifications: asksForNotifications,
-      resumesCitySearch: resumesCitySearch)
+    return flow
   }
 
   // MARK: - Window
 
   private func present(_ flow: OnboardingFlow) {
-    let view = OnboardingView(
-      flow: flow,
-      allowLocation: { [weak self] in await self?.requestLocation() },
-      allowNotifications: { [preferences] in
+    let session = OnboardingSession(
+      flow: flow, preferences: preferences,
+      askForLocation: { [weak self] in await self?.requestLocation() ?? false },
+      askForNotifications: { [preferences] in
         if Self.withoutPrompts(preferences) { return true }
         return await Self.requestNotifications(using: Self.notificationCenter)
       },
       chooseCity: { [weak self] in self?.choseCity() },
-      deferNotifications: { [weak self] in self?.preferences.notificationPromptDeferred = true },
-      finish: { [weak self] destination in self?.finish(at: destination) }
-    )
-    .environment(\.locale, .app)
-    .environment(\.layoutDirection, Locale.app.preferredLayoutDirection)
+      finish: { [weak self] destination in self?.finish(at: destination) })
+    let window = Self.makeWindow(for: session)
+    window.center()
+    adopt(window)
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+    AppLog.lifecycle.notice("onboarding shown")
+  }
+
+  /// The welcome's window, as tall as its tallest page.
+  static func makeWindow(for session: OnboardingSession) -> NSWindow {
+    let view = OnboardingView(session: session)
+      .environment(\.locale, .app)
+      .environment(\.layoutDirection, Locale.app.preferredLayoutDirection)
 
     let window = NSWindow(
       contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -109,14 +114,13 @@ final class OnboardingPresenter {
     window.isReleasedWhenClosed = false
     // The content starts below the title bar, whose height the window adds as its safe area.
     let content = NSHostingController(rootView: view)
+    // The window grows with its content: macOS may find the place while the welcome is open,
+    // and Calculation then names its country.
+    content.sizingOptions = .preferredContentSize
     window.contentViewController = content
     // Sized before it's centered: a window centered at no size grows from the middle.
     window.setContentSize(content.view.fittingSize)
-    window.center()
-    adopt(window)
-    NSApp.activate()
-    window.makeKeyAndOrderFront(nil)
-    AppLog.lifecycle.notice("onboarding shown")
+    return window
   }
 
   /// Makes `window` the welcome's: Salah's window waits for it, and closing it ends it early.
@@ -137,8 +141,7 @@ final class OnboardingPresenter {
     // Closed while macOS was asking: nothing more opens.
     guard window != nil, !isFinishing else { return }
     isFinishing = true
-    let pane = OnboardingFlow.complete(
-      at: destination, locationWasDenied: locationWasDenied, preferences: preferences)
+    let pane = OnboardingFlow.complete(at: destination, preferences: preferences)
     coordinator().endOnboarding()
     coordinator().open(pane)
   }
@@ -152,7 +155,7 @@ final class OnboardingPresenter {
 
   /// Closing the welcome early leaves it unfinished: Salah stays in the menu bar and asks for
   /// nothing on its own. The welcome shows again the first time Salah opens in a later run
-  /// (`AppWindowCoordinator.open`), while there's still a permission to ask for.
+  /// (`AppWindowCoordinator.open`), while there's still something to ask or to set up.
   private func windowWillClose() {
     if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
     closeObserver = nil
@@ -161,12 +164,15 @@ final class OnboardingPresenter {
 
   // MARK: - Permissions
 
-  private func requestLocation() async {
-    if Self.withoutPrompts(preferences) { return }
+  /// Asks for the location, and returns whether Salah may use it. It follows the location
+  /// from here on, and no longer waits for a city chosen on an earlier pass.
+  private func requestLocation() async -> Bool {
+    if Self.withoutPrompts(preferences) { return true }
     preferences.useCurrentLocation = true
+    coordinator().navigation.pane = .today
     await LocationPermission().request()
     let status = CLLocationManager().authorizationStatus
-    locationWasDenied = status == .denied || status == .restricted
+    return status != .denied && status != .restricted
   }
 
   static func requestNotifications(using center: any PrayerNotificationCenter) async -> Bool {

@@ -1251,6 +1251,66 @@
       "surface" : "phase"
     },
     {
+      "appearance" : "light",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/notifications-en-light.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "What happens at prayer time, with Adhan chosen",
+      "state" : "notifications",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/reminders-en-light.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The three moments an alert can come at",
+      "state" : "reminders",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/calculation-en-light.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The suggested method, another one and the way to every setting",
+      "state" : "calculation",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/ready-en-light.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The next prayer and the time until then",
+      "state" : "ready",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/readyWithoutCity-en-light.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The last page when there's still a city to choose",
+      "state" : "readyWithoutCity",
+      "surface" : "welcome"
+    },
+    {
       "appearance" : "dark",
       "family" : "small",
       "language" : "en",
@@ -2499,6 +2559,66 @@
       "setup" : "idle, with the time of day off",
       "state" : "neutral",
       "surface" : "phase"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/notifications-en-dark.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "What happens at prayer time, with Adhan chosen",
+      "state" : "notifications",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/reminders-en-dark.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The three moments an alert can come at",
+      "state" : "reminders",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/calculation-en-dark.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The suggested method, another one and the way to every setting",
+      "state" : "calculation",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/ready-en-dark.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The next prayer and the time until then",
+      "state" : "ready",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "en",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/readyWithoutCity-en-dark.png",
+      "processLanguages" : [
+        "en-US"
+      ],
+      "setup" : "The last page when there's still a city to choose",
+      "state" : "readyWithoutCity",
+      "surface" : "welcome"
     },
     {
       "appearance" : "light",
@@ -3751,6 +3871,66 @@
       "surface" : "phase"
     },
     {
+      "appearance" : "light",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/notifications-ar-light.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "What happens at prayer time, with Adhan chosen",
+      "state" : "notifications",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/reminders-ar-light.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The three moments an alert can come at",
+      "state" : "reminders",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/calculation-ar-light.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The suggested method, another one and the way to every setting",
+      "state" : "calculation",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/ready-ar-light.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The next prayer and the time until then",
+      "state" : "ready",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "light",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/readyWithoutCity-ar-light.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The last page when there's still a city to choose",
+      "state" : "readyWithoutCity",
+      "surface" : "welcome"
+    },
+    {
       "appearance" : "dark",
       "family" : "small",
       "language" : "ar",
@@ -4999,6 +5179,66 @@
       "setup" : "idle, with the time of day off",
       "state" : "neutral",
       "surface" : "phase"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/notifications-ar-dark.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "What happens at prayer time, with Adhan chosen",
+      "state" : "notifications",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/reminders-ar-dark.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The three moments an alert can come at",
+      "state" : "reminders",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/calculation-ar-dark.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The suggested method, another one and the way to every setting",
+      "state" : "calculation",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/ready-ar-dark.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The next prayer and the time until then",
+      "state" : "ready",
+      "surface" : "welcome"
+    },
+    {
+      "appearance" : "dark",
+      "language" : "ar",
+      "moment" : "2026-06-02T13:19:00+03:00",
+      "path" : "welcome/readyWithoutCity-ar-dark.png",
+      "processLanguages" : [
+        "ar"
+      ],
+      "setup" : "The last page when there's still a city to choose",
+      "state" : "readyWithoutCity",
+      "surface" : "welcome"
     },
     {
       "appearance" : "light",
