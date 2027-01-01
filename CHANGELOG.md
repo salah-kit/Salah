@@ -159,6 +159,17 @@ All notable changes to this project are documented here. The format follows
 - Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
   are being scheduled.
 - A background refresh on iPhone and iPad ends only once the alerts are scheduled.
+- On Mac, VoiceOver says amounts and durations in words ([#17](https://github.com/salah-kit/Salah/issues/17)).
+  The steppers in Adjustments and Notifications say "minus 5 minutes" instead of a bare
+  number, the dropdown and Today spell out how long each prayer is away and how early its
+  reminder comes, and the menu bar preview says what the menu bar item says.
+- On Mac, VoiceOver reads Today in the order it's seen: the next prayer, the day's prayers,
+  then the note with its button.
+- On Mac, the prayer picker in Notifications has its name for VoiceOver again, which it lost
+  when it moved into the section's header. It also says which prayers have their alert off,
+  and in Arabic VoiceOver goes through it from Fajr to Jumu'ah.
+- On iPhone, iPad and Apple TV, VoiceOver says the minus of an earlier prayer time or Hijri
+  date. In most languages "−5 minutes" sounded like "5 minutes".
 - The Mac window title follows the selected language immediately. Settings switches with
   descriptions are centered beside both lines of text.
 - On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.
