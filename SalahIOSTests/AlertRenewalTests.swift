@@ -662,6 +662,8 @@ import WidgetKit
       #expect(
         phone.center.addedPlaces.filter { $0 == "Makkah" }.count <= (afterTheCall ? 0 : 1),
         "Call \(moment)")
+      // Nor could it bring back the button's new language.
+      #expect(!phone.center.declaredButtons.contains("Renew Alerts"), "Call \(moment)")
       #expect(try await phone.center.contents == phone.wanted(), "Call \(moment)")
     }
     // Its reads, the alerts of those hours and the notices.
@@ -1387,8 +1389,28 @@ import WidgetKit
       await phone.renewal.renewIfDue()
       let isThere = phone.center.shown(IOSLastCall.identifier) != nil
       #expect(isThere == happened, "Suspended after call \(moment)")
+      // Set again, iOS would keep it for the same day of the next month.
+      if happened { #expect(phone.center.lastCallDate == nil, "Suspended after call \(moment)") }
     }
     #expect(moment > 10)
+  }
+
+  /// A widget's renewal puts a last call first, for an alert that's due soon. iOS turns that alert
+  /// away, and now it's too late to say that the alerts are about to stop. So the renewal takes its
+  /// own last call back.
+  @Test func aRenewalTakesBackItsOwnLastCall() async throws {
+    let phone = try Phone(Self.settings[0], opened: Self.openings[1])
+    let next = try #require(try phone.enabledAlerts(days: 1).first)
+    #expect(next.fireDate.timeIntervalSince(phone.opened) < 3 * 3_600)
+    phone.center.refuses = phone.identifier(next)
+    var wasPut = false
+    phone.center.afterCall = { @MainActor _ in
+      if phone.center.lastCallDate != nil { wasPut = true }
+    }
+    await phone.renewal.renewIfDue()
+    #expect(wasPut)
+    #expect(!phone.alerts.isEmpty)
+    #expect(phone.center.lastCallDate == nil)
   }
 
   /// At home, the last call arrives while iOS has suspended a renewal that has just read what iOS
@@ -1736,13 +1758,15 @@ import WidgetKit
     #expect(phone.alerts.isEmpty)
   }
 
-  /// The way back counts at once: Salah was opened on the journey and found the new place.
+  /// The way back counts at once: Salah was opened on the journey and found the new place. So does
+  /// the same journey once more in that week, after Salah was opened at home.
   @Test func theWayBackIsAJourneyToo() async throws {
     let phone = try Phone(Self.settings[3], opened: Self.openings[1])
     phone.saved.update { $0.preferences.useCurrentLocation = true }
     await phone.openSalah()
-    let home = phone.deviceTimeZone.now
-    phone.deviceTimeZone.now = try #require(TimeZone(identifier: "Europe/London"))
+    let (home, atHome) = (phone.deviceTimeZone.now, phone.preferences)
+    let london = try #require(TimeZone(identifier: "Europe/London"))
+    phone.deviceTimeZone.now = london
     await phone.renewal.renewIfDue()
     let there = try #require(phone.center.shown(IOSTripNotice.identifier))
     #expect(there.title == "Your prayer alerts are still for Makkah")
@@ -1754,6 +1778,14 @@ import WidgetKit
     await phone.renewal.renewIfDue()
     let back = try #require(phone.center.shown(IOSTripNotice.identifier))
     #expect(back.title == "Your prayer alerts are still for London")
+    phone.saved.update { $0.preferences = atHome }
+    await phone.openSalah()
+    #expect(phone.center.shown(IOSTripNotice.identifier) == nil)
+    phone.pass(hours: 24)
+    phone.deviceTimeZone.now = london
+    await phone.renewal.renewIfDue()
+    let again = try #require(phone.center.shown(IOSTripNotice.identifier))
+    #expect(again.title == "Your prayer alerts are still for Makkah")
   }
 
   /// The notice goes once it's no longer true: back home, and when the person turns every alert
@@ -2466,6 +2498,7 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   private var lastCall: Int?
   private var writes = 0
   private var places: [String] = []
+  private var titles: [String] = []
   private var before: (@MainActor (Int) async -> Void)?
   private var after: (@MainActor (Int) async -> Void)?
   private var lowers = false
@@ -2542,10 +2575,13 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   var changes: Int { lock.withLock { writes } }
   /// The places named by the alerts added so far.
   var addedPlaces: [String] { lock.withLock { places } }
+  /// The titles of the buttons declared so far.
+  var declaredButtons: [String] { lock.withLock { titles } }
   func forgetChanges() {
     lock.withLock {
       writes = 0
       places = []
+      titles = []
     }
   }
   /// What each pending alert says, and when. For the last notice also whose alerts it says are
@@ -2702,7 +2738,10 @@ nonisolated private final class PhoneNotificationCenter: IOSNotificationCenter,
   }
   func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool { true }
   func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
-    lock.withLock { declared = categories }
+    lock.withLock {
+      declared = categories
+      titles += categories.flatMap(\.actions).map(\.title)
+    }
   }
 }
 
