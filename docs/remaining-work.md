@@ -88,6 +88,8 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
     with the widget's alerts still Time Sensitive and playing the chosen sounds;
   - Renew Alerts in the notification before the alerts end, on a locked iPhone, after Salah
     was swiped away, and on a paired watch;
+  - Salah's action in a daily automation in Shortcuts, while the iPhone is locked and Salah
+    was swiped away;
   - widgets, Live Activities and the Dynamic Island at a real prayer boundary.
 - [#28]: StandBy's real widget size.
 - [#93]: the widget gallery and a newly placed widget, a language change reaching the widgets,

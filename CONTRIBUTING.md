@@ -232,9 +232,9 @@ starts from an explicit app action and uses the background audio mode to continu
 the app leaves the foreground. The optional du'a uses speech synthesis after a built-in
 or imported adhan and lasts at most two minutes. Shared playback and external Stop
 controls cover the whole session, up to thirty-two minutes including the du'a.
-A widget's timelines, an update of the app, a cleared alert, Renew Alerts in a notification
-and background work renew the scheduled alerts; the system controls when widgets and
-background work run.
+A widget's timelines, an update of the app, a cleared alert, Renew Alerts in a notification,
+an automation in Shortcuts and background work renew the scheduled alerts; the system
+controls when widgets and background work run.
 
 ### tvOS
 

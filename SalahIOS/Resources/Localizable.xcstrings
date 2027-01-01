@@ -13572,6 +13572,65 @@
         }
       }
     },
+    "Renew prayer alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تجديد تنبيهات الصلاة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "নামাজের সতর্কতা নবায়ন করুন"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renew prayer alerts"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تمدید هشدارهای نماز"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Renouveler les alertes de prière"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perbarui peringatan salat"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perbaharui peringatan solat"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz uyarılarını yenile"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نماز کی تنبیہات کی تجدید کریں"
+          }
+        }
+      }
+    },
     "Rule": {
       "extractionState": "manual",
       "localizations": {
@@ -14040,6 +14099,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ تک مقرر ہیں۔ Salah اگلے دن خود شامل کرتا ہے، اور نہ کر سکے تو آپ کو بتاتا ہے۔"
+          }
+        }
+      }
+    },
+    "Schedules the alerts of the next days without opening Salah.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "يجدول تنبيهات الأيام التالية من دون فتح تطبيق صلاة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah না খুলেই পরের দিনগুলোর সতর্কতা নির্ধারণ করে।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedules the alerts of the next days without opening Salah."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشدارهای روزهای بعد را بدون باز کردن Salah زمان‌بندی می‌کند."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Programme les alertes des jours suivants sans ouvrir Salah."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Menjadwalkan peringatan hari-hari berikutnya tanpa membuka Salah."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Menjadualkan peringatan hari-hari seterusnya tanpa membuka Salah."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah’ı açmadan sonraki günlerin uyarılarını zamanlar."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Salah کھولے بغیر اگلے دنوں کی تنبیہات مقرر کرتا ہے۔"
           }
         }
       }

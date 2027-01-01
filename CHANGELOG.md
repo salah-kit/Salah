@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A **Renew prayer alerts** action in Shortcuts on iPhone and iPad. In a daily automation it
+  keeps the alerts coming without opening Salah and without a widget.
 - Open the privacy policy during location setup on iPhone and iPad. Read the policy
   and audio licenses on Apple Watch, including before the iPhone sends its settings.
 - Alternate built-in adhan recording (`Adhan 2 · Ahmed Khalaf`, CC BY 4.0) alongside the

@@ -82,6 +82,9 @@ one renews them:
   notification category that asks for this, so it works after an update nobody has opened.
 - [`IOSBackgroundWork`](../SalahIOS/App/IOSBackgroundWork.swift) asks iOS for a refresh
   and a processing task. iOS determines whether and when they run.
+- A daily automation in Shortcuts can run
+  [`IOSRenewAlertsIntent`](../SalahIOS/App/IOSRenewAlertsIntent.swift), which needs neither a
+  widget nor Background App Refresh.
 - Any other background start, such as a control or the watch's request.
 
 One case needs the person: Salah follows their location, and the device now keeps another

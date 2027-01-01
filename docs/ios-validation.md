@@ -81,11 +81,12 @@ Keep the build's commit and OS version with any reported native-host evidence.
 - iOS holds 64 pending notifications for an app. How many days they cover depends on the
   enabled alerts: twelve with prayer times alone, and with reminders before and after every
   prayer seven for the prayer times and about two and a half for the reminders. Opening the
-  app, a widget's next timeline, an update of the app, clearing an alert and background work
-  renew them. iOS decides when widgets and background work run, and reports one cleared
-  alert but not Clear All, so there is no promise of indefinite delivery without opening the
-  app. When nothing has renewed the alerts and they are about to end, a notification offers
-  to renew them, and another one follows a day after the last alert.
+  app, a widget's next timeline, an update of the app, clearing an alert, an automation in
+  Shortcuts and background work renew them. iOS decides when widgets and background work run,
+  and reports one cleared alert but not Clear All, so there is no promise of indefinite
+  delivery without opening the app. When nothing has renewed the alerts and they are about to
+  end, a notification offers to renew them, and another one follows a day after the last
+  alert.
 - With the current location on, Salah finds a new place only while it's open. After a
   journey to a place with another local time, nothing else prolongs the old place's alerts,
   and a notification says so. Where the local time is the same, they go on, and each names

@@ -90,7 +90,8 @@ alert_log() {
     --predicate "subsystem == \"$1\" && category == \"alerts\"" 2>/dev/null || true
 }
 
-# Waits until a process has installed all the alerts iOS has room for.
+# Waits until a process has installed all the alerts iOS has room for. Three of its 64 places go
+# to the notices that come when nothing renews them.
 require_installation() {
   for _ in $(seq 1 30); do
     if alert_log "$1" "$2" | tee "$results/$3.log" | grep -q "Installed 61 alerts"; then
