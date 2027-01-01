@@ -1,7 +1,7 @@
 # iOS verification and remaining validation
 
-The iPhone and iPad app is available as Unreleased source. There is no iOS App Store
-listing or signed iOS download yet. Simulator builds need no paid developer membership;
+The iPhone and iPad app is on the [App Store](https://apps.apple.com/app/id6834423207).
+Simulator builds need no paid developer membership;
 [CONTRIBUTING](../CONTRIBUTING.md#ios-and-ipados) explains how to build and run them.
 
 ## Reproducible checks

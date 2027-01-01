@@ -1,7 +1,7 @@
 # tvOS verification and remaining validation
 
-The Apple TV app is available as Unreleased source. There is no App Store listing or
-signed download yet. Simulator builds need no paid developer membership;
+The Apple TV app is available as source and isn't in the App Store yet. Simulator builds
+need no paid developer membership;
 [CONTRIBUTING](../CONTRIBUTING.md#tvos) explains how to build and run them.
 
 ## Reproducible checks

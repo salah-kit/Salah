@@ -44,9 +44,8 @@ subscription.
   explain when to open the app, without showing an old countdown. A Live Activity the
   app can't update shows its prayer, and counts up from its time once it has begun.
 
-The iOS app is available as source in the Unreleased changes. There is no App Store
-listing or installable iOS download yet. See [Installation](#installation) to run a
-simulator build without a paid developer membership.
+Salah is free on the [App Store](https://apps.apple.com/app/id6834423207). To run a
+simulator build without a paid developer membership, see [Installation](#installation).
 The [iOS privacy policy](docs/privacy.md) explains local storage and Apple services.
 
 ### On macOS
@@ -90,12 +89,11 @@ checked on every change, so they show what the app draws today.
   city, and what you type in the location search goes to Apple Maps' search. No
   accounts, no analytics, no tracking.
 
-What it deliberately isn't:
+It deliberately isn't a mosque timetable app: it calculates times from your location, and
+doesn't show a mosque's published iqama times.
 
-- It isn't a mosque timetable app: it calculates times from your location, and doesn't
-  show a mosque's published iqama times.
-- It isn't on the Mac App Store or iOS App Store, and there is no signed download yet.
-  Salah is available as source; you build it yourself.
+Salah is free on the [Mac App Store](https://apps.apple.com/app/id6834423207). There's no
+download outside it yet, but you can [build it yourself](#installation).
 
 Salah is the [salah-kit](https://github.com/salah-kit) ecosystem's own app and a working
 sample of the packages, used through their public API only. SalahTimes calculates the
@@ -127,10 +125,9 @@ choose.
   languages lay out right to left with their own digits, and Larger Text gives Today one
   column.
 
-The Apple TV app is available as source in the Unreleased changes. There is no App Store
-listing or download yet. See [Installation](#apple-tv) to run a simulator build without a
-paid developer membership. The [privacy policy](docs/privacy.md) covers the Apple TV app
-too.
+The Apple TV app is available as source and isn't in the App Store yet. See
+[Installation](#apple-tv) to run a simulator build without a paid developer membership. The
+[privacy policy](docs/privacy.md) covers the Apple TV app too.
 
 ### On Apple Watch
 
@@ -150,10 +147,14 @@ away.
   rectangular, inline and corner families, and in the Smart Stack, which raises it around
   each prayer.
 
-The Apple Watch app is available as source in the Unreleased changes, inside the iPhone app.
-The [privacy policy](docs/privacy.md) covers it.
+The Apple Watch app comes with the iPhone app from the
+[App Store](https://apps.apple.com/app/id6834423207). The [privacy policy](docs/privacy.md)
+covers it.
 
 ## Installation
+
+Salah for iPhone, iPad, Apple Watch and Mac is on the
+[App Store](https://apps.apple.com/app/id6834423207). To build it yourself:
 
 ### macOS
 
@@ -321,9 +322,9 @@ Salah's [website](https://salah-kit.github.io/Salah/) has its
 
 ## Status and versioning
 
-Salah targets version `1.0.0` for its App Store release on iOS, iPadOS, watchOS and
-macOS and uses SalahKit 0.4.1. The [project settings](project.yml) give the build number.
-The [changelog](CHANGELOG.md) records each change.
+Salah 1.0.0 is in the App Store for iPhone, iPad, Apple Watch and Mac. It uses SalahKit
+0.4.1. The [project settings](project.yml) give the version and build number in
+development, and the [changelog](CHANGELOG.md) records each change.
 
 The simulator build and test commands are in
 [CONTRIBUTING.md](CONTRIBUTING.md#ios-and-ipados). The

@@ -1,7 +1,7 @@
 # watchOS verification and remaining validation
 
-The Apple Watch app is available as Unreleased source, inside the iPhone app. There is no
-App Store listing or signed download yet. Simulator builds need no paid developer
+The Apple Watch app comes with the iPhone app from the
+[App Store](https://apps.apple.com/app/id6834423207). Simulator builds need no paid developer
 membership; [CONTRIBUTING](../CONTRIBUTING.md#watchos) explains how to build and run them.
 
 ## Reproducible checks

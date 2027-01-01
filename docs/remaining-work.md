@@ -69,11 +69,10 @@ Each row needs one kind of equipment, so one sitting can cover it. Most Mac chec
   choice of what happens at prayer time, its Reminders, Calculation and Ready steps, and
   Back, in the release after 1.0.
 
-### Before a release
+### Not released
 
-The owner's tasks: complete App Store Connect privacy answers, publish Mac App Store build,
-and sign and notarize a Developer ID download. Bundled recordings on all platforms now use
-the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
+A download outside the Mac App Store, signed with a Developer ID and notarized. It's the
+owner's task.
 
 ## iPhone and iPad
 
@@ -119,13 +118,6 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
   (`UNLocationNotificationTrigger`), with the permission Salah already asks for. First check
   on an iPhone whether the status bar then shows the location arrow all the time.
 
-### Before a release
-
-The app's App Store Connect record exists. Before distribution, complete App Privacy
-answers from [privacy.md](privacy.md), screenshots, distribution builds, and TestFlight.
-Widget and watch extensions ship inside the app build and use their own signing
-identifiers; they need no separate store records.
-
 ## iPhone Duo
 
 - [#67], in the hand: the outer display, the open display on its side and upright, opening
@@ -154,11 +146,11 @@ table.
 - The Apple TV section of [#17]: VoiceOver through setup, Today, the room display, the adhan,
   Week and Settings, in English and Arabic.
 
-### Before a release
+### Not released
 
-The Apple TV app shares `com.omarkhaled.salah` with the Mac and iPhone/iPad apps so it
-can join their App Store record. Apple TV distribution and physical-device checks remain
-pending; the initial store release targets iOS and macOS.
+The Apple TV app isn't in the App Store yet. It shares `com.omarkhaled.salah` with the Mac
+and iPhone/iPad apps so that it can join their App Store record, and the checks above come
+first.
 
 ## Apple Watch
 
