@@ -39,12 +39,7 @@ struct SalahApp: App {
   }
 
   /// Salah's name in the app's language: صلاة in Arabic.
-  private var appName: String {
-    String(
-      localized: LocalizedStringResource(
-        "CFBundleDisplayName", table: "InfoPlist", locale: appLocale,
-        bundle: AppResources.localizationBundle))
-  }
+  private var appName: String { MenuBarItem.appName(locale: appLocale) }
 
   var body: some Scene {
     MenuBarExtra {

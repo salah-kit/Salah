@@ -35,6 +35,7 @@ struct TodayContent: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
         MenuHeader(display: display, colors: colors)
+          .accessibilitySortPriority(3)
         TodayColumns(spacing: 20, inset: Self.prayersInset) {
           VStack(spacing: 12) {
             MenuHero(display: display, colors: colors, onStop: onStop)
@@ -45,11 +46,18 @@ struct TodayContent: View {
             }
           }
           .frame(maxWidth: .infinity)
+          .accessibilitySortPriority(2)
           prayers(colors: colors)
             .frame(maxWidth: .infinity)
+            .accessibilitySortPriority(1)
         }
         menuBar(colors: colors)
       }
+      // VoiceOver reads the card of the next prayer, then the day's prayers, then the note: by
+      // itself it would read across the columns, line by line. The order only holds in a group,
+      // as a scroll view sorts its own elements from left to right, in Arabic too.
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("window.today"))
       .padding(.horizontal, 24)
       .padding(.top, 4)
       .padding(.bottom, 24)
@@ -123,6 +131,8 @@ struct TodayContent: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .tint(.primary)
+        // Read after both lines of the note it belongs to.
+        .accessibilitySortPriority(-1)
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 9)

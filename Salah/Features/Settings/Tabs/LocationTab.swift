@@ -135,6 +135,14 @@ struct LocationContent: View {
             latitude: prefs.latitude, longitude: prefs.longitude, locale: .app)
         )
         .foregroundStyle(WindowPalette.smallText)
+        // An element of its own: the form reads a row's text as it's shown, whatever its label.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+          Text(
+            verbatim: LocationText.spokenCoordinates(
+              latitude: prefs.latitude, longitude: prefs.longitude, locale: .app))
+        )
+        .accessibilityAddTraits(.isStaticText)
       }
       .settingsRow()
       LabeledContent("settings.location.timeZone") {
@@ -201,14 +209,25 @@ enum LocationText {
 
   /// "21.4167, 39.8167" / "٢١٫٤١٦٧، ٣٩٫٨١٦٧": four decimals in the language's digits.
   static func coordinates(latitude: Double, longitude: Double, locale: Locale) -> String {
+    pair(
+      decimals(latitude, locale: locale), decimals(longitude, locale: locale), locale: locale)
+  }
+
+  /// The coordinates for VoiceOver: "minus 22.9068, minus 43.1729". Without its minus, Rio de
+  /// Janeiro is north of the equator.
+  static func spokenCoordinates(latitude: Double, longitude: Double, locale: Locale) -> String {
+    SalahText.spokenMinus(
+      coordinates(latitude: latitude, longitude: longitude, locale: locale), locale: locale)
+  }
+
+  private static func decimals(_ value: Double, locale: Locale) -> String {
     let formatter = NumberFormatter()
     formatter.locale = locale
     formatter.numberStyle = .decimal
     formatter.usesGroupingSeparator = false
     formatter.minimumFractionDigits = 4
     formatter.maximumFractionDigits = 4
-    let text = { (value: Double) in formatter.string(from: NSNumber(value: value)) ?? "" }
-    return pair(text(latitude), text(longitude), locale: locale)
+    return formatter.string(from: NSNumber(value: value)) ?? ""
   }
 
   /// The time zone: its identifier ("Asia/Riyadh") in a language written in Latin script,

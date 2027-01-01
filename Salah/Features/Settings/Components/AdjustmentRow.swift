@@ -15,15 +15,9 @@ struct AdjustmentRow: View {
   }
 
   var body: some View {
-    LabeledContent(label) {
-      HStack(spacing: 12) {
-        Text(verbatim: Self.valueText(value, locale: .app))
-          .monospacedDigit()
-          .foregroundStyle(.primary)
-        Stepper(label, value: $value, in: Preferences.adjustmentMinutes)
-          .labelsHidden()
-      }
-    }
-    .settingsRow(last: isLast)
+    SettingsStepperRow(
+      title: label, value: $value, range: Preferences.adjustmentMinutes,
+      shown: Self.valueText(value, locale: .app),
+      spoken: SalahText.spokenMinutes(value, locale: .app), last: isLast)
   }
 }

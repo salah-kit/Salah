@@ -8,15 +8,22 @@ import UserNotifications
 /// alerts of its own only while Friday's differ from Dhuhr's.
 struct NotificationsContent: View {
   @Bindable var prefs = Preferences.shared
-  @State private var target: NotificationTarget = .prayer(.fajr)
+  private let permissionSource: NotificationPermissionSource
+  @State private var target: NotificationTarget
   @State private var previewController = AudioPlaybackController()
-  @State private var notificationSettings: UNNotificationSettings?
+  @State private var permission: NotificationPermission?
   @State private var permissionRequestInFlight = false
   @State private var permissionRequestFailed = false
 
-  private var authorizationStatus: UNAuthorizationStatus? {
-    notificationSettings?.authorizationStatus
+  init(
+    permissionSource: NotificationPermissionSource = .system,
+    target: NotificationTarget = .prayer(.fajr)
+  ) {
+    self.permissionSource = permissionSource
+    _target = State(initialValue: target)
   }
+
+  private var authorizationStatus: UNAuthorizationStatus? { permission?.status }
 
   /// The prayer the selected target's previews and alerts belong to: Dhuhr for Jumu'ah.
   private var selectedPrayer: PrayerKind {
@@ -132,6 +139,8 @@ struct NotificationsContent: View {
       // as far from each as sections are from each other.
       VStack(alignment: .leading, spacing: SettingsMetrics.sectionSpacing) {
         prayerPicker
+          // It stands in the header, but isn't one.
+          .accessibilityRemoveTraits(.isHeader)
         if target != .jumuah {
           Text("settings.notif.section.atPrayerTime")
             .settingsHeaderFont()
@@ -228,16 +237,10 @@ struct NotificationsContent: View {
 
   /// A reminder's offset: its minutes, and a stepper from 1 to 120.
   private func minutesRow(_ title: LocalizedStringKey, value: Binding<Int>) -> some View {
-    LabeledContent(title) {
-      HStack(spacing: 12) {
-        Text(verbatim: Self.minutesText(value.wrappedValue, locale: .app))
-          .monospacedDigit()
-          .foregroundStyle(.primary)
-        Stepper(title, value: value, in: 1...120)
-          .labelsHidden()
-      }
-    }
-    .settingsRow()
+    SettingsStepperRow(
+      title: title, value: value, range: 1...120,
+      shown: Self.minutesText(value.wrappedValue, locale: .app),
+      spoken: SalahText.spokenMinutes(value.wrappedValue, locale: .app))
   }
 
   /// "10 min" / "١٠ دقائق": a reminder's minutes, in each language's plural and digits.
@@ -266,9 +269,9 @@ struct NotificationsContent: View {
       return "settings.notif.permission.error"
     }
 
-    guard let settings = notificationSettings else { return nil }
+    guard let permission else { return nil }
 
-    switch settings.authorizationStatus {
+    switch permission.status {
     case .denied:
       return "settings.notif.permission.denied"
 
@@ -276,11 +279,11 @@ struct NotificationsContent: View {
       return nil
 
     case .authorized, .provisional:
-      if settings.alertSetting == .disabled || settings.notificationCenterSetting == .disabled {
+      if !permission.showsAlerts {
         return "settings.notif.permission.unknown"
       }
 
-      if hasSystemSoundNotifications && settings.soundSetting == .disabled {
+      if hasSystemSoundNotifications && !permission.playsSounds {
         return "settings.notif.permission.unknown"
       }
 
@@ -375,27 +378,26 @@ struct NotificationsContent: View {
     // Claimed before the first wait, so overlapping calls ask macOS once.
     permissionRequestInFlight = true
     defer { permissionRequestInFlight = false }
-    let center = UNUserNotificationCenter.current()
-    let settings = await center.notificationSettings()
+    let current = await permissionSource.read()
     let wasDelivering = notificationsCanDeliver(authorizationStatus)
-    applyNotificationSettings(settings)
+    apply(current)
 
-    guard settings.authorizationStatus == .notDetermined else { return }
+    guard current.status == .notDetermined else { return }
 
     // Opening this pane with an alert on is the moment to ask, after a Not Now too.
     prefs.notificationPromptDeferred = false
     permissionRequestFailed = false
 
     do {
-      _ = try await center.requestAuthorization(options: [.alert, .sound])
+      try await permissionSource.request()
     } catch {
       permissionRequestFailed = true
     }
 
-    let updatedSettings = await center.notificationSettings()
-    applyNotificationSettings(updatedSettings)
+    let updated = await permissionSource.read()
+    apply(updated)
 
-    if !wasDelivering && notificationsCanDeliver(updatedSettings.authorizationStatus) {
+    if !wasDelivering && notificationsCanDeliver(updated.status) {
       PreferenceRefresh.prayerTimes.post()
     }
   }
@@ -403,11 +405,10 @@ struct NotificationsContent: View {
   @MainActor
   private func refreshAuthorizationStatus(rescheduleOnGrant: Bool) async {
     let wasDelivering = notificationsCanDeliver(authorizationStatus)
-    let settings = await UNUserNotificationCenter.current().notificationSettings()
-    applyNotificationSettings(settings)
+    let current = await permissionSource.read()
+    apply(current)
 
-    if rescheduleOnGrant && !wasDelivering && notificationsCanDeliver(settings.authorizationStatus)
-    {
+    if rescheduleOnGrant && !wasDelivering && notificationsCanDeliver(current.status) {
       PreferenceRefresh.prayerTimes.post()
     }
   }
@@ -416,9 +417,9 @@ struct NotificationsContent: View {
   // forever otherwise, since the request-flow guards return early once the
   // status leaves `.notDetermined`. Observing any resolved state means the
   // system has an authoritative answer, so let the normal status message win.
-  private func applyNotificationSettings(_ settings: UNNotificationSettings) {
-    notificationSettings = settings
-    if settings.authorizationStatus != .notDetermined {
+  private func apply(_ current: NotificationPermission) {
+    permission = current
+    if current.status != .notDetermined {
       permissionRequestFailed = false
     }
   }
@@ -449,6 +450,35 @@ struct NotificationsContent: View {
       }
     }
   }
+}
+
+/// What macOS lets Salah's notifications do, as far as the pane tells it.
+struct NotificationPermission: Equatable {
+  var status: UNAuthorizationStatus
+  /// Whether they show, as banners and in Notification Center.
+  var showsAlerts = true
+  var playsSounds = true
+}
+
+/// Where the pane reads that permission and asks for it: macOS's notification center, or a
+/// test's own, since a test process has none.
+struct NotificationPermissionSource {
+  var read: () async -> NotificationPermission
+  var request: () async throws -> Void
+
+  static let system = NotificationPermissionSource(
+    read: {
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      return NotificationPermission(
+        status: settings.authorizationStatus,
+        showsAlerts: settings.alertSetting != .disabled
+          && settings.notificationCenterSetting != .disabled,
+        playsSounds: settings.soundSetting != .disabled)
+    },
+    request: {
+      _ = try await UNUserNotificationCenter.current().requestAuthorization(
+        options: [.alert, .sound])
+    })
 }
 
 /// The alert volume, 0 to 100 (the binding rounds it to whole steps), with ticks at every

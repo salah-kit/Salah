@@ -6,6 +6,8 @@ import SwiftUI
 /// dropdown shares.
 struct AppearanceContent: View {
   @Bindable var prefs = Preferences.shared
+  /// The moment the preview shows; now, unless a test asks for one.
+  var date: Date?
 
   var body: some View {
     let preview = previewDisplay
@@ -56,6 +58,7 @@ struct AppearanceContent: View {
   /// the settings the widget mirror holds, so the preview matches the installed widget.
   private var previewDisplay: SalahDisplay {
     let settings = prefs.mirroredSettings
-    return SalahDisplay(date: AppClock.now, settings: settings, schedule: settings.schedule)
+    return SalahDisplay(
+      date: date ?? AppClock.now, settings: settings, schedule: settings.schedule)
   }
 }

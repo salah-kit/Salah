@@ -39,6 +39,11 @@ struct MenuBarPreview: View {
       )
       .environment(\.locale, previewLocale)
       .environment(\.layoutDirection, previewLocale.preferredLayoutDirection)
+      // VoiceOver says what the item itself says, not the symbol's name and "0:34".
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(verbatim: spokenPreview))
+      .accessibilityAddTraits(.isStaticText)
+      .accessibilityHidden(!prefs.displayIcon && !prefs.displayNextPrayer)
       .id(previewIdentity)
       .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
@@ -48,6 +53,27 @@ struct MenuBarPreview: View {
   private var previewIdentity: String {
     "\(language.rawValue)|\(prefs.displayIcon)|\(prefs.displayNextPrayer)|\(prefs.nextPrayerDisplayName.rawValue)|\(prefs.nextPrayerDisplayType.rawValue)"
   }
+
+  /// "Salah, Isha in 34 minutes", as `MenuBarItem` says it in the menu bar.
+  private var spokenPreview: String {
+    let now = Date()
+    let isha = now.addingTimeInterval(TimeInterval(Self.previewMinutes * 60))
+    let event = PrayerEvent(
+      scheduleDay: CivilDay(containing: now, in: .current), kind: .isha, time: isha)
+    return MenuBarItem(
+      display: MenuBarItem.Display(
+        showsIcon: prefs.displayIcon, showsNextPrayer: prefs.displayNextPrayer,
+        name: prefs.nextPrayerDisplayName, time: prefs.nextPrayerDisplayType),
+      moment: MenuBarItem.Moment(
+        now: now, next: event, isApproaching: false, needsAttention: false),
+      text: SalahText(locale: previewLocale, timeZone: .current),
+      names: PrayerNames(locale: previewLocale),
+      appName: MenuBarItem.appName(locale: previewLocale)
+    ).accessibilityLabel
+  }
+
+  /// The minutes the preview has to go until Isha.
+  private static let previewMinutes = 34
 
   private var previewText: String {
     let name = previewName
@@ -81,10 +107,8 @@ struct MenuBarPreview: View {
   }
 
   private var previewCountdown: String {
-    let hours = 0
-    let minutes = 34
-    let h = hours.localizedDigits(locale: previewLocale)
-    let m = minutes.localizedDigits(minDigits: 2, locale: previewLocale)
+    let h = 0.localizedDigits(locale: previewLocale)
+    let m = Self.previewMinutes.localizedDigits(minDigits: 2, locale: previewLocale)
     return "\(h):\(m)".bidiIsolated
   }
 

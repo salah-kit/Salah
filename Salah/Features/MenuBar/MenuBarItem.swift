@@ -78,6 +78,14 @@ struct MenuBarItem: Equatable {
     self.accessibilityLabel = accessibilityLabel
   }
 
+  /// Salah's name in a language, which leads what VoiceOver says: صلاة in Arabic.
+  static func appName(locale: Locale) -> String {
+    String(
+      localized: LocalizedStringResource(
+        "CFBundleDisplayName", table: "InfoPlist", locale: locale,
+        bundle: AppResources.localizationBundle))
+  }
+
   init(display: Display, moment: Moment, text: SalahText, names: PrayerNames, appName: String) {
     func name(_ event: PrayerEvent, fullWhenHidden: Bool) -> String {
       switch display.name {

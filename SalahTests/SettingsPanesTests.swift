@@ -194,6 +194,19 @@ struct SettingsPanesTests {
     #expect(arabicMinutes == ["دقيقة واحدة", "دقيقتان", "١٠ دقائق", "٣٠ دقيقة", "١٢٠ دقيقة"])
   }
 
+  /// A place in the southern or the western half of the world keeps its minus for VoiceOver,
+  /// in every language; any other place is spoken as it's shown.
+  @Test(arguments: AppLanguage.concreteCases)
+  func coordinatesAreSpokenWithTheirMinus(_ language: AppLanguage) {
+    let locale = language.locale
+    let rio = LocationText.spokenCoordinates(
+      latitude: -22.9068, longitude: -43.1729, locale: locale)
+    #expect(rio.contains { $0.isLetter } && !rio.contains { "-−".contains($0) }, "\(rio)")
+    #expect(
+      LocationText.spokenCoordinates(latitude: 21.4167, longitude: 39.8167, locale: locale)
+        == LocationText.coordinates(latitude: 21.4167, longitude: 39.8167, locale: locale))
+  }
+
   /// The Notifications picker spells Jumu'ah with its ’.
   @Test func thePickerSpellsJumuahWithItsApostrophe() {
     #expect(NotificationTarget.jumuah.name(NotificationTarget.names(locale: english)) == "Jumu’ah")

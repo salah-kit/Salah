@@ -372,13 +372,15 @@ struct MenuHero: View {
     }
   }
 
-  private func footer(symbol: String, text: String) -> some View {
+  /// A line beneath the card's times. VoiceOver says `spoken` instead of `text` when given.
+  private func footer(symbol: String, text: String, spoken: String? = nil) -> some View {
     HStack(spacing: 5) {
       Image(systemName: symbol)
         .font(.system(size: 11))
         .frame(width: 12, height: 12)
         .accessibilityHidden(true)
       Text(verbatim: text)
+        .accessibilityLabel(Text(verbatim: spoken ?? text))
         .accessibilityIdentifier("menu.hero.footer")
         .font(.footnote)
         .lineLimit(1)
@@ -430,7 +432,10 @@ struct MenuHero: View {
           symbol: "alarm",
           text: format(
             "menu.hero.reminderBefore",
-            MenuDuration.reminder(minutes: before, locale: display.locale)))
+            MenuDuration.reminder(minutes: before, locale: display.locale)),
+          spoken: format(
+            "menu.hero.reminderBefore",
+            MenuDuration.reminder(minutes: before, spoken: true, locale: display.locale)))
       case .none:
         EmptyView()
       }
@@ -467,6 +472,7 @@ struct MenuHero: View {
         Image(systemName: "speaker.wave.2.fill")
           .font(.system(size: 10))
           .frame(width: 13, height: 13)
+          .accessibilityHidden(true)
         Text(verbatim: display.playingTitle ?? "")
           .font(.subheadline.weight(.semibold))
       }
@@ -492,9 +498,12 @@ struct MenuHero: View {
         text: localizedString("menu.hero.duaFollows", locale: display.locale))
     } else if playback.slot != .alert, let offset = playback.offsetMinutes {
       // A reminder says how far it is from its prayer: "10m before".
+      let isBefore = playback.slot == .preReminder
       footer(
-        symbol: "alarm",
-        text: display.text.offsetPhrase(offset, before: playback.slot == .preReminder))
+        symbol: "alarm", text: display.text.offsetPhrase(offset, before: isBefore),
+        spoken: display.text.offsetPhrase(
+          MenuDuration.reminder(minutes: offset, spoken: true, locale: display.locale),
+          before: isBefore))
     }
   }
 
@@ -507,6 +516,7 @@ struct MenuHero: View {
       Text(verbatim: "—")
         .font(.title)
         .foregroundStyle(palette.labelPrimary.color)
+        .accessibilityHidden(true)
       Spacer(minLength: 6)
       Text(verbatim: display.labels.nextUnknown)
         .font(.body.weight(.semibold))
@@ -652,8 +662,9 @@ struct MenuPrayerRow: View {
           .foregroundStyle((role == .passed ? palette.labelSecondary : palette.labelPrimary).color)
           .lineLimit(1)
           .fixedSize()
-        if let detail {
+        if let detail = detail() {
           Text(verbatim: detail)
+            .accessibilityLabel(Text(verbatim: self.detail(spoken: true) ?? detail))
             .accessibilityIdentifier(identifier("detail"))
             .font(.subheadline)
             .foregroundStyle(detailColor.color)
@@ -720,19 +731,21 @@ struct MenuPrayerRow: View {
     }
   }
 
-  /// How long until the next prayer; how long ago the current or latest one began.
-  private var detail: String? {
+  /// How long until the next prayer, "in 2:16"; how long ago the current or latest one began.
+  /// For VoiceOver it's `spoken`: "in 2 hours, 16 minutes".
+  private func detail(spoken: Bool = false) -> String? {
     switch role {
     case .next:
+      let duration = MenuDuration.until(
+        event.time.timeIntervalSince(display.date), spoken: spoken, locale: display.locale)
       return String(
         format: localizedString("today.row.in", locale: display.locale), locale: display.locale,
-        MenuDuration.until(event.time.timeIntervalSince(display.date), locale: display.locale)
-          .bidiIsolated)
+        duration.bidiIsolated)
     case .current, .passed:
       guard role == .current || display.prayerState?.previous?.id == event.id else { return nil }
       // An adhan can start a moment before its time; it has begun all the same.
       return MenuDuration.ago(
-        max(display.date.timeIntervalSince(event.time), 0), locale: display.locale)
+        max(display.date.timeIntervalSince(event.time), 0), spoken: spoken, locale: display.locale)
     case .upcoming:
       return nil
     }

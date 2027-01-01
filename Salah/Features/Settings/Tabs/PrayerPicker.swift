@@ -6,7 +6,8 @@ import SwiftUI
 /// The Notifications pane's prayer picker: macOS's segmented control, across the form's
 /// width, drawn in the design's colors. The selected segment takes the gold fill, and each
 /// prayer with every alert off shows a muted bell. Being macOS's own control, it reads to
-/// VoiceOver as a radio group named "Prayer" and moves with the arrow keys.
+/// VoiceOver as a radio group named "Prayer" and moves with the arrow keys; a muted prayer
+/// reads "Fajr, Alert off".
 struct PrayerPicker: NSViewRepresentable {
   @Binding var selection: NotificationTarget
   /// Each segment's target, name and whether it's muted, in order.
@@ -31,11 +32,22 @@ struct PrayerPicker: NSViewRepresentable {
 
   func updateNSView(_ control: NSSegmentedControl, context: Context) {
     context.coordinator.parent = self
-    control.setAccessibilityLabel(localizedString("settings.notif.prayer", locale: locale))
+    // VoiceOver finds the control's cell rather than the control.
+    let name = localizedString("settings.notif.prayer", locale: locale)
+    control.setAccessibilityLabel(name)
+    control.cell?.setAccessibilityLabel(name)
     control.segmentCount = segments.count
     for (index, segment) in segments.enumerated() {
       control.setLabel(segment.name, forSegment: index)
       control.setImage(segment.isMuted ? Self.mutedBell : nil, forSegment: index)
+    }
+    let muted = SalahWidgetLabels.localized(
+      forLanguageCode: locale.language.languageCode?.identifier
+    ).alertOff
+    for (segment, element) in zip(segments, control.cell?.accessibilityChildren() ?? []) {
+      // Without a name of its own, a segment goes by its label.
+      (element as? NSAccessibilityElement)?.setAccessibilityLabel(
+        segment.isMuted ? LocationText.pair(segment.name, muted, locale: locale) : nil)
     }
     control.selectedSegment = segments.firstIndex { $0.target == selection } ?? -1
     control.userInterfaceLayoutDirection =
@@ -75,6 +87,13 @@ struct PrayerPicker: NSViewRepresentable {
 /// gold fill with dark text, and hairlines between unselected segments.
 final class PrayerSegmentedCell: NSSegmentedCell {
   var palette = SalahPalette(isDark: false)
+
+  /// The segments from the first to the last. macOS sorts them from left to right, so in
+  /// Arabic VoiceOver would start at the last.
+  override func accessibilityChildrenInNavigationOrder() -> [any NSAccessibilityElementProtocol]? {
+    // The array as it is: macOS's segments don't declare the protocol, so casting each fails.
+    (accessibilityChildren() as NSArray?).map { $0 as! [any NSAccessibilityElementProtocol] }
+  }
 
   override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
     palette.fillTertiary.nsColor.setFill()
