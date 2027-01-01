@@ -246,8 +246,10 @@ journeys, the paired journey and installing on a watch.
 
 1. Open Salah. The welcome screen defaults to **Choose a City…**. Select **Current
    location** and click **Continue** to have macOS ask for location access instead.
-   Pick **Not Now** to skip notifications. Click the menu bar icon for the day's
-   schedule. Salah keeps running there when you close the window.
+   Pick **Not Now** to skip notifications. On a new Mac, the welcome then asks how Salah
+   should alert you, shows the reminders and the calculation method, and ends on the next
+   prayer. Click the menu bar icon for the day's schedule. Salah keeps running there when
+   you close the window.
 2. Press ⌘, for the settings, or click **Open Salah** in the dropdown and pick a pane
    under Settings. In **Location**, use your current location or search for a city. **Calculation** picks a method from
    your country; you can change it.
