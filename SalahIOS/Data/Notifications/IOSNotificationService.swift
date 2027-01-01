@@ -220,12 +220,16 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification
   ) async -> UNNotificationPresentationOptions {
     // iOS plays the prepared short notification clip. This never starts full adhan playback.
-    await foregroundPresentationOptions()
+    await foregroundPresentationOptions(for: notification.request.identifier)
   }
 
-  func foregroundPresentationOptions() -> UNNotificationPresentationOptions {
+  func foregroundPresentationOptions(
+    for identifier: String
+  ) -> UNNotificationPresentationOptions {
+    // An open Salah is looking for the new place already.
+    if identifier == IOSTripNotice.identifier { return [] }
     // Mute also applies if an audible request reaches the foreground during a replan.
-    (usesSystemCenter ? Self.systemMuteSounds : muteSounds)
+    return (usesSystemCenter ? Self.systemMuteSounds : muteSounds)
       ? [.banner, .list] : [.banner, .list, .sound]
   }
 
@@ -246,7 +250,9 @@ final class IOSNotificationService: NSObject, UNUserNotificationCenterDelegate {
   /// runs Salah for them, even one that was swiped away in the app switcher, and may suspend it
   /// as soon as this returns.
   func respond(to action: String, on identifier: String) async {
-    guard Self.owns(identifier) || IOSLastCall.identifiers.contains(identifier) else { return }
+    guard Self.owns(identifier) || IOSAlertInstaller.noticeIdentifiers.contains(identifier) else {
+      return
+    }
     switch action {
     case UNNotificationDefaultActionIdentifier:
       if let url = URL(string: "salah://today") { onOpenURL?(url) }

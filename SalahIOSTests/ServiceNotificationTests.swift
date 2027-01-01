@@ -40,8 +40,9 @@ import Testing
     #expect(Set(muted.map(\.identifier)) == identities)
     #expect(muted.allSatisfy { $0.content.sound == nil })
     #expect(muted.allSatisfy { !$0.content.title.isEmpty && !$0.content.body.isEmpty })
-    #expect(service.foregroundPresentationOptions().contains(.banner))
-    #expect(!service.foregroundPresentationOptions().contains(.sound))
+    let alert = try #require(identities.first)
+    #expect(service.foregroundPresentationOptions(for: alert).contains(.banner))
+    #expect(!service.foregroundPresentationOptions(for: alert).contains(.sound))
   }
 
   @Test func permissionDenialClearsOnlyOwnedRequestsAndNeverClaimsCoverage() async throws {

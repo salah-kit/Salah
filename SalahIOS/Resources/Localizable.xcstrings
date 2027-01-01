@@ -11625,6 +11625,65 @@
         }
       }
     },
+    "Open Salah to update your location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "افتح تطبيق صلاة لتحديث موقعك."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার অবস্থান হালনাগাদ করতে Salah খুলুন।"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Salah to update your location."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "برای به‌روزرسانی موقعیتتان Salah را باز کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ouvrez Salah pour mettre à jour votre position."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Buka Salah untuk memperbarui lokasi Anda."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Buka Salah untuk mengemas kini lokasi anda."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Konumunuzu güncellemek için Salah’ı açın."
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنا مقام اپ ڈیٹ کرنے کے لیے Salah کھولیں۔"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -19350,6 +19409,65 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Peringatan solat anda disimpan. Hidupkan pemberitahuan dalam Seting untuk menerimanya. Fokus dan Ringkasan Berjadual mungkin melambatkan penghantaran."
+          }
+        }
+      }
+    },
+    "Your prayer alerts are still for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ما زالت تنبيهات الصلاة لموقع %@"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "আপনার নামাজের সতর্কতা এখনো %@-এর জন্য"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your prayer alerts are still for %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "هشدارهای نماز شما هنوز برای %@ است"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vos alertes de prière sont encore pour %@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan salat Anda masih untuk %@"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Peringatan solat anda masih untuk %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Namaz uyarılarınız hâlâ %@ için"
+          }
+        },
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کی نماز کی تنبیہات اب بھی %@ کے لیے ہیں"
           }
         }
       }

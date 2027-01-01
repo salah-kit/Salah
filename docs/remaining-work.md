@@ -103,6 +103,13 @@ the CC BY 4.0 recordings by Ahmed Khalaf ([NOTICE](../NOTICE)).
     Analytics & Improvements › Analytics Data, with names that begin with
     `SalahIOSWidgets.cpu_resource`.
 
+### Not built
+
+- A notification when a person whose location Salah follows travels to a place with the same
+  local time. iOS can watch the area around the saved place for it
+  (`UNLocationNotificationTrigger`), with the permission Salah already asks for. First check
+  on an iPhone whether the status bar then shows the location arrow all the time.
+
 ### Before a release
 
 The app's App Store Connect record exists. Before distribution, complete App Privacy

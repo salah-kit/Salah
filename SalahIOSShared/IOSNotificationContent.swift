@@ -117,6 +117,28 @@ nonisolated struct IOSPrayerNotificationContent: Sendable {
     return content
   }
 
+  /// Tells the person that they've left the place the alerts are for (`IOSTripNotice`).
+  func leftPlace() -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    let advice = IOSL10n.text(
+      "Open Salah to update your location.", arabic: "افتح تطبيق صلاة لتحديث موقعك.",
+      locale: locale)
+    // Far from any town, a place can have no name.
+    if locationName.isEmpty {
+      content.title = advice
+    } else {
+      content.title = IOSL10n.format(
+        "Your prayer alerts are still for %@", arabic: "ما زالت تنبيهات الصلاة لموقع %@",
+        locale: locale, arguments: locationName)
+      content.body = advice
+    }
+    content.sound = isMuted ? nil : .default
+    content.categoryIdentifier = Self.category
+    content.threadIdentifier = "salah.trip"
+    content.relevanceScore = 1
+    return content
+  }
+
   /// A notice that asks the person to renew the alerts.
   func notice(_ message: IOSLastCall.Message) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()

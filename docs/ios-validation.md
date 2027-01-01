@@ -87,8 +87,9 @@ Keep the build's commit and OS version with any reported native-host evidence.
   app. When nothing has renewed the alerts and they are about to end, a notification offers
   to renew them, and another one follows a day after the last alert.
 - With the current location on, Salah finds a new place only while it's open. After a
-  journey to a place with another local time, nothing else prolongs the old place's alerts.
-  Where the local time is the same, they go on, and each names the place it's for.
+  journey to a place with another local time, nothing else prolongs the old place's alerts,
+  and a notification says so. Where the local time is the same, they go on, and each names
+  the place it's for.
 - A device without heading hardware shows the calculated Qibla bearing rather than a
   working compass. Simulator bearing checks do not establish physical sensor accuracy.
 - Live Activities, Dynamic Island, Control Center and widget presentation follow the

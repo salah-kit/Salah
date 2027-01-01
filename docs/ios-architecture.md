@@ -73,10 +73,10 @@ one renews them:
 - iOS runs the widget extension for a widget's next timeline and also, without any Salah
   widget, after an update of the app.
   [`IOSAlertRenewal`](../SalahIOSShared/IOSAlertRenewal.swift) renews the alerts once one
-  has arrived, which leaves its place free, and when they're for other settings than the
-  saved ones: the extension finishes at its next start what the app couldn't. iOS
-  suspends an extension as soon as it has delivered its timeline, so the renewal asks for
-  the time to finish.
+  has arrived, which leaves its place free, when the person has begun or ended a journey,
+  and when the alerts are for other settings than the saved ones: the extension finishes at
+  its next start what the app couldn't. iOS suspends an extension as soon as it has
+  delivered its timeline, so the renewal asks for the time to finish.
 - Clearing one alert starts the app in the background, even after it was swiped away in
   the app switcher. iOS doesn't report Clear All. Every installation registers the
   notification category that asks for this, so it works after an update nobody has opened.
@@ -86,8 +86,13 @@ one renews them:
 
 One case needs the person: Salah follows their location, and the device now keeps another
 time than the saved place. Only opening Salah finds where they are, so nothing else prolongs
-the alerts of the place they left. Changed settings still reach the ones iOS holds. A journey
-to a place with the same time goes unnoticed; every alert names the place it's for.
+the alerts of the place they left. Changed settings still reach the ones iOS holds. The first
+renewal that finds the other time tells them whose alerts they still get (`IOSTripNotice`),
+at night without a sound. It's said once for a journey. Near a border, a phone can take its
+time from the other side's network several times a day, so a new journey begins only after a
+week without one. While Salah is open, it looks for the new place itself, so nothing tells
+them then. If it found none, they hear it a day later. A journey to a place with the same
+time goes unnoticed; every alert names the place it's for.
 
 [`IOSLastCall`](../SalahIOSShared/IOSAlertInstaller.swift) is the last resort:
 notifications that ask the person to renew the alerts. One comes at least three hours before

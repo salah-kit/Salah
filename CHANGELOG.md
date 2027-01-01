@@ -153,9 +153,11 @@ All notable changes to this project are documented here. The format follows
 - Prayer alerts on iPhone and iPad keep coming without opening Salah: a Salah widget, an
   update of Salah, clearing an alert or background work schedules the next days. When none
   of them could, a notification before the alerts end offers **Renew Alerts**, which needs
-  no opening either, and another one follows a day after the last alert. With the current
-  location on, open Salah after you travel to a place with another local time: until then,
-  the alerts of the place you left aren't extended.
+  no opening either, and another one follows a day after the last alert.
+- After you travel to a place with another local time, a notification on iPhone and iPad
+  says that your alerts are still for the place you left. Open Salah to update your
+  location: until then, those alerts aren't extended. This is for the current location; a
+  city you chose stays as it is.
 - Reminders before and after a prayer no longer all end two days after Salah was last opened
   on iPhone and iPad. With up to eight alerts a day, they last as long as the prayer's own
   alert, at least a week. With more, a week of prayer-time alerts comes first, and Settings

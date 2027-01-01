@@ -115,13 +115,14 @@ actor IOSAlertRenewal {
     }
   }
 
-  /// Whether there's anything to do: an alert has arrived and left its place to the next one, or
-  /// not all of them are the saved settings', because iOS or the person ended Salah before it
-  /// had installed those.
+  /// Whether there's anything to do: an alert has arrived and left its place to the next one, the
+  /// person has begun or ended a journey, or not all alerts are the saved settings', because iOS
+  /// or the person ended Salah before it had installed those.
   private func isDue(_ preferences: IOSPreferences, _ pending: [UNNotificationRequest]) -> Bool {
     let alerts = pending.filter { IOSAlertInstaller.owns($0.identifier) }.count
     guard preferences.hasEnabledAlerts else {
-      return alerts > 0 || pending.contains { IOSLastCall.identifiers.contains($0.identifier) }
+      let notices = IOSLastCall.identifiers
+      return alerts > 0 || pending.contains { notices.contains($0.identifier) }
     }
     // Nothing prolongs the alerts of a place the person has left.
     let isAway = preferences.hasLeftPlace(at: now(), deviceTimeZone: deviceTimeZone())
@@ -129,6 +130,8 @@ actor IOSAlertRenewal {
     guard let last = IOSLastCall.Pending(in: pending), let installed = last.installed,
       last.settings == preferences.fingerprint
     else { return true }
+    // Since then, the person has left the place or come back to it.
+    if last.hasButton == isAway { return true }
     // With the clock set back, the installation lies ahead and says nothing.
     return installed > now() || alerts < last.alerts ?? .max
   }
