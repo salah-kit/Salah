@@ -37,7 +37,6 @@ cleanup() {
 trap cleanup EXIT
 xcrun simctl boot "$simulator_id"
 xcrun simctl bootstatus "$simulator_id" -b
-xcrun simctl location "$simulator_id" set 21.4225,39.8262
 
 # The tvOS simulator's remote daemon can crash while an app is reinstalled. That doesn't
 # fail a test, but it makes xcodebuild gather simulator diagnostics for up to ten minutes;
@@ -71,8 +70,8 @@ python3 scripts/check-identity.py "$app_group" \
   "$simulator_app=$bundle_identifier" \
   "$simulator_app/PlugIns/SalahTVTopShelf.appex=$bundle_identifier.TopShelf"
 
-# Each permission journey resets Salah's location authorization, so it answers a fresh
-# system alert, and finds the simulated location set above.
+# Each permission journey resets Salah's location authorization, so it meets a fresh system
+# alert.
 xcodebuild test -jobs 4 -project Salah.xcodeproj -scheme SalahTVUITests \
   -destination "platform=tvOS Simulator,id=$simulator_id" \
   -only-testing:SalahTVUITests/TVPermissionJourneys \

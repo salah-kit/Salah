@@ -253,13 +253,13 @@ bash scripts/verify-tvos.sh
 The script selects an installed runtime and an Apple TV type, creates a simulator, boots it
 without opening Simulator.app, and deletes it on success or failure. It leaves build
 products and test results in `.derived/tvos`; each run has its own `Results` directory.
-A fixed simulator location supplies a Core Location fix. The permission journeys reset
-Salah's location permission before each case, so Allow Once and Don't Allow each meet a
-fresh system alert; the production journey runs after a fresh install. The city and
-location journeys use Apple Maps and need a network connection. The Top Shelf journey
-drives the simulator's Home Screen, where Salah's icon has to be in the top row, as it is
-on a new simulator. [`SalahTVUITests/README.md`](SalahTVUITests/README.md) lists the
-journeys and the Debug launch options they use.
+The permission journeys reset Salah's location permission before each case, so each meets a
+fresh system alert. The Allow Once journey simulates a location of its own for a real Core
+Location fix. The production journey runs after a fresh install. The city and location
+journeys use Apple Maps and need a network connection. The Top Shelf journey drives the
+simulator's Home Screen, where Salah's icon has to be in the top row, as it is on a new
+simulator. [`SalahTVUITests/README.md`](SalahTVUITests/README.md) lists the journeys and the
+Debug launch options they use.
 
 To build a simulator app without running tests:
 

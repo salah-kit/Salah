@@ -19,8 +19,9 @@ saved changes. Screenshots are kept as result-bundle attachments.
   Allow, after which focus is back on Use Location. It also closes the alert without an
   answer, with the TV button and by holding Back, and checks that Salah can ask again and
   that the city search opens. On tvOS 27 pressing Back leaves the alert open. Each journey
-  resets Salah's location permission first. Allowing needs a simulated location, for example
-  latitude `21.4225`, longitude `39.8262`.
+  resets Salah's location permission first. The Allow Once journey brings its own simulated
+  location: XCTest clears one that was set before, for example with `simctl location`,
+  whenever a UI test run ends.
 - `TVProductionJourneys` sets up and checks persistence without Debug launch options. Run
   it after a fresh installation.
 

@@ -1,9 +1,9 @@
+import CoreLocation
 import XCTest
 
 /// Setup with the real location alert, answered with the remote or closed without an answer.
-/// Each journey resets Salah's location permission first, so the alert is fresh. Allowing needs
-/// a simulated location, such as latitude 21.4225, longitude 39.8262, and the network for Apple
-/// Maps.
+/// Each journey resets Salah's location permission first, so the alert is fresh. The one that
+/// allows it simulates a location of its own. Finding a city needs the network for Apple Maps.
 nonisolated final class TVPermissionJourneys: XCTestCase {
   override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -16,6 +16,10 @@ nonisolated final class TVPermissionJourneys: XCTestCase {
     XCTAssertTrue(waitUntil { self.hasFocus(use, in: app) }, "Use Location doesn't have focus")
     capture("onboarding", in: app)
     remote.press(.select)
+    // XCTest clears the simulated location at the end of a UI test run, even one that simctl
+    // set. So this journey is given one here.
+    XCUIDevice.shared.location = XCUILocation(
+      location: CLLocation(latitude: 21.4225, longitude: 39.8262))
     answer(TVLocationAlert.allowOnce, named: "Allow-Once")
     let source = require("today.source", in: app, timeout: 60)
     XCTAssertTrue(cityMatches("Makkah", label: source.label), source.label)
