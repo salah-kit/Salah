@@ -213,6 +213,99 @@ final class SettingsAccessibilityUITests: XCTestCase {
     XCTAssertGreaterThanOrEqual(pressed.ratio, 4.5)
   }
 
+  /// The real dropdown's text holds 4.5:1, and its marks, the prayers' glyphs, the bells and
+  /// Quit, 3:1, measured in a picture of it: in light and dark, in each state a launch can
+  /// bring up, in the look that Increase Contrast in System Settings gives it now.
+  /// `DropdownPart` says what it leaves out. While a sound plays or something needs attention,
+  /// only `VisualBaselineTests` draws the dropdown, and `PaletteContrastTests` holds its
+  /// colors to the same floors. Skips on a display that isn't Retina, whose pictures have too
+  /// few pixels for thin strokes.
+  @MainActor
+  func testDropdownTextAndMarksHoldTheirContrast() throws {
+    let look = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    var measured = ["Increase Contrast \(look ? "on" : "off")"]
+    defer {
+      let table = XCTAttachment(string: measured.joined(separator: "\n"))
+      table.name = "Measured contrast, \(measured[0])"
+      table.lifetime = .keepAlways
+      add(table)
+      print(measured.joined(separator: "\n"))
+    }
+    for appearance in ["light", "dark"] {
+      for (state, clock, title) in [
+        ("before a prayer", "13:19", "Next prayer"), ("close to a prayer", "15:20", "Next prayer"),
+        ("after a prayer", "15:39", "Now"), ("after the day's last", "22:30", "Tomorrow"),
+        ("silent", "13:19", "Next prayer"),
+      ] {
+        let isSilent = state == "silent"
+        let app = XCUIApplication()
+        app.launchArguments = VoiceOverSpeechUITests.launch([
+          "-salah.closeNoteShown": "YES", "-salah.appearance": appearance,
+          "-salah.debug.now": "2026-06-02T\(clock):00+03:00",
+          "-salah.silentMode": isSilent ? "YES" : "NO",
+        ])
+        let dropdown = try openDropdown(of: app)
+        // The panel fades in.
+        Thread.sleep(forTimeInterval: 0.5)
+        let picture = try XCTUnwrap(RenderedContrast(dropdown))
+        try XCTSkipIf(picture.scale < 2, "Salah's menu bar isn't on a Retina display.")
+        let image = XCTAttachment(screenshot: picture.screenshot)
+        image.name = "Dropdown, \(appearance), \(state), \(measured[0])"
+        image.lifetime = .keepAlways
+        add(image)
+        continueAfterFailure = true
+        let parts = DropdownPart.all(in: Self.elements(of: try dropdown.snapshot()))
+        let missing = DropdownPart.missing(from: parts, title: title, isSilent: isSilent)
+        XCTAssertEqual(missing, [], "\(appearance), \(state): parts that weren't found")
+        for part in parts {
+          let sample = part.isText ? picture.sample(in: part.frame) : picture.mark(in: part.frame)
+          let place = "\(appearance), \(state): \(part.name)"
+          let ratio = sample.map { String(format: "%.2f", $0.ratio) } ?? "not measured"
+          measured.append("\(ratio)  \(part.isText ? "text" : "mark")  \(place)")
+          XCTAssertGreaterThanOrEqual(sample?.ratio ?? 0, part.isText ? 4.5 : 3, place)
+        }
+        continueAfterFailure = false
+        app.terminate()
+      }
+    }
+  }
+
+  /// The texts and the buttons of the dropdown, as `DropdownPart` reads them.
+  @MainActor
+  private static func elements(of dropdown: any XCUIElementSnapshot) -> [DropdownPart.Element] {
+    var elements: [DropdownPart.Element] = []
+    var unread = [dropdown]
+    while let element = unread.popLast() {
+      unread += element.children
+      guard [.staticText, .button].contains(element.elementType) else { continue }
+      // AppKit gives a static text's words as its value.
+      let text = element.label.isEmpty ? element.value as? String ?? "" : element.label
+      elements.append(
+        DropdownPart.Element(
+          id: element.identifier, text: text, frame: element.frame,
+          isButton: element.elementType == .button, isEnabled: element.isEnabled))
+    }
+    return elements
+  }
+
+  /// Launches `app` into the menu bar and opens its dropdown. Skips when the menu bar is full.
+  @MainActor
+  private func openDropdown(of app: XCUIApplication) throws -> XCUIElement {
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+    app.activate()
+    app.closeWindowToMenuBar()
+    let statusItem = app.statusItems.firstMatch
+    XCTAssertTrue(statusItem.waitForExistence(timeout: 30))
+    try XCTSkipUnless(
+      SalahUITests.canClick(statusItem.frame) && statusItem.isHittable,
+      "The menu bar is full: Salah's status item can't be clicked.")
+    statusItem.click()
+    let dropdown = app.dialogs.containing(.button, identifier: "menu.quit").firstMatch
+    XCTAssertTrue(dropdown.waitForExistence(timeout: 10), app.dialogs.debugDescription)
+    return dropdown
+  }
+
   @MainActor
   func testRenderedContrastRejectsFaintTextAndIsolatedPixels() throws {
     let background = Array(repeating: 1.0, count: 800)
@@ -226,6 +319,22 @@ final class SettingsAccessibilityUITests: XCTestCase {
     XCTAssertTrue(RenderedContrast.canMeasure("menu.row.asr.next.detail"))
     let readable = background + Array(repeating: 0.1, count: 200)
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(RenderedContrast.sample(readable)).ratio, 4.5)
+  }
+
+  /// A mark counts by its main layer, not by the fainter ones behind it, and not by a few
+  /// stronger pixels of something else.
+  @MainActor
+  func testRenderedContrastRejectsFaintMarks() throws {
+    func mark(_ ink: [(luminance: Double, pixels: Int)]) -> Double? {
+      let pixels = ink.flatMap { Array(repeating: $0.luminance, count: $0.pixels) }
+      let crop = Array(repeating: 1.0, count: 1296 - pixels.count) + pixels
+      return RenderedContrast.mark(crop)?.ratio
+    }
+    // Dhuhr's sun, whose disc is the smallest main layer.
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(mark([(0.24, 25), (0.5, 112)])), 3)
+    XCTAssertLessThan(try XCTUnwrap(mark([(0.4, 200)])), 3, "faint throughout")
+    XCTAssertLessThan(try XCTUnwrap(mark([(0, 25), (0.6, 175)])), 3, "with isolated pixels")
+    XCTAssertNil(mark([(0, 8)]), "gone, but for a few pixels of something else")
   }
 
   @MainActor

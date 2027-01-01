@@ -124,8 +124,11 @@ final class AlertSettingsUITests: XCTestCase {
     settings.selectPane("Notifications")
 
     let name = PrayerNames(locale: Locale(identifier: "en")).name(of: kind)
-    // The picker's segments, macOS's own: radio buttons named for their prayers.
-    let segment = settings.radioButtons[name]
+    // The picker's segments, macOS's own: radio buttons named for their prayers, "Fajr", or
+    // "Fajr, Alert off" while every alert is off.
+    let segment = settings.radioButtons.matching(
+      NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name),")
+    ).firstMatch
     XCTAssertTrue(segment.waitForExistence(timeout: 10), settings.debugDescription)
     segment.click()
     XCTAssertTrue(Self.wait(timeout: 5) { Self.isOn(segment) == true }, segment.debugDescription)

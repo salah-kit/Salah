@@ -2,10 +2,10 @@ import AppKit
 import SalahCore
 import XCTest
 
-/// What VoiceOver says for the pop-ups and pickers each Settings pane shows when it opens,
-/// the Appearance preview and the menu-bar dropdown, through the VoiceOver service of
-/// macOS 27's XCTest (`XCUIDevice.voiceOverService`). They cover part of what #17 asks a
-/// person to listen to.
+/// What VoiceOver says for Salah's window, pane by pane, and for the menu-bar dropdown, in
+/// English and in Arabic, through the VoiceOver service of macOS 27's XCTest
+/// (`XCUIDevice.voiceOverService`). Each test attaches what it heard, and prints it as it
+/// goes, for a person to read: whether it sounds natural is what #17 asks one to judge.
 ///
 /// Each test turns VoiceOver on and moves it as VO-Right Arrow, VO-Shift-Down Arrow and
 /// VO-Shift-Up Arrow do; VO-Space, Escape, Return and the arrow keys reach VoiceOver as
@@ -28,6 +28,92 @@ final class VoiceOverSpeechUITests: XCTestCase {
   }
 
   static let needsMacOS27 = "XCTest's VoiceOver service needs macOS 27."
+
+  // MARK: - The whole window
+
+  // Each test reads one pane from its first item to its last, groups included, so that a run
+  // can stop between any two of them.
+
+  @MainActor func testTodayInEnglish() throws { try assertReading(.today, in: Self.english) }
+  @MainActor func testTodayInArabic() throws { try assertReading(.today, in: Self.arabic) }
+  @MainActor func testGeneralInEnglish() throws { try assertReading(.general, in: Self.english) }
+  @MainActor func testGeneralInArabic() throws { try assertReading(.general, in: Self.arabic) }
+  @MainActor func testLocationInEnglish() throws {
+    try assertReading(.location, in: Self.english)
+  }
+  @MainActor func testLocationInArabic() throws { try assertReading(.location, in: Self.arabic) }
+  @MainActor func testCalculationInEnglish() throws {
+    try assertReading(.calculation, in: Self.english)
+  }
+  @MainActor func testCalculationInArabic() throws {
+    try assertReading(.calculation, in: Self.arabic)
+  }
+  @MainActor func testAdjustmentsInEnglish() throws {
+    try assertReading(.adjustments, in: Self.english)
+  }
+  @MainActor func testAdjustmentsInArabic() throws {
+    try assertReading(.adjustments, in: Self.arabic)
+  }
+  @MainActor func testNotificationsInEnglish() throws {
+    try assertReading(.notifications, in: Self.english)
+  }
+  @MainActor func testNotificationsInArabic() throws {
+    try assertReading(.notifications, in: Self.arabic)
+  }
+  @MainActor func testAppearanceInEnglish() throws {
+    try assertReading(.appearance, in: Self.english)
+  }
+  @MainActor func testAppearanceInArabic() throws {
+    try assertReading(.appearance, in: Self.arabic)
+  }
+
+  /// Reads `pane` in `language`. VoiceOver says everything the pane's accessibility tree holds
+  /// and the words expected of it, leaves no minus to the voice, which doesn't say it, and
+  /// says no control without its name.
+  @MainActor
+  private func assertReading(_ pane: ReadPane, in language: Language) throws {
+    guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
+    let reading = try read(pane, in: language)
+    let items = reading.items
+    let heard = items.joined(separator: "\n")
+    continueAfterFailure = true
+    XCTAssertFalse(reading.elements.isEmpty, "The pane isn't in the window's tree.")
+    XCTAssertEqual(reading.unheard, [], "VoiceOver passed over these in\n\(heard)")
+    for words in Self.expected(in: pane, language) {
+      XCTAssertTrue(Self.holds(items, words), "VoiceOver didn't say \(words) in\n\(heard)")
+    }
+    for said in items {
+      XCTAssertFalse(
+        said.contains(/(^|[^\p{L}\p{N}])(−|-\p{N})/), "The minus of “\(said)” isn't spoken")
+      XCTAssertFalse(
+        reading.isNameless(said), "“\(said)” is a control without its name in\n\(heard)")
+    }
+    if pane == .general {
+      XCTAssertNotNil(reading.sidebar, "VoiceOver didn't say which pane the sidebar has selected")
+    }
+    if pane == .today {
+      // The next prayer's card first, then the day's prayers: not across both. The note on the
+      // menu bar comes last, and its button after its text.
+      let card = items.firstIndex { $0.contains(language.remaining) }
+      let fajr = items.firstIndex(of: language.names.name(of: .fajr))
+      XCTAssertLessThan(try XCTUnwrap(card, heard), try XCTUnwrap(fajr, heard), heard)
+      XCTAssertEqual(items.last.map(Self.letters), Self.letters(language.quitSpoken), heard)
+    }
+    if pane == .appearance {
+      let shown = try XCTUnwrap(ISO8601DateFormatter().date(from: Self.moment))
+      let day = CivilDay(containing: shown, in: Self.makkah)
+      let around = Self.events(
+        from: shown.addingTimeInterval(-86_400), through: shown.addingTimeInterval(86_400))
+      for event in around where event.scheduleDay == day {
+        // A row reads "Fajr, 4:11 AM"; the last one that passed has its "1 hr ago" in between.
+        let (name, time) = (language.names.name(of: event), Self.time(event.time, in: language))
+        XCTAssertTrue(
+          items.contains { $0.hasPrefix(name) && $0.hasSuffix(time) },
+          "\(name) at \(time)\n\(heard)"
+        )
+      }
+    }
+  }
 
   // MARK: - Settings
 
@@ -64,18 +150,6 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertEqual(restored, "Riyadh Time zone pop up button", speech.log)
   }
 
-  /// Settings → General: VoiceOver reads each row's name, then its pop-up as the choice,
-  /// the name and the role.
-  @MainActor
-  func testGeneralPopUpsSayTheirChoiceThenTheirName() throws {
-    guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let speech = try openPane("General", heading: "Language").speech
-    try speech.next { $0 == "Name" }
-    XCTAssertEqual(try speech.next(), "Full name Name pop up button", speech.log)
-    try speech.next { $0 == "Time" }
-    XCTAssertEqual(try speech.next(), "Countdown Time pop up button", speech.log)
-  }
-
   /// VoiceOver changes a pop-up's choice and changes it back, as #17 asks a person to try:
   /// VO-Space opens Settings → General's name style, the arrow keys move through its three
   /// choices, which VoiceOver reads, and Return chooses one.
@@ -105,28 +179,9 @@ final class VoiceOverSpeechUITests: XCTestCase {
     XCTAssertTrue(Self.eventually { nameStyle.value as? String == "Full name" }, speech.log)
   }
 
-  /// Settings → Calculation: VoiceOver reads each pop-up as its choice, its name and its
-  /// role. A suggested rule still permits a manual choice.
-  @MainActor
-  func testCalculationPopUpsSayTheirChoiceThenTheirName() throws {
-    guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let pane = try openPane(
-      "Calculation", heading: "Method",
-      arguments: Self.launch(["-salah.autoDetectHighLatitudeRule": "YES"])
-    )
-    let speech = pane.speech
-    try speech.next { $0 == "Method" }
-    XCTAssertEqual(try speech.next(), "Umm al-Qura Method pop up button", speech.log)
-    try speech.next { $0 == "Madhab" }
-    XCTAssertEqual(try speech.next(), "Shafi’i, Maliki, Hanbali Madhab pop up button", speech.log)
-    try speech.next { $0 == "Rule" }
-    XCTAssertEqual(try speech.next(), "Middle of the night Rule pop up button", speech.log)
-    XCTAssertTrue(pane.settings.popUpButtons["settings.calc.highLat.rule"].isEnabled)
-  }
-
   /// Settings → Notifications, with Fajr's alert on: the prayer picker is a group named
-  /// "Prayer" whose radio buttons say which prayer is selected, and the alert's sound pop-up
-  /// reads as its choice, its name and its role.
+  /// "Prayer" whose radio buttons say which prayer is selected and which have every alert off,
+  /// and the alert's sound pop-up reads as its choice, its name and its role.
   @MainActor
   func testNotificationsPickersSayTheirChoiceAndName() throws {
     guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
@@ -138,34 +193,16 @@ final class VoiceOverSpeechUITests: XCTestCase {
     try speech.next { $0.contains("Prayer 7 items") }
     let opening = try speech.enter()
     XCTAssertTrue(opening.contains("Fajr selected radio button"), speech.log)
-    XCTAssertTrue(try speech.next().hasPrefix("Sunrise radio button"), speech.log)
+    XCTAssertTrue(try speech.next().hasPrefix("Sunrise, Alert off radio button"), speech.log)
     pane.app.typeKey(" ", modifierFlags: [.control, .option])
-    XCTAssertTrue(Self.eventually { pane.settings.radioButtons["Sunrise"].value as? NSNumber == 1 })
+    let sunrise = pane.settings.radioButtons["Sunrise, Alert off"]
+    XCTAssertTrue(Self.eventually { sunrise.value as? NSNumber == 1 })
     try speech.previous()
     pane.app.typeKey(" ", modifierFlags: [.control, .option])
     XCTAssertTrue(Self.eventually { pane.settings.radioButtons["Fajr"].value as? NSNumber == 1 })
     try speech.leave()
     try speech.next { $0 == "Sound" }
     XCTAssertEqual(try speech.next(), "System default Sound pop up button", speech.log)
-  }
-
-  /// Settings → Appearance: the preview is one group named "Preview", in which VoiceOver
-  /// reads each of today's prayers by its name, then its time.
-  @MainActor
-  func testAppearancePreviewIsOneGroupNamedPreview() throws {
-    guard #available(macOS 27.0, *) else { throw XCTSkip(Self.needsMacOS27) }
-    let speech = try openPane("Appearance", heading: "Appearance").speech
-    try speech.next { $0 == "Preview group" }
-    let opening = try speech.enter()
-    XCTAssertTrue(opening.hasPrefix("In Preview group "), speech.log)
-    let items = [opening] + (try speech.rest())
-    for (name, time) in Self.today(in: Self.english) {
-      // A row reads "Fajr, 5:01 AM"; a passed or current one has its count-up or "Now"
-      // between the two.
-      XCTAssertTrue(
-        items.contains { $0.hasPrefix("\(name), ") && $0.hasSuffix(", \(time)") },
-        "\(name) at \(time)\n\(speech.log)")
-    }
   }
 
   // MARK: - Dropdown
@@ -309,6 +346,239 @@ final class VoiceOverSpeechUITests: XCTestCase {
   }
 }
 
+// MARK: - Reading a pane
+
+extension VoiceOverSpeechUITests {
+  /// A pane of Salah's window, by its name in `-salah.debug.pane`.
+  enum ReadPane: String {
+    case today, general, location, calculation, adjustments, notifications, appearance
+
+    /// The settings that bring up what the pane has to tell.
+    var settings: [String: String] {
+      switch self {
+      case .today, .general, .notifications, .appearance: [:]
+      case .location:
+        // South of the equator and west of Greenwich. In property-list form: a bare "-22.9"
+        // would read as the next key.
+        [
+          "-salah.city": "Rio de Janeiro", "-salah.country": "BR",
+          "-salah.timeZone": "America/Sao_Paulo", "-salah.latitude": "<real>-22.9068</real>",
+          "-salah.longitude": "<real>-43.1729</real>",
+        ]
+      case .calculation: ["-salah.autoDetectHighLatitudeRule": "YES"]
+      case .adjustments:
+        [
+          "-salah.hijriOffset": "<integer>-1</integer>",
+          "-salah.adjustmentFajr": "<integer>-5</integer>",
+        ]
+      }
+    }
+
+    var alerts: [PrayerKind: [String: Any]] {
+      guard self == .notifications else { return [:] }
+      return [
+        .fajr: [
+          "alertEnabled": true, "preReminderEnabled": true, "preReminderOffset": 10,
+          "postReminderEnabled": true, "postReminderOffset": 5,
+        ]
+      ]
+    }
+  }
+
+  /// The moment the panes show: 2 hours and 16 minutes before Asr in Makkah.
+  private static let moment = "2026-06-02T13:19:00+03:00"
+
+  /// What a pane holds, and what VoiceOver said for it.
+  struct Reading {
+    /// What VoiceOver said for the sidebar's selected row, when it came by.
+    var sidebar: String?
+    /// What it said in the pane, from the first item to the last.
+    var items: [String]
+    /// Each element of the pane's accessibility tree by its texts, a name and a value, as
+    /// `letters(_:)` has them.
+    var elements: [[String]]
+    /// The values of its controls, such as a pop-up's choice.
+    var values: Set<String>
+
+    /// The elements VoiceOver didn't say. Each takes what it said for one item, the longest
+    /// first, so that no "Sound" is found in another element's "Sound volume". Of a long text
+    /// VoiceOver's service reports only the beginning.
+    var unheard: [String] {
+      var said = items.map { (letters: VoiceOverSpeechUITests.letters($0), isCut: $0.count >= 64) }
+      return elements.sorted { $0.joined().count > $1.joined().count }.filter { texts in
+        let fitting = said.indices.filter { index in
+          let found = texts.count { said[index].letters.contains($0.prefix(20)) }
+          return found == texts.count || said[index].isCut && found > 0
+        }
+        guard let item = fitting.min(by: { said[$0].letters.count < said[$1].letters.count })
+        else { return true }
+        said.remove(at: item)
+        return false
+      }.map { $0.joined(separator: ", ") }
+    }
+
+    /// Whether `said` is only a control's kind, or its state and its kind: "button", "on
+    /// switch", "Full name pop up button". The kinds are in the app's language, of which this
+    /// knows the English ones and Arabic's button; `SpokenInterfaceTests` holds every control
+    /// to a name in both.
+    func isNameless(_ said: String) -> Bool {
+      let kinds = VoiceOverSpeechUITests.kinds.filter { said == $0 || said.hasSuffix(" \($0)") }
+      // "radio button" rather than "button".
+      guard let kind = kinds.max(by: { $0.count < $1.count }) else {
+        return !said.contains { $0.isLetter || $0.isNumber }
+      }
+      let state = said.dropLast(kind.count).trimmingCharacters(in: .whitespaces)
+      return !state.contains(where: \.isLetter) || values.contains(state)
+        || ["on", "off", "checked", "unchecked", "selected", "dimmed"].contains(state)
+    }
+  }
+
+  /// What VoiceOver calls the kinds of controls.
+  nonisolated private static let kinds = [
+    "button", "checkbox", "pop up button", "radio button", "slider", "stepper", "switch", "زر",
+  ]
+
+  /// The letters of a text alone: what's left of it when a clock in it moves on, and when
+  /// VoiceOver leaves its punctuation out.
+  nonisolated static func letters(_ text: String) -> String { text.filter(\.isLetter) }
+
+  /// The elements of a window's pane by their texts, and its controls' values. The pane is the
+  /// scroll area that has no list, as the sidebar's has.
+  @available(macOS 27.0, *)
+  @MainActor
+  private static func contents(
+    ofPaneIn window: any XCUIElementSnapshot
+  ) -> (elements: [[String]], values: Set<String>) {
+    func holdsList(_ element: any XCUIElementSnapshot) -> Bool {
+      element.elementType == .outline || element.children.contains(where: holdsList)
+    }
+    func pane(in element: any XCUIElementSnapshot) -> (any XCUIElementSnapshot)? {
+      if element.elementType == .scrollView { return holdsList(element) ? nil : element }
+      return element.children.lazy.compactMap(pane).first
+    }
+    var elements: [[String]] = []
+    var values: Set<String> = []
+    var unread = pane(in: window)?.children ?? []
+    while let element = unread.popLast() {
+      // macOS's own parts of a scroll view, a slider and a stepper.
+      if [.scrollBar, .valueIndicator, .incrementArrow, .decrementArrow]
+        .contains(element.elementType)
+      {
+        continue
+      }
+      unread += element.children
+      let value = Speech.spoken(element.value as? String ?? "")
+      if element.elementType != .staticText, !value.isEmpty { values.insert(value) }
+      let texts = Set([element.label, element.title, value].map(letters)).subtracting([""])
+      if !texts.isEmpty { elements.append(texts.sorted()) }
+    }
+    return (elements, values)
+  }
+
+  /// What VoiceOver has to say in `pane`: in each list, words of items that follow each other.
+  @available(macOS 27.0, *)
+  private static func expected(in pane: ReadPane, _ language: Language) -> [[String]] {
+    let isEnglish = language.code == "en"
+    switch pane {
+    case .today:
+      // The clock runs on while VoiceOver reads, so the minutes are left out.
+      let hours = PrayerDurationFormat.string(7_200, width: .spoken, locale: language.locale)
+      return [[language.names.name(of: .asr)], [hours]]
+    case .general:
+      return isEnglish
+        ? [
+          ["Name", "Full name Name pop up button"], ["Time", "Countdown Time pop up button"],
+          ["Salah, Isha in 34 minutes"],
+        ] : [["صلاة، العشاء بعد ٣٤ دقيقة"]]
+    case .location:
+      return [
+        [isEnglish ? "minus 22.9068, minus 43.1729" : "ناقص ٢٢٫٩٠٦٨، ناقص ٤٣٫١٧٢٩"]
+      ]
+    case .calculation:
+      return isEnglish
+        ? [
+          ["Method", "Umm al-Qura Method pop up button"],
+          ["Madhab", "Shafi’i, Maliki, Hanbali Madhab pop up button"],
+          // A suggested rule can still be changed: it isn't dimmed.
+          ["Rule", "Middle of the night Rule pop up button"],
+        ] : []
+    case .adjustments:
+      return isEnglish
+        ? [["minus 1 day"], ["minus 5 minutes"]] : [["ناقص يوم"], ["ناقص ٥ دقائق"]]
+    case .notifications:
+      return isEnglish
+        ? [
+          ["Prayer 7 items"],
+          ["Fajr selected radio button", "Sunrise, Alert off radio button"],
+          ["Volume"], ["10 minutes"], ["5 minutes"],
+        ] : [["الصلاة 7 items"], ["مستوى الصوت"], ["١٠ دقائق"], ["٥ دقائق"]]
+    case .appearance:
+      return [[isEnglish ? "Preview group" : "معاينة group"]]
+    }
+  }
+
+  /// Whether `items` has an item with each of `words`, one after the other.
+  private static func holds(_ items: [String], _ words: [String]) -> Bool {
+    items.indices.contains { start in
+      words.indices.allSatisfy { offset in
+        items.indices.contains(start + offset) && items[start + offset].contains(words[offset])
+      }
+    }
+  }
+
+  /// Opens the window on `pane` and has VoiceOver read it, from its first item to its last.
+  @available(macOS 27.0, *)
+  @MainActor
+  private func read(_ pane: ReadPane, in language: Language) throws -> Reading {
+    let app = XCUIApplication()
+    app.launchArguments = Self.launch(
+      pane.settings.merging([
+        "-salah.appLanguage": language.setting, "-AppleLanguages": "(\(language.code))",
+        "-salah.debug.pane": pane.rawValue, "-salah.debug.windowSize": "888x640",
+        "-salah.debug.now": Self.moment, "-salah.debug.withoutLocationUpdates": "YES",
+      ]) { $1 }, alerts: pane.alerts)
+    app.launch()
+    addTeardownBlock { @MainActor in app.terminate() }
+    let window = app.salahWindow
+    XCTAssertTrue(window.waitForExistence(timeout: 30), app.windows.debugDescription)
+    app.activate()
+    let isOpen: @MainActor () -> Bool = { app.state == .runningForeground && window.exists }
+    XCTAssertTrue(Self.eventually(isOpen), "Salah's window isn't in front.")
+    let sidebar = window.outlines.firstMatch.staticTexts.allElementsBoundByIndex.compactMap {
+      ($0.value as? String).map(Speech.spoken)
+    }
+
+    let before = Self.contents(ofPaneIn: try window.snapshot())
+    let title = window.title
+
+    let speech = try Speech.start(
+      in: self, reading: "\(pane.rawValue) (\(language.code))", while: isOpen)
+    // VoiceOver starts on the sidebar; the pane is the window's scroll area.
+    func isSelectedRow(_ said: String) -> Bool {
+      said.contains(title) && said.contains("selected")
+    }
+    var start = try speech.confirm(timeout: 3) { said in
+      said == "scroll area" || sidebar.contains { !$0.isEmpty && said.contains($0) }
+    }
+    if start != "scroll area" { try speech.find { $0 == "scroll area" } }
+    let items = try speech.readThrough(try speech.enter())
+    let after = Self.contents(ofPaneIn: try window.snapshot())
+    if pane == .general, !isSelectedRow(start) {
+      // VoiceOver's welcome took the place of the row it started on.
+      try speech.leave()
+      start = (try? speech.find(isSelectedRow)) ?? start
+    }
+    // An element whose text changed meanwhile, such as a countdown, isn't looked for.
+    var left = after.elements
+    let lasting = before.elements.filter { texts in
+      left.firstIndex(of: texts).map { left.remove(at: $0) } != nil
+    }
+    return Reading(
+      sidebar: isSelectedRow(start) ? start : nil, items: items, elements: lasting,
+      values: before.values)
+  }
+}
+
 // MARK: - Launching and expectations
 
 extension VoiceOverSpeechUITests {
@@ -371,8 +641,10 @@ extension VoiceOverSpeechUITests {
   }
 
   /// `Launch`'s arguments, with each of `overrides`' keys set to its value.
-  static func launch(_ overrides: [String: String] = [:]) -> [String] {
-    var arguments = Launch.arguments()
+  static func launch(
+    _ overrides: [String: String] = [:], alerts: [PrayerKind: [String: Any]] = [:]
+  ) -> [String] {
+    var arguments = Launch.arguments(alerts: alerts)
     for (key, value) in overrides {
       if let index = arguments.firstIndex(of: key) {
         arguments[index + 1] = value
@@ -445,14 +717,6 @@ extension VoiceOverSpeechUITests {
     return events(
       from: middle.addingTimeInterval(-2 * 86_400), through: middle.addingTimeInterval(2 * 86_400)
     ).filter { $0.scheduleDay == day }
-  }
-
-  /// Today's events in Makkah, by name and time, as the Appearance preview shows them.
-  @available(macOS 27.0, *)
-  static func today(in language: Language) -> [(name: String, time: String)] {
-    events(on: CivilDay(containing: Date(), in: makkah)).map {
-      (language.names.name(of: $0), time($0.time, in: language))
-    }
   }
 
   /// A time as Salah's lists write it, the locale's short time in Makkah, as VoiceOver's
@@ -736,6 +1000,45 @@ final class Speech {
     throw Missing(what: "what the test looked for", transcript: transcript)
   }
 
+  /// Moves forward until VoiceOver says something `match` accepts, or back past where it
+  /// started: in Arabic the sidebar is on the right, and the pane may come before it.
+  @discardableResult
+  func find(_ match: (String) -> Bool) throws -> String {
+    if let said = try? next(within: 6, until: match) { return said }
+    for _ in 0..<12 {
+      let said = try previous()
+      if match(said) { return said }
+    }
+    throw Missing(what: "what the test looked for", transcript: transcript)
+  }
+
+  /// Reads on from `first`, what VoiceOver said for the item it's on, to the last item beside
+  /// it, and what's in each group on the way. Past the last item VoiceOver says it again, or
+  /// nothing, as it can before the last one too: what was missed, the caller has to find out.
+  func readThrough(_ first: String, depth: Int = 3) throws -> [String] {
+    var said = [first]
+    let opening = "In scroll area "
+    var item = first.hasPrefix(opening) ? String(first.dropFirst(opening.count)) : first
+    for _ in 0..<90 {
+      if depth > 0, item.hasSuffix(" group") || item.contains(/\d+ items$/) {
+        said += try readThrough(try enter(), depth: depth - 1)
+        try leave()
+      }
+      let next: String
+      do {
+        next = try self.next()
+      } catch let left as Left {
+        throw left
+      } catch {
+        return said
+      }
+      if next == item { return said }
+      said.append(next)
+      item = next
+    }
+    throw Missing(what: "the end of \(place) within 90 items", transcript: transcript)
+  }
+
   /// Moves forward to the group's last item, and returns what VoiceOver said on the way:
   /// until it says the same thing three times in a row or has nothing to say, at most
   /// `limit` moves.
@@ -817,6 +1120,8 @@ final class Speech {
   private func keep(_ move: String, _ said: String) throws -> String {
     guard isInPlace() else { throw left() }
     transcript.append("\(move) \(said)")
+    // Into the run's log too: a run that's stopped keeps no attachments.
+    print("VoiceOver, \(place): \(move) \(said)")
     lastSaid = said
     return said
   }
