@@ -215,6 +215,23 @@ struct OnboardingSessionTests {
     #expect(preferences.notificationPromptDeferred)
   }
 
+  /// Silent needs nothing from macOS, so it goes on after a failed request too. Not Now stays
+  /// behind with the page it belongs to, and nothing counts as put off.
+  @Test func silentGoesOnAfterAFailedRequest() async {
+    system.answersNotifications = false
+    let preferences = makePreferences()
+    let session = makeSession(preferences)
+    await session.goOn()
+    await session.goOn()
+    #expect(session.requestFailed)
+    preferences.chooseAlertMode(.silent)
+    await session.goOn()
+    #expect(session.flow.page == .reminders)
+    #expect(!session.requestFailed)
+    #expect(!preferences.notificationPromptDeferred)
+    #expect(system.count(.askForNotifications) == 1)
+  }
+
   /// While macOS asks, the welcome waits: nothing asks twice or changes the page.
   @Test func nothingMovesWhileMacOSIsAsking() async {
     let answer = AsyncStream<Bool>.makeStream()

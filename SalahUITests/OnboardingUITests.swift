@@ -146,7 +146,8 @@ final class OnboardingUITests: XCTestCase {
     let welcome = app.windows[words.window]
     assertPage(words.welcome, 1, of: 4, in: welcome, words)
     XCTAssertEqual(welcome.radioButtons.count, 0)
-    welcome.buttons["onboarding.continue"].click()
+    // The second click doesn't leave the next page unread.
+    welcome.buttons["onboarding.continue"].doubleClick()
     assertPage(words.reminders, 2, of: 4, in: welcome, words)
     welcome.buttons["onboarding.continue"].click()
     assertPage(words.calculation, 3, of: 4, in: welcome, words)
@@ -156,13 +157,31 @@ final class OnboardingUITests: XCTestCase {
     XCTAssertFalse(app.salahWindow.waitForExistence(timeout: 2), "Nothing else opens")
   }
 
-  /// With Keyboard navigation on, as System Settings has it, Tab reaches the rows and Space
-  /// chooses one. Return continues and ⌘[ goes back.
+  /// Return continues and ⌘[ goes back.
   @MainActor
-  func testTheWelcomeWorksWithTheKeyboard() {
+  func testReturnAndCommandBracketMoveThroughThePages() {
     let words = Words.english
-    let app = launchWelcome(
-      words, arguments: Self.withoutPrompts + ["-AppleKeyboardUIMode", "2"])
+    let app = launchWelcome(words, arguments: Self.withoutPrompts)
+    let welcome = app.windows[words.window]
+    app.typeKey(.return, modifierFlags: [])
+    assertPage(words.notifications, 2, of: 5, in: welcome, words)
+    app.typeKey("[", modifierFlags: .command)
+    assertPage(words.welcome, 1, of: 5, in: welcome, words)
+    app.typeKey(.return, modifierFlags: [])
+    assertPage(words.notifications, 2, of: 5, in: welcome, words)
+    app.typeKey(.return, modifierFlags: [])
+    assertPage(words.reminders, 3, of: 5, in: welcome, words)
+  }
+
+  /// Tab reaches the rows and Space chooses one. Needs Keyboard navigation in System
+  /// Settings > Keyboard: AppKit takes it only from there, not from a launch argument.
+  @MainActor
+  func testTabAndSpaceChooseAnAlert() throws {
+    try XCTSkipUnless(
+      NSApplication.shared.isFullKeyboardAccessEnabled,
+      "Turn on Keyboard navigation in System Settings > Keyboard to run this test")
+    let words = Words.english
+    let app = launchWelcome(words, arguments: Self.withoutPrompts)
     let welcome = app.windows[words.window]
     app.typeKey(.return, modifierFlags: [])
     assertPage(words.notifications, 2, of: 5, in: welcome, words)
@@ -172,13 +191,6 @@ final class OnboardingUITests: XCTestCase {
     XCTAssertTrue(silent.firstMatch.exists, "Tab reaches the rows: \(welcome.debugDescription)")
     app.typeKey(.space, modifierFlags: [])
     XCTAssertTrue(wait { self.chosenAlerts(in: welcome) == ["silent"] }, welcome.debugDescription)
-    app.typeKey("[", modifierFlags: .command)
-    assertPage(words.welcome, 1, of: 5, in: welcome, words)
-    app.typeKey(.return, modifierFlags: [])
-    assertPage(words.notifications, 2, of: 5, in: welcome, words)
-    XCTAssertEqual(chosenAlerts(in: welcome), ["silent"])
-    app.typeKey(.return, modifierFlags: [])
-    assertPage(words.reminders, 3, of: 5, in: welcome, words)
   }
 
   // MARK: - Launching

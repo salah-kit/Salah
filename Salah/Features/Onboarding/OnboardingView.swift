@@ -1,3 +1,4 @@
+import AppKit
 import SalahUI
 import SwiftUI
 
@@ -95,6 +96,9 @@ struct OnboardingButtons: View {
   private var continueButton: some View {
     let palette = SalahPalette(isDark: scheme == .dark, increasedContrast: contrast == .increased)
     return Button {
+      // Pressed again at once, Continue would leave the next page unread, and Notifications
+      // would bring up macOS's question.
+      if NSApp.currentEvent?.isRepeatedPress() == true { return }
       Task { await session.goOn() }
     } label: {
       Text(verbatim: continueTitle).foregroundStyle(palette.labelOnAccent.color)
@@ -113,5 +117,19 @@ struct OnboardingButtons: View {
 
   private func text(_ key: String.LocalizationValue) -> String {
     localizedString(key, locale: locale)
+  }
+}
+
+extension NSEvent {
+  /// Whether this is a further click of a double-click, or a key held down. The app's current
+  /// event stays the last one it got, so an old one says nothing about a press that VoiceOver
+  /// makes without any.
+  func isRepeatedPress(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+    guard uptime - timestamp < NSEvent.doubleClickInterval else { return false }
+    return switch type {
+    case .leftMouseDown, .leftMouseUp: clickCount > 1
+    case .keyDown: isARepeat
+    default: false
+    }
   }
 }

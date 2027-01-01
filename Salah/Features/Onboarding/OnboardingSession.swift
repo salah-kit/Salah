@@ -64,7 +64,6 @@ final class OnboardingSession {
 
   /// Not Now, once macOS couldn't be asked: goes on without notifications.
   func skipNotifications() {
-    requestFailed = false
     preferences.notificationPromptDeferred = true
     advance()
   }
@@ -99,6 +98,7 @@ final class OnboardingSession {
   }
 
   private func advance() {
+    requestFailed = false
     guard !flow.advance() else { return }
     finish(needsCity ? .location : .today)
   }

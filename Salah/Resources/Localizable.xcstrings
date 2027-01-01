@@ -4556,7 +4556,7 @@
       }
     },
     "onboarding.reminders.atTime.detail": {
-      "comment": "Shown when the person wasn't asked what happens at prayer time.",
+      "comment": "Shown when the person wasn't asked what happens at prayer time, or chose Silent.",
       "localizations": {
         "ar": {
           "stringUnit": {

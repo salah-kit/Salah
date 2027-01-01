@@ -52,6 +52,41 @@ struct OnboardingPageTests {
     }
   }
 
+  /// The window is centered before it shows, so it has to have its full height by then.
+  @Test func theWindowOpensAtItsFullHeight() throws {
+    _ = NSApplication.shared
+    let session = makeSession(.english, usesCurrentLocation: false)
+    let window = AppLanguageScope.with(.english) { OnboardingPresenter.makeWindow(for: session) }
+    window.center()
+    let centered = window.frame
+    window.layoutIfNeeded()
+    #expect(window.frame == centered)
+  }
+
+  /// The second click of a double-click, and Return held down, would press Continue again on
+  /// a page that nobody has read yet.
+  @Test func aRepeatedPressIsToldFromANewOne() throws {
+    func click(_ count: Int) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 100,
+          windowNumber: 0, context: nil, eventNumber: 0, clickCount: count, pressure: 0))
+    }
+    func returnKey(isHeld: Bool) throws -> NSEvent {
+      try #require(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [], timestamp: 100, windowNumber: 0,
+          context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: isHeld,
+          keyCode: 36))
+    }
+    #expect(try !click(1).isRepeatedPress(at: 100))
+    #expect(try click(2).isRepeatedPress(at: 100))
+    #expect(try !returnKey(isHeld: false).isRepeatedPress(at: 100))
+    #expect(try returnKey(isHeld: true).isRepeatedPress(at: 100))
+    // VoiceOver presses later, and the app's last event is still the double-click.
+    #expect(try !click(2).isRepeatedPress(at: 110))
+  }
+
   /// macOS may find the place while the welcome is open. A country whose name makes the
   /// Calculation page taller makes the window taller too.
   @Test func theWindowGrowsWithItsPage() async throws {

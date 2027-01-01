@@ -118,8 +118,10 @@ final class OnboardingPresenter {
     // and Calculation then names its country.
     content.sizingOptions = .preferredContentSize
     window.contentViewController = content
-    // Sized before it's centered: a window centered at no size grows from the middle.
+    // Sized before it's centered: a window that grows afterwards grows downwards. The first
+    // layout adds the title bar's height.
     window.setContentSize(content.view.fittingSize)
+    window.layoutIfNeeded()
     return window
   }
 
