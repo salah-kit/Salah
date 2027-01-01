@@ -674,15 +674,16 @@ the change, add a line to the Unreleased section of [CHANGELOG.md](CHANGELOG.md)
 
 A maintainer releases from `main`, as the ecosystem standard's
 [Releases](https://github.com/salah-kit/.github/blob/main/STANDARD.md#releases) section
-describes. A release has a marketing version (`1.1.2`) and a build number one higher than
-the last release's; tags are the marketing version, with no `v`.
+describes. A release has a marketing version (`1.1.0`) and a build number one higher than
+the last release's; tags are the marketing version, with no `v`. The next marketing version
+follows the one in the App Store, with none skipped. It goes up only for a release: further
+test builds of that release raise the build number alone.
 
 1. **Prepare the release** in a pull request:
    - set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` for every target in `project.yml`,
      and run `xcodegen`;
-   - update the version strings the UI tests expect in `SalahUITests/SalahUITests.swift`
-     (`Salah X.Y.Z` and `Version X.Y.Z (N)`), and the version in the README's Status and
-     versioning section;
+   - update the version string the UI tests expect in `SalahUITests/SalahUITests.swift`
+     (`Version X.Y.Z (N)`), and the version in the README's Status and versioning section;
    - if the release moves to another SalahKit or SalahTimes version, update that version in
      the README's Status and versioning section and in NOTICE's linked code too;
    - move the Unreleased entries of [CHANGELOG.md](CHANGELOG.md) into a new
@@ -705,6 +706,10 @@ the last release's; tags are the marketing version, with no `v`.
    - **Known limitations.**
 
    A check that didn't run is never listed as proven.
+
+An App Store version gets its changelog section, its tag and its GitHub release once Apple
+has approved it. Until then its changes stay under Unreleased. The GitHub release names the
+commit each build came from.
 
 App Store and Developer ID distribution builds require a paid Apple Developer Program
 membership and distribution signing profiles (see [NOTICE](NOTICE) for bundled audio

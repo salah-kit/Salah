@@ -10,6 +10,110 @@ All notable changes to this project are documented here. The format follows
 
 - A **Renew prayer alerts** action in Shortcuts on iPhone and iPad. In a daily automation it
   keeps the alerts coming without opening Salah and without a widget.
+
+### Changed
+
+- On Apple Watch, the corner complication shows the countdown and then the prayer's name along the
+  edge, without the curved bar.
+
+### Fixed
+
+- Prayer alerts on iPhone and iPad keep coming without opening Salah: a Salah widget, an
+  update of Salah, clearing an alert or background work schedules the next days. When none
+  of them could, a notification before the alerts end offers **Renew Alerts**, which needs
+  no opening either, and another one follows a day after the last alert.
+- After you travel to a place with another local time, a notification on iPhone and iPad
+  says that your alerts are still for the place you left. Open Salah to update your
+  location: until then, those alerts aren't extended. This is for the current location; a
+  city you chose stays as it is.
+- Reminders before and after a prayer no longer all end two days after Salah was last opened
+  on iPhone and iPad. With up to eight alerts a day, they last as long as the prayer's own
+  alert, at least a week. With more, a week of prayer-time alerts comes first, and Settings
+  shows how long each of them lasts.
+- Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
+  are being scheduled.
+- A background refresh on iPhone and iPad ends only once the alerts are scheduled.
+- Salah's widgets on iPhone, iPad and Apple Watch need far less processor time. iOS had recorded
+  the iPhone's for working too long, and a watch on a slow processor could stop its complications
+  before they were done. The rings and bars fill by themselves, and a setting that no widget
+  shows, such as an alert, doesn't redraw them.
+- Widgets and complications keep naming the right prayer when the system refreshes them hours late,
+  as it can at night, instead of asking for an update in the morning. When one does ask for it,
+  opening Salah updates it.
+- On Mac, VoiceOver says amounts and durations in words ([#17](https://github.com/salah-kit/Salah/issues/17)).
+  The steppers in Adjustments and Notifications say "minus 5 minutes" instead of a bare
+  number, the dropdown and Today spell out how long each prayer is away and how early its
+  reminder comes, and the menu bar preview says what the menu bar item says.
+- On Mac, VoiceOver says the widgets' countdown in hours and minutes as it runs, without a bare
+  "+" after a prayer begins. On macOS 14 it says the seconds too.
+- On Mac, VoiceOver reads Today and the medium widget in the order they're seen: the next
+  prayer, then the day's prayers, and in Today the note with its button last.
+- On Mac, the prayer picker in Notifications has its name for VoiceOver again, which it lost
+  when it moved into the section's header. It also says which prayers have their alert off,
+  and in Arabic VoiceOver goes through it from Fajr to Jumu'ah.
+- On iPhone, iPad and Apple TV, VoiceOver says the minus of an earlier prayer time or Hijri
+  date. In most languages "−5 minutes" sounded like "5 minutes".
+- On Apple TV, closing the location question with the TV button no longer leaves setup
+  looking for a city.
+- On iPhone and iPad, **Start** closes setup itself. Before the App Store release, setup's last page
+  sometimes stayed open until Salah was started again (#89).
+- On iPhone and iPad, location permission warnings clear when access is restored in Settings,
+  and setup can retry an unanswered notification request, as on Mac since 1.0.0.
+- Ask macOS only for what it keeps of a scheduled alert. With Time Sensitive on, Salah asked
+  for relevance scores, which macOS gives back as 0, so it confirmed none of its alerts and
+  added all of them again at every refresh
+  ([#43](https://github.com/salah-kit/Salah/issues/43)). If macOS changes anything else in an
+  alert, Salah's log names it.
+- Show the banner for an alert that macOS delivers as the Mac wakes, as Salah starts or as the
+  clock changes. Salah posted the alert as well while macOS was still delivering it, and macOS
+  then showed neither. Salah now leaves it to macOS, and posts it only if macOS hasn't delivered
+  it after 30 seconds.
+- With the du'a on, Salah keeps working while the system looks for its voice. Until the voice
+  was found, the app stood still and Stop did nothing: on Apple TV and Apple Watch as the
+  adhan began, on iPhone, iPad and Mac as it ended. Salah now looks for the voice while the
+  adhan plays. If it isn't found within ten seconds of the adhan's end, there's no du'a
+  ([#101](https://github.com/salah-kit/Salah/issues/101)).
+- On iPhone, iPad, Mac and Apple TV, Salah says that the du'a follows only once its voice is
+  found. It said so on a device without an Arabic voice too: on iPhone, iPad and Mac for as long
+  as the adhan played, on Apple TV until the search for a voice had ended. The Mac also said so
+  during a soft tone ([#109](https://github.com/salah-kit/Salah/issues/109)).
+- On Apple TV and Apple Watch, Stop no longer waits while the system ends the audio session.
+
+### Pending
+
+- Physical iPhone/iPad sensor, audio-route, locked-delivery and elapsed-time checks
+  ([#65](https://github.com/salah-kit/Salah/issues/65)); StandBy sizing remains in
+  [#28](https://github.com/salah-kit/Salah/issues/28).
+- iOS VoiceOver listening and action review
+  ([#17](https://github.com/salah-kit/Salah/issues/17)), and native-speaker review of
+  draft iOS translations ([Arabic #18](https://github.com/salah-kit/Salah/issues/18),
+  [French #19](https://github.com/salah-kit/Salah/issues/19),
+  [Urdu #20](https://github.com/salah-kit/Salah/issues/20),
+  [Indonesian #21](https://github.com/salah-kit/Salah/issues/21),
+  [Turkish #22](https://github.com/salah-kit/Salah/issues/22),
+  [Persian #23](https://github.com/salah-kit/Salah/issues/23),
+  [Bengali #24](https://github.com/salah-kit/Salah/issues/24) and
+  [Malay #25](https://github.com/salah-kit/Salah/issues/25)).
+- iPhone Duo checks on a real device: each pose in the hand, opening and closing on each
+  screen, the vertical Dynamic Island and the compass, and the pose journeys a person runs on
+  the simulator ([#67](https://github.com/salah-kit/Salah/issues/67)).
+- Apple TV checks on a real device: sound through a television, the Siri Remote, the room
+  display and the screen saver, and the Top Shelf over time
+  ([#69](https://github.com/salah-kit/Salah/issues/69)); VoiceOver on Apple TV
+  ([#17](https://github.com/salah-kit/Salah/issues/17)); and native-speaker
+  review of the draft tvOS translations, in the language issues above.
+- [Remaining work](docs/remaining-work.md) lists every pending check and open bug, by
+  platform.
+
+## [1.0.0] - 2026-12-03
+
+Salah's first version in the App Store: for iPhone, iPad and Apple Watch on 3 December 2026
+(build 5), and for Mac later that month (build 9). The source releases before it were
+published as 1.0.0, 1.1.0, 1.1.1 and 1.1.2. They're now 0.1.0, 0.2.0, 0.2.1 and 0.2.2, on
+the same commits.
+
+### Added
+
 - Open the privacy policy during location setup on iPhone and iPad. Read the policy
   and audio licenses on Apple Watch, including before the iPhone sends its settings.
 - Alternate built-in adhan recording (`Adhan 2 · Ahmed Khalaf`, CC BY 4.0) alongside the
@@ -20,15 +124,14 @@ All notable changes to this project are documented here. The format follows
   **Start over** actions instead of a save-error banner (#72).
 - Per-app iOS, iPadOS, watchOS and tvOS Settings language support when Salah's language is
   set to System, mirrored into widgets, controls and Top Shelf (#73).
-- An iPhone and iPad app for iOS and iPadOS 26 or later, available as source: Today,
-  day and week prayer times, Qibla, setup and settings; automatic or manual location;
+- An iPhone and iPad app for iOS and iPadOS 26 or later: Today, day and
+  week prayer times, Qibla, setup and settings; automatic or manual location;
   fourteen calculation methods and custom angles; per-prayer reminders and a Friday
   override; English and Arabic, light and dark appearance; Home Screen and Lock Screen
   widgets, Live Activities, Dynamic Island and Control Center controls. iOS includes
   licensed regular and Fajr adhan recordings, system sounds, a synthesized tone and
   imported audio, with short notification excerpts, explicit in-app full playback and
-  an optional spoken du'a. Simulator builds need no paid developer membership; App Store
-  distribution is not included.
+  an optional spoken du'a.
 - iPhone Duo support. On the outer display, content stays clear of the side bar that holds
   the tabs, Back and Times' calendar. Open on its side, Today, Times, Qibla and Settings each
   show two pages that meet at the fold and don't move when it folds; the week's times split
@@ -55,11 +158,9 @@ All notable changes to this project are documented here. The format follows
   at each prayer while Salah is open, and Stop, Play/Pause or Back ends it. The Top Shelf
   shows the next prayer, today's prayers and the room display. It's built on the iPhone
   app's settings, calculation and city search, and bundles the same CC BY 4.0 recordings;
-  each device keeps its own settings.
-  Simulator builds need no paid developer membership; App Store distribution is not
-  included.
-- An Apple Watch app for watchOS 26 or later, the iPhone app's companion, available as
-  source. Three pages the Digital Crown moves through: the next prayer with its countdown
+  each device keeps its own settings. It isn't in the App Store.
+- An Apple Watch app for watchOS 26 or later, the iPhone app's companion.
+  Three pages the Digital Crown moves through: the next prayer with its countdown
   and the rest of its day; today's prayers; and the Qibla, with the watch's compass. The
   iPhone app sends its preferences to the watch, which keeps its own copy and calculates its
   own times, so it works while the iPhone app is closed or the iPhone is away; until then it
@@ -67,8 +168,7 @@ All notable changes to this project are documented here. The format follows
   and while Salah is open on the watch the adhan plays at each prayer whose alert is on,
   with Stop. Complications in the circular, rectangular, inline and corner families, and
   the Smart Stack, count down to the next prayer. English and Arabic right to left, with
-  the other seven languages drafted. The watch ships inside the iPhone app; simulator
-  builds need no paid developer membership, and App Store distribution is not included.
+  the other seven languages drafted. It comes with the iPhone app.
 
 ### Changed
 
@@ -76,8 +176,7 @@ All notable changes to this project are documented here. The format follows
   Ahmed Khalaf and spoken Arabic du'a synthesis across all platforms, migrating saved
   legacy built-in sound selections automatically and crediting audio licenses in macOS's
   About panel.
-- Reset app marketing version to `1.0.0` (build `1`) across all targets for the initial
-  App Store release, and added macOS export-compliance declaration (`ITSAppUsesNonExemptEncryption = false`)
+- Added the macOS export-compliance declaration (`ITSAppUsesNonExemptEncryption = false`)
   and macOS coverage in [docs/privacy.md](docs/privacy.md).
 - Replaced device-specific "iPhone" copy in universal iOS/iPadOS Settings screens with
   device-neutral wording.
@@ -90,7 +189,6 @@ All notable changes to this project are documented here. The format follows
   installs using the previous IDs keep their old containers and start with fresh settings
   under the new IDs; add the new widgets again. Choose permanent IDs before the first
   TestFlight or App Store build upload.
-
 - Signing Salah with your own team takes two more lines in `Config/Local.xcconfig`:
   `APP_BUNDLE_IDENTIFIER` and `APP_GROUP_IDENTIFIER`, a bundle identifier and an App Group
   of your own. Apple registers each identifier to one team, so only the team that holds
@@ -143,53 +241,14 @@ All notable changes to this project are documented here. The format follows
 - Salah's Arabic reads as Arabic rather than as translated English, on every platform:
   prayer times are "مواقيت الصلاة", a prayer's time "enters" ("ذكّرني قبل دخول الوقت"), the
   app is named «صلاة» in its own sentences, and switches read "تشغيل" and "إيقاف".
-
-- On Apple Watch, the corner complication shows the countdown and then the prayer's name along the
-  edge, without the curved bar.
 - Document the release process in CONTRIBUTING, and point contributors to the checks that
   need a real Mac or a native speaker, which are open `help wanted` issues.
 
 ### Fixed
 
-- Prayer alerts on iPhone and iPad keep coming without opening Salah: a Salah widget, an
-  update of Salah, clearing an alert or background work schedules the next days. When none
-  of them could, a notification before the alerts end offers **Renew Alerts**, which needs
-  no opening either, and another one follows a day after the last alert.
-- After you travel to a place with another local time, a notification on iPhone and iPad
-  says that your alerts are still for the place you left. Open Salah to update your
-  location: until then, those alerts aren't extended. This is for the current location; a
-  city you chose stays as it is.
-- Reminders before and after a prayer no longer all end two days after Salah was last opened
-  on iPhone and iPad. With up to eight alerts a day, they last as long as the prayer's own
-  alert, at least a week. With more, a week of prayer-time alerts comes first, and Settings
-  shows how long each of them lasts.
-- Today's countdown on iPhone and iPad runs as soon as Salah opens, also while the alerts
-  are being scheduled.
-- A background refresh on iPhone and iPad ends only once the alerts are scheduled.
-- Salah's widgets on iPhone, iPad and Apple Watch need far less processor time. iOS had recorded
-  the iPhone's for working too long, and a watch on a slow processor could stop its complications
-  before they were done. The rings and bars fill by themselves, and a setting that no widget
-  shows, such as an alert, doesn't redraw them.
-- Widgets and complications keep naming the right prayer when the system refreshes them hours late,
-  as it can at night, instead of asking for an update in the morning. When one does ask for it,
-  opening Salah updates it.
-- On Mac, VoiceOver says amounts and durations in words ([#17](https://github.com/salah-kit/Salah/issues/17)).
-  The steppers in Adjustments and Notifications say "minus 5 minutes" instead of a bare
-  number, the dropdown and Today spell out how long each prayer is away and how early its
-  reminder comes, and the menu bar preview says what the menu bar item says.
-- On Mac, VoiceOver says the widgets' countdown in hours and minutes as it runs, without a bare
-  "+" after a prayer begins. On macOS 14 it says the seconds too.
-- On Mac, VoiceOver reads Today and the medium widget in the order they're seen: the next
-  prayer, then the day's prayers, and in Today the note with its button last.
-- On Mac, the prayer picker in Notifications has its name for VoiceOver again, which it lost
-  when it moved into the section's header. It also says which prayers have their alert off,
-  and in Arabic VoiceOver goes through it from Fajr to Jumu'ah.
-- On iPhone, iPad and Apple TV, VoiceOver says the minus of an earlier prayer time or Hijri
-  date. In most languages "−5 minutes" sounded like "5 minutes".
 - The Mac window title follows the selected language immediately. Settings switches with
   descriptions are centered beside both lines of text.
 - On Mac, switching between English and Arabic keeps the sidebar and settings controls in place when resizing the window.
-
 - Improve small-text contrast in Mac settings and Today, and keep prayer text and alert
   buttons legible when a schedule row is hovered or pressed.
 - VoiceOver reads the dates and location in the menu-bar schedule, names both custom prayer-angle fields,
@@ -199,17 +258,13 @@ All notable changes to this project are documented here. The format follows
 - Open Salah at login can now register a fresh Mac installation and reflects changes made
   in Login Items when you return to Salah.
 - Mac location lookups now keep the most recent choice when a city lookup or GPS fix arrives late.
-- Location permission warnings clear when access is restored in Settings on Mac, iPhone, iPad
-  and Apple TV. On Mac, iPhone and iPad, setup can retry an unanswered notification request.
+- On Mac and Apple TV, location permission warnings clear when access is restored in
+  Settings. On Mac, setup can retry an unanswered notification request.
 - On Apple TV, choosing a city during setup cancels a pending GPS lookup so it cannot replace the manual choice.
-- On Apple TV, closing the location question with the TV button no longer leaves setup
-  looking for a city.
 - Starting Salah after setup opens Today on compact iPhones, including after declining
   permissions or returning from Settings to enable notifications. Opening or closing iPhone Duo
   during setup keeps the current step and alert choice. Setup also picks up a permission granted while
   switching displays.
-- On iPhone and iPad, **Start** closes setup itself. Before the App Store release, setup's last page
-  sometimes stayed open until Salah was started again (#89).
 - On Mac, keep the selected city's name when an earlier translation finishes after a
   change of location or language. Allow macOS to ask permission to pause Music for a
   prayer alert.
@@ -239,15 +294,6 @@ All notable changes to this project are documented here. The format follows
 - Preserve a scheduled prayer notification while macOS is delivering it, including a
   refresh after the app reports the alert, so it is neither withdrawn nor replaced.
   Queued fallback notifications use the updated language and sound settings.
-- Ask macOS only for what it keeps of a scheduled alert. With Time Sensitive on, Salah asked
-  for relevance scores, which macOS gives back as 0, so it confirmed none of its alerts and
-  added all of them again at every refresh
-  ([#43](https://github.com/salah-kit/Salah/issues/43)). If macOS changes anything else in an
-  alert, Salah's log names it.
-- Show the banner for an alert that macOS delivers as the Mac wakes, as Salah starts or as the
-  clock changes. Salah posted the alert as well while macOS was still delivering it, and macOS
-  then showed neither. Salah now leaves it to macOS, and posts it only if macOS hasn't delivered
-  it after 30 seconds.
 - Open Settings when a sandboxed app follows a `salah://settings` link.
 - Show the banner for an alert the Mac slept through even when Salah's alert timer reports
   it before macOS reports the wake. The adhan played, but the banner was skipped and its
@@ -281,51 +327,15 @@ All notable changes to this project are documented here. The format follows
   Xcode could sign it with a team's wildcard profile, which grants no group, and macOS keeps
   a process signed that way out of the group's container, where the widget reads what Salah
   mirrors.
-- With the du'a on, Salah keeps working while the system looks for its voice. Until the voice
-  was found, the app stood still and Stop did nothing: on Apple TV and Apple Watch as the
-  adhan began, on iPhone, iPad and Mac as it ended. Salah now looks for the voice while the
-  adhan plays. If it isn't found within ten seconds of the adhan's end, there's no du'a
-  ([#101](https://github.com/salah-kit/Salah/issues/101)).
-- On iPhone, iPad, Mac and Apple TV, Salah says that the du'a follows only once its voice is
-  found. It said so on a device without an Arabic voice too: on iPhone, iPad and Mac for as long
-  as the adhan played, on Apple TV until the search for a voice had ended. The Mac also said so
-  during a soft tone ([#109](https://github.com/salah-kit/Salah/issues/109)).
-- On Apple TV and Apple Watch, Stop no longer waits while the system ends the audio session.
 
-### Pending
-
-- Physical iPhone/iPad sensor, audio-route, locked-delivery and elapsed-time checks
-  ([#65](https://github.com/salah-kit/Salah/issues/65)); StandBy sizing remains in
-  [#28](https://github.com/salah-kit/Salah/issues/28).
-- iOS VoiceOver listening and action review
-  ([#17](https://github.com/salah-kit/Salah/issues/17)), and native-speaker review of
-  draft iOS translations ([Arabic #18](https://github.com/salah-kit/Salah/issues/18),
-  [French #19](https://github.com/salah-kit/Salah/issues/19),
-  [Urdu #20](https://github.com/salah-kit/Salah/issues/20),
-  [Indonesian #21](https://github.com/salah-kit/Salah/issues/21),
-  [Turkish #22](https://github.com/salah-kit/Salah/issues/22),
-  [Persian #23](https://github.com/salah-kit/Salah/issues/23),
-  [Bengali #24](https://github.com/salah-kit/Salah/issues/24) and
-  [Malay #25](https://github.com/salah-kit/Salah/issues/25)).
-- iPhone Duo checks on a real device: each pose in the hand, opening and closing on each
-  screen, the vertical Dynamic Island and the compass, and the pose journeys a person runs on
-  the simulator ([#67](https://github.com/salah-kit/Salah/issues/67)).
-- Apple TV checks on a real device: sound through a television, the Siri Remote, the room
-  display and the screen saver, and the Top Shelf over time
-  ([#69](https://github.com/salah-kit/Salah/issues/69)); VoiceOver on Apple TV
-  ([#17](https://github.com/salah-kit/Salah/issues/17)); and native-speaker
-  review of the draft tvOS translations, in the language issues above.
-- [Remaining work](docs/remaining-work.md) lists every pending check and open bug, by
-  platform.
-
-## [1.1.2] - 2026-10-14
+## [0.2.2] - 2026-10-14
 
 ### Fixed
 
 - Keep small widget/menu headings and the silent-mode label legible with separate
   text ink while preserving the selected theme's decorative accents.
 
-## [1.1.1] - 2026-10-14
+## [0.2.1] - 2026-10-14
 
 ### Fixed
 
@@ -333,7 +343,7 @@ All notable changes to this project are documented here. The format follows
   schedule gap, including polar days with missing later prayer times.
 - Give the notification volume slider a localized accessibility name.
 
-## [1.1.0] - 2026-10-14
+## [0.2.0] - 2026-10-14
 
 ### Changed
 
@@ -353,7 +363,7 @@ All notable changes to this project are documented here. The format follows
   handled alert again, including on later ordinary refreshes. The package retains the
   exclusion; ordinary wake and activation replans keep new early requests pending.
 
-## [1.0.0] - 2026-10-14
+## [0.1.0] - 2026-10-14
 
 Salah's first release, as source. Salah grew out of a 2026 rebuild of Batoul Apps' Guidance
 for Mac ([batoulapps/GuidanceMac#8](https://github.com/batoulapps/GuidanceMac/pull/8)), and the
@@ -437,8 +447,9 @@ Changed and Removed sections compare it with that rebuild.
   settings, the older stored sound and bookmark formats, and the widget snapshot
   Guidance wrote. Salah starts from its own defaults.
 
-[Unreleased]: https://github.com/salah-kit/Salah/compare/1.1.2...HEAD
-[1.1.2]: https://github.com/salah-kit/Salah/compare/1.1.1...1.1.2
-[1.1.1]: https://github.com/salah-kit/Salah/compare/1.1.0...1.1.1
-[1.1.0]: https://github.com/salah-kit/Salah/compare/1.0.0...1.1.0
-[1.0.0]: https://github.com/salah-kit/Salah/releases/tag/1.0.0
+[Unreleased]: https://github.com/salah-kit/Salah/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/salah-kit/Salah/compare/0.2.2...1.0.0
+[0.2.2]: https://github.com/salah-kit/Salah/compare/0.2.1...0.2.2
+[0.2.1]: https://github.com/salah-kit/Salah/compare/0.2.0...0.2.1
+[0.2.0]: https://github.com/salah-kit/Salah/compare/0.1.0...0.2.0
+[0.1.0]: https://github.com/salah-kit/Salah/releases/tag/0.1.0
