@@ -2,6 +2,7 @@ import BackgroundTasks
 import Foundation
 import SalahCore
 import SalahWidgets
+import Synchronization
 import Testing
 import WidgetKit
 
@@ -107,6 +108,47 @@ struct WidgetRefreshTests {
     #expect(end > .now.addingTimeInterval(8 * 3_600))
     #expect(!runOut.claim(at: end.addingTimeInterval(-1)))
     #expect(runOut.claim(at: end))
+  }
+
+  /// The first size is answered at once. One that has to wait is planned when its turn comes, so it
+  /// shows what someone changed meanwhile.
+  @Test func aSizeThatWaitsShowsWhatChangedMeanwhile() async throws {
+    let suite = "com.omarkhaled.salah.tests.pace." + UUID().uuidString
+    defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+    let settings = SharedValue<SalahSettings>(
+      appGroup: suite, key: "settings", reloadTimelines: { _ in })
+    var preferences = try preferences()
+    try settings.save(preferences.mirror)
+    preferences.language = .arabic
+    let changed = try #require(preferences.mirror)
+    let clock = PaceClock()
+    let provider = IOSPrayerWidgetProvider(
+      renewal: IOSAlertRenewal(
+        center: ServiceNotificationCenter(), load: { nil }, askForTime: { _ in }),
+      settings: settings,
+      runOut: SalahWidgetRunOut(value: SharedValue(appGroup: suite, key: "runsOut")),
+      pace: IOSWidgetPace(moment: { clock.now }) { wait in
+        _ = try? settings.save(changed)
+        clock.pass(wait)
+      })
+
+    let first = Mutex<SalahWidgetEntry?>(nil)
+    provider.answer(for: .systemSmall) { timeline in
+      let entry = timeline.entries.first
+      first.withLock { $0 = entry }
+    }
+    #expect(try language(of: first.withLock { $0 }) == .english)
+    clock.work(.seconds(10))
+    let second = await withCheckedContinuation { answer in
+      provider.answer(for: .systemLarge) { answer.resume(returning: $0.entries.first) }
+    }
+    #expect(try language(of: second) == .arabic)
+    #expect(clock.passed > .seconds(10), "It waited")
+  }
+
+  private func language(of entry: SalahWidgetEntry?) throws -> AppLanguage? {
+    guard case .schedule(let display) = try #require(entry).content else { return nil }
+    return display.settings.language
   }
 
   /// Coming back to a Salah that was still running, with no setting changed.
@@ -334,5 +376,21 @@ extension IOSLaunchConfiguration {
     self.repository = repository
     self.now = { now }
     isTesting = false
+  }
+}
+
+/// The clocks of an extension's process, which only a test moves.
+nonisolated private final class PaceClock: Sendable {
+  private let launch = SuspendingClock.now
+  private let moment: Mutex<IOSWidgetPace.Moment>
+
+  init() { moment = Mutex(IOSWidgetPace.Moment(time: launch, used: .zero)) }
+
+  var now: IOSWidgetPace.Moment { moment.withLock { $0 } }
+  var passed: Duration { launch.duration(to: now.time) - now.used }
+  func pass(_ duration: Duration) { moment.withLock { $0.time += duration } }
+  func work(_ duration: Duration) {
+    pass(duration)
+    moment.withLock { $0.used += duration }
   }
 }

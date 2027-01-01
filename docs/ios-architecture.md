@@ -193,9 +193,22 @@ a year in Cairo, London and Jakarta, with reloads on time and with none from nin
 nine in the morning, and fails when a face is wrong, has run out or reloads too often.
 
 In the iPhone simulator, on a Mac's slow cores, one reload of all six iPhone sizes takes 7 seconds of
-processor time when the Home Screen is tinted and the phone was just locked. With Salah in another
-language than the device it takes 10, the worst case found. In 1.0.0 an ordinary reload took 30
-seconds, 17 of them within 20, and iOS's reports name 16 within 20 as the limit.
+processor time when the Home Screen is tinted and the phone was just locked, and 10 with Salah in
+another language than the device. In 1.0.0 an ordinary reload took 30 seconds, 17 of them within 20,
+and iOS's reports name 16 within 20 as the limit.
+
+The worst case found is a restart. iOS then reloads every size twice in a row, the second time with
+the Lock Screen's sizes in two looks. Fast cores do that in 8 seconds, but slow ones would need
+about 20. So [`IOSWidgetPace`](../SalahIOSWidgets/IOSWidgetPace.swift) lets a size wait until the
+last 20 seconds have room for one more like the dearest of the last minute. A reload asks for one
+size after the other, and iOS shows it once all of them are drawn. So no size waits earlier than it
+has to: an ordinary reload never waits, and after a restart the waits fall into the second reload,
+which brings the same faces again. One exception is left. With Salah in another language than the
+device, a tinted Home Screen, all six sizes and cores as slow as an iPhone 13's efficiency cores, a
+changed setting can show up to 9 seconds later.
+[`WidgetPaceTests`](../SalahIOSTests/WidgetPaceTests.swift) run such reloads in every order of the
+sizes, on fast cores and on ones half as fast as an iPhone 13's slow ones. They fail when iOS would
+record one, or when one takes longer than it did in 1.0.0.
 
 Salah's language can differ from the device's. Its words, times and dates are written out before
 they reach a face. [`WidgetLanguage`](../SalahIOSWidgets/WidgetLanguage.swift) sets the direction,

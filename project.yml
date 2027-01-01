@@ -601,6 +601,7 @@ targets:
       - path: SalahIOSWidgets/IOSWidgetFaces.swift
       - path: SalahIOSWidgets/IOSWidgetSunArc.swift
       - path: SalahIOSWidgets/IOSPrayerWidget.swift
+      - path: SalahIOSWidgets/IOSWidgetPace.swift
       - path: SalahIOSWidgets/IOSAccessoryCopy.swift
       - path: SalahIOSWidgets/WidgetLanguage.swift
       - path: SalahIOSWidgets/PrayerGlyph.swift

@@ -44,7 +44,7 @@ nonisolated enum IOSWidgetSample {
 }
 
 /// The extension computes the schedule itself from canonical mirrored settings.
-struct IOSPrayerWidgetProvider: TimelineProvider {
+nonisolated struct IOSPrayerWidgetProvider: TimelineProvider {
   private static let logger = Logger(
     subsystem: "com.omarkhaled.salah.Widgets", category: "provider")
 
@@ -53,6 +53,8 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
   var settings = SharedValue<SalahSettings>.settings
   /// Where each size notes when its entries end.
   var runOut = SalahWidgetRunOut()
+  /// When a size may begin, so that the extension never works too long at a stretch.
+  var pace = IOSWidgetPace.system
 
   /// What a redacted widget is drawn from before its first timeline: the sample's layout.
   func placeholder(in context: Context) -> SalahWidgetEntry { IOSWidgetSample.entry() }
@@ -104,7 +106,15 @@ struct IOSPrayerWidgetProvider: TimelineProvider {
   func getTimeline(
     in context: Context, completion: @escaping @Sendable (Timeline<SalahWidgetEntry>) -> Void
   ) {
-    completion(timeline(for: context.family))
+    answer(for: context.family, completion)
+  }
+
+  /// Plans a size when its turn has come, and not before: a setting can change while it waits.
+  func answer(
+    for family: WidgetFamily,
+    _ completion: @escaping @Sendable (Timeline<SalahWidgetEntry>) -> Void
+  ) {
+    pace.run { completion(timeline(for: family)) }
   }
 
   func timeline(for family: WidgetFamily) -> Timeline<SalahWidgetEntry> {
