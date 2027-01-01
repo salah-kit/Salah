@@ -19,16 +19,10 @@ struct AdjustmentsContent: View {
 
   var body: some View {
     Section {
-      LabeledContent("settings.adj.hijriOffset") {
-        HStack(spacing: 12) {
-          Text(verbatim: prefs.hijriOffset.localizedDigits())
-            .monospacedDigit()
-            .foregroundStyle(.primary)
-          Stepper("settings.adj.hijriOffset", value: $prefs.hijriOffset, in: -3...3)
-            .labelsHidden()
-        }
-      }
-      .settingsRow(last: true)
+      SettingsStepperRow(
+        title: "settings.adj.hijriOffset", value: $prefs.hijriOffset, range: -3...3,
+        shown: prefs.hijriOffset.localizedDigits(),
+        spoken: SalahText.spokenDays(prefs.hijriOffset, locale: .app), last: true)
     } header: {
       SettingsHeader("settings.adj.hijriHeader", isFirst: true)
     }

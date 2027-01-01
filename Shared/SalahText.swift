@@ -95,8 +95,13 @@ nonisolated struct SalahText: Sendable {
   /// A reminder's offset in the language's word order: "10m before", "قبل ١٠ د",
   /// "10 min avant".
   func offsetPhrase(_ minutes: Int, before: Bool) -> String {
+    offsetPhrase(self.minutes(minutes), before: before)
+  }
+
+  /// The same with the offset written out, such as for VoiceOver, whose voices read "10m" as
+  /// ten meters: "10 min before", "قبل ١٠ دقائق".
+  func offsetPhrase(_ value: String, before: Bool) -> String {
     let word = before ? labels.before : labels.after
-    let value = self.minutes(minutes)
     switch languageCode {
     case "ar": return "\(word) \(value)"  // قبل ١٠ د
     default: return "\(value) \(word)"  // 10m before, 10 min avant
@@ -168,6 +173,74 @@ nonisolated struct SalahText: Sendable {
     formatter.timeZone = timeZone
     formatter.dateTemplate = template
     return formatter.string(from: start, to: end)
+  }
+}
+
+// MARK: - Negative numbers for VoiceOver
+
+nonisolated extension SalahText {
+  /// A text for VoiceOver, with the minus sign of each number in it as a word: "−5 min" becomes
+  /// "minus 5 min", and "-33.8688, 151.2093" becomes "minus 33.8688, 151.2093".
+  ///
+  /// The voices leave the sign out, always at the start of a text and in some languages
+  /// anywhere, so that a prayer moved five minutes earlier sounds like one moved five minutes
+  /// later. So every number that can be negative passes through here before it's spoken. What a
+  /// screen shows keeps its sign.
+  static func spokenMinus(_ text: String, locale: Locale) -> String {
+    // Most texts have none, and a list can have a hundred of them.
+    guard text.contains(where: { $0 == "−" || $0 == "-" }) else { return text }
+    let language = locale.language.languageCode
+    let minus = minusWord(forLanguageCode: language?.identifier)
+    let spoken = text.replacing(minusSign) { "\($0.output.1)\(minus) " }
+    guard language == .arabic else { return spoken }
+    return spoken.replacing(twoAfterMinus) { "\($0.output.1)ين" }
+  }
+
+  /// U+2212 is always a minus. A hyphen is one only before a number, and not inside "10-12".
+  /// Urdu writes a direction mark between the sign and the number.
+  ///
+  /// Made once, as an Apple TV page has more than a hundred texts to look through. Matching
+  /// changes nothing in it.
+  nonisolated(unsafe) private static let minusSign =
+    #/
+    (^|[^\p{L}\p{N}])
+    (?:−|-(?=[\u{200E}\u{200F}\u{61C}]*\p{N}))
+    [\s\u{200E}\u{200F}\u{61C}]*
+    /#
+
+  /// After a minus, Arabic's word for two ends in "ين": "يومان", but "ناقص يومين".
+  nonisolated(unsafe) private static let twoAfterMinus = /(ناقص \p{L}+)ان\b/
+
+  /// Minutes that can be negative, spelled out for VoiceOver: "5 minutes", "minus 5 minutes".
+  static func spokenMinutes(_ count: Int, locale: Locale) -> String {
+    spokenAmount(count, .minutes, seconds: 60, locale: locale)
+  }
+
+  /// Days that can be negative, spelled out for VoiceOver: "1 day", "minus 1 day".
+  static func spokenDays(_ count: Int, locale: Locale) -> String {
+    spokenAmount(count, .days, seconds: 86_400, locale: locale)
+  }
+
+  private static func spokenAmount(
+    _ count: Int, _ unit: Duration.UnitsFormatStyle.Unit, seconds: Int, locale: Locale
+  ) -> String {
+    // Without its sign, which the system drops from Arabic's "يوم" together with the number.
+    let amount = Duration.seconds(abs(count) * seconds)
+      .formatted(.units(allowed: [unit], width: .wide).locale(locale))
+    return count < 0 ? spokenMinus("−" + amount, locale: locale) : amount
+  }
+
+  /// The word the system spells a negative number out with, as in "minus five".
+  private static func minusWord(forLanguageCode code: String?) -> String {
+    switch code {
+    case "ar": "ناقص"
+    case "bn": "ঋণ"
+    case "fa", "ur": "منفی"
+    case "fr": "moins"
+    case "id", "ms": "negatif"
+    case "tr": "eksi"
+    default: "minus"
+    }
   }
 }
 

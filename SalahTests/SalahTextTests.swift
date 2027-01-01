@@ -64,6 +64,106 @@ struct SalahTextTests {
     #expect(french.offsetPhrase(5, before: false) == "\u{2068}5 min\u{2069} après")
   }
 
+  /// A duration written another way keeps the same word order around it, as VoiceOver's
+  /// spelled-out one does.
+  @Test func reminderPhrasesTakeAnotherDuration() {
+    #expect(english.offsetPhrase("10 minutes", before: true) == "10 minutes before")
+    #expect(arabic.offsetPhrase("١٠ دقائق", before: true) == "قبل ١٠ دقائق")
+    #expect(french.offsetPhrase("5 minutes", before: false) == "5 minutes après")
+  }
+
+  /// The voices leave a minus sign out, so VoiceOver gets it as a word wherever a number has
+  /// one: at the start, in a sentence, before a word, after a direction mark. Any other
+  /// hyphen stays as it is.
+  @Test func aMinusSignIsAWordForVoiceOver() {
+    func spoken(_ text: String, _ language: AppLanguage = .english) -> String {
+      SalahText.spokenMinus(text, locale: language.locale)
+    }
+    #expect(spoken("−5 min") == "minus 5 min")
+    #expect(spoken("-22.9068, -43.1729") == "minus 22.9068, minus 43.1729")
+    #expect(spoken("Yours -5 · method −1") == "Yours minus 5 · method minus 1")
+    #expect(spoken("from −60 to +60") == "from minus 60 to +60")
+    #expect(spoken("− ٣ أيام", .arabic) == "ناقص ٣ أيام")
+    #expect(spoken("\u{061C}-٥ د", .arabic) == "\u{061C}ناقص ٥ د")
+    // Arabic's word for two ends in "ين" after it, as in "ناقص يومين".
+    #expect(spoken("− يومان", .arabic) == "ناقص يومين")
+    #expect(
+      spoken("قيمتك −دقيقتان · الطريقة −ساعتان", .arabic)
+        == "قيمتك ناقص دقيقتين · الطريقة ناقص ساعتين")
+    #expect(spoken("\u{2068}−۵\u{2069}", .persian) == "\u{2068}منفی ۵\u{2069}")
+    for text in ["", "5 min", "+5 min", "2027-01-02", "10-12", "Port-au-Prince", "A - B"] {
+      #expect(spoken(text) == text)
+    }
+    for text in ["يومان", "بعد دقيقتان", "رمضان"] { #expect(spoken(text, .arabic) == text) }
+  }
+
+  /// However the system writes a negative number in a language, its sign is found.
+  @Test(arguments: AppLanguage.concreteCases)
+  func everyLanguagesMinusSignIsAWord(_ language: AppLanguage) throws {
+    let decimal = NumberFormatter()
+    decimal.locale = language.locale
+    decimal.numberStyle = .decimal
+    for written in [
+      (-5).formatted(.number.locale(language.locale)),
+      (-22.9068).formatted(.number.locale(language.locale)),
+      try #require(decimal.string(from: -5)),
+    ] {
+      let spoken = SalahText.spokenMinus(written, locale: language.locale)
+      #expect(spoken.contains { $0.isLetter } && spoken.contains { $0.isNumber }, "\(spoken)")
+      #expect(!spoken.contains { "-−".contains($0) }, "\(spoken)")
+    }
+  }
+
+  /// The word is the one the system itself spells a negative number out with: "minus five".
+  @Test(arguments: AppLanguage.concreteCases)
+  func theWordForAMinusIsTheSystems(_ language: AppLanguage) throws {
+    let speller = NumberFormatter()
+    speller.locale = language.locale
+    speller.numberStyle = .spellOut
+    let five = try #require(speller.string(from: 5))
+    #expect(
+      SalahText.spokenMinus("−" + five, locale: language.locale) == speller.string(from: -5))
+  }
+
+  /// Amounts that can be negative, spelled out for VoiceOver. Arabic counts one and two in the
+  /// word itself, and after a minus the word for two changes its ending.
+  @Test func amountsForVoiceOverKeepTheirMinus() {
+    func minutes(_ counts: [Int], _ language: AppLanguage) -> [String] {
+      counts.map { SalahText.spokenMinutes($0, locale: language.locale) }
+    }
+    func days(_ counts: [Int], _ language: AppLanguage) -> [String] {
+      counts.map { SalahText.spokenDays($0, locale: language.locale) }
+    }
+    #expect(
+      minutes([0, 1, 90, -1, -5], .english)
+        == ["0 minutes", "1 minute", "90 minutes", "minus 1 minute", "minus 5 minutes"])
+    #expect(days([1, 3, -1, -3], .english) == ["1 day", "3 days", "minus 1 day", "minus 3 days"])
+    #expect(
+      minutes([2, 5, -1, -2, -5, -30], .arabic)
+        == [
+          "دقيقتان", "٥ دقائق", "ناقص دقيقة", "ناقص دقيقتين", "ناقص ٥ دقائق", "ناقص ٣٠ دقيقة",
+        ])
+    #expect(
+      days([1, 2, 3, -1, -2, -3], .arabic)
+        == ["يوم", "يومان", "٣ أيام", "ناقص يوم", "ناقص يومين", "ناقص ٣ أيام"])
+    #expect(minutes([-5], .french) == ["moins 5 minutes"])
+  }
+
+  /// In every language an amount has its unit, and a negative one a word more than the same
+  /// positive one.
+  @Test(arguments: AppLanguage.concreteCases)
+  func aNegativeAmountDiffersInItsWords(_ language: AppLanguage) {
+    for amount in [SalahText.spokenMinutes, SalahText.spokenDays] {
+      for count in [1, 2, 3, 5] {
+        let positive = amount(count, language.locale)
+        let negative = amount(-count, language.locale)
+        #expect(positive.contains { $0.isLetter })
+        #expect(negative.split(separator: " ").count == positive.split(separator: " ").count + 1)
+        #expect(!negative.contains { "-−%".contains($0) }, "\(negative)")
+      }
+    }
+  }
+
   /// The header's dates follow Figma: the Hijri year has no era, in every language, and
   /// the Arabic Gregorian date has no comma before its year.
   @Test func theHeaderDatesHaveNoEraAndArabicHasNoCommaBeforeTheYear() {

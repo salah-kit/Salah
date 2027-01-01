@@ -31,10 +31,12 @@ struct PrayerPickerTests {
 
     let native = try control()
     #expect(native.accessibilityLabel() == "Prayer")
+    #expect(native.cell?.accessibilityLabel() == "Prayer")
     host.rootView = picker("ar")
     let updated = try control()
     #expect(updated === native)
     #expect(updated.accessibilityLabel() == "الصلاة")
+    #expect(updated.cell?.accessibilityLabel() == "الصلاة")
     #expect(updated.label(forSegment: 0) == "الفجر")
   }
 }

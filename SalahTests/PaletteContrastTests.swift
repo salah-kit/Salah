@@ -72,6 +72,7 @@ struct PaletteContrastTests {
           Self.ratio(palette.labelTertiary, on: surface) >= 3, "\(label) tertiary on \(name)")
         #expect(Self.ratio(palette.accentText, on: surface) >= 4.5, "\(label) accent on \(name)")
         #expect(Self.ratio(palette.accent, on: surface) >= 3, "\(label) accent mark on \(name)")
+        #expect(Self.ratio(palette.warning, on: surface) >= 3, "\(label) warning mark on \(name)")
       }
       // The next prayer's row and Silent when it's on: the accent's text on its wash.
       let wash = Self.over(palette.accentSubtle, palette.elevated)

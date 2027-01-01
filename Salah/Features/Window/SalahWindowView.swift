@@ -18,14 +18,9 @@ struct SalahWindowView: View {
 
   var body: some View {
     NavigationSplitView {
-      List(selection: selection) {
-        row(.today)
-        Section("menu.settings") {
-          ForEach(WindowPane.settings) { pane in row(pane) }
-        }
-      }
-      .navigationSplitViewColumnWidth(220)
-      .toolbar(removing: .sidebarToggle)
+      WindowSidebar(navigation: navigation)
+        .navigationSplitViewColumnWidth(220)
+        .toolbar(removing: .sidebarToggle)
     } detail: {
       detail
         // AppKit can still reserve the sidebar inset on the old trailing edge after a
@@ -63,29 +58,6 @@ struct SalahWindowView: View {
     .background(WindowAttacher { AppWindowCoordinator.shared.attach($0) })
   }
 
-  /// The sidebar always has a pane selected: clicking the selected one keeps it.
-  private var selection: Binding<WindowPane?> {
-    Binding(
-      get: { navigation.pane },
-      set: { if let pane = $0 { navigation.pane = pane } })
-  }
-
-  /// A sidebar row: the pane's symbol in the accent, and its name in the regular weight,
-  /// selected or not. The list takes no tint, so macOS draws the selection neutral.
-  private func row(_ pane: WindowPane) -> some View {
-    Label {
-      Text(LocalizedStringKey(pane.titleKey))
-        .fontWeight(.regular)
-    } icon: {
-      Image(systemName: pane.icon)
-        .foregroundStyle(WindowPalette.accent)
-        // The design's symbols are the same in every language: macOS would draw
-        // Calculation's f(x) in Arabic letters.
-        .environment(\.locale, Locale(identifier: "en"))
-    }
-    .tag(pane)
-  }
-
   @ViewBuilder
   private var detail: some View {
     switch navigation.pane {
@@ -107,5 +79,42 @@ struct SalahWindowView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .id(pane)
     }
+  }
+}
+
+/// The window's sidebar: Today, then the settings panes under their header.
+struct WindowSidebar: View {
+  @Bindable var navigation: WindowNavigation
+
+  var body: some View {
+    List(selection: selection) {
+      row(.today)
+      Section("menu.settings") {
+        ForEach(WindowPane.settings) { pane in row(pane) }
+      }
+    }
+  }
+
+  /// The sidebar always has a pane selected: clicking the selected one keeps it.
+  private var selection: Binding<WindowPane?> {
+    Binding(
+      get: { navigation.pane },
+      set: { if let pane = $0 { navigation.pane = pane } })
+  }
+
+  /// A sidebar row: the pane's symbol in the accent, and its name in the regular weight,
+  /// selected or not. The list takes no tint, so macOS draws the selection neutral.
+  private func row(_ pane: WindowPane) -> some View {
+    Label {
+      Text(LocalizedStringKey(pane.titleKey))
+        .fontWeight(.regular)
+    } icon: {
+      Image(systemName: pane.icon)
+        .foregroundStyle(WindowPalette.accent)
+        // The design's symbols are the same in every language: macOS would draw
+        // Calculation's f(x) in Arabic letters.
+        .environment(\.locale, Locale(identifier: "en"))
+    }
+    .tag(pane)
   }
 }

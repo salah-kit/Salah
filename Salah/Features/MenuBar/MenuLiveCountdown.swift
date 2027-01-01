@@ -54,6 +54,9 @@ struct MenuLiveCountdown: View {
 /// hour ("10 min"), with a "+" while a prayer counts up. The approaching hero's countdown
 /// keeps the short unit ("10 min", "١٠ د"); the count-up, the rows and the reminders say
 /// the minutes in the language's words, with its plural forms ("+٤ دقائق", "بعد ١٠ دقائق").
+///
+/// What the rows and the reminders say is `spoken` for VoiceOver: "2 hours, 16 minutes". Its
+/// voices read "2:16" as "two sixteen", and single letters such as "س" and "د" as they are.
 enum MenuDuration {
   static func string(_ seconds: TimeInterval, countingUp: Bool = false, locale: Locale) -> String {
     let magnitude = abs(seconds)
@@ -75,8 +78,9 @@ enum MenuDuration {
 
   /// How long until a row's prayer: "2:16" from an hour on, else the minutes in words
   /// ("10 min", "١٠ دقائق").
-  static func until(_ seconds: TimeInterval, locale: Locale) -> String {
+  static func until(_ seconds: TimeInterval, spoken: Bool = false, locale: Locale) -> String {
     let magnitude = abs(seconds)
+    if spoken { return words(minutes: wholeMinutes(magnitude), locale: locale) }
     guard magnitude < 3_600 else {
       return PrayerDurationFormat.string(magnitude, direction: .remaining, locale: locale)
     }
@@ -85,12 +89,10 @@ enum MenuDuration {
 
   /// How long ago a prayer began, in whole hours from an hour on, else in minutes: "1 hr
   /// ago", "4 min ago", "منذ ساعة", "منذ دقيقتين".
-  static func ago(_ seconds: TimeInterval, locale: Locale) -> String {
-    let magnitude = abs(seconds)
-    let duration =
-      magnitude < 3_600
-      ? minutes(wholeMinutes(magnitude), locale: locale)
-      : hours(Int(magnitude / 3_600), locale: locale)
+  static func ago(_ seconds: TimeInterval, spoken: Bool = false, locale: Locale) -> String {
+    let count = wholeMinutes(abs(seconds))
+    let whole = count < 60 ? count : count / 60 * 60
+    let duration = reminder(minutes: whole, spoken: spoken, locale: locale)
     return String(
       format: localizedString("menu.row.ago", locale: locale), locale: locale,
       duration.bidiIsolated)
@@ -98,10 +100,22 @@ enum MenuDuration {
 
   /// A reminder's lead in words: "10 min", "٣٠ دقيقة"; whole hours as hours; any other
   /// lead from an hour on as hours and minutes ("1 hr, 30 min").
-  static func reminder(minutes value: Int, locale: Locale) -> String {
+  static func reminder(minutes value: Int, spoken: Bool = false, locale: Locale) -> String {
+    if spoken { return words(minutes: value, locale: locale) }
     if value < 60 { return minutes(value, locale: locale) }
     if value.isMultiple(of: 60) { return hours(value / 60, locale: locale) }
     return lead(minutes: value, locale: locale)
+  }
+
+  /// A duration spelled out after "in", "before" or "ago". The catalog's Arabic has whole
+  /// minutes and hours in words, with the ending that the word for two takes there:
+  /// "دقيقتين".
+  private static func words(minutes value: Int, locale: Locale) -> String {
+    if locale.language.languageCode == .arabic, value < 60 || value.isMultiple(of: 60) {
+      return reminder(minutes: value, locale: locale)
+    }
+    return PrayerDurationFormat.string(
+      TimeInterval(value * 60), width: .spoken, locale: locale)
   }
 
   /// A number of minutes in the language's words and plural form: "10 min", "دقيقتين".

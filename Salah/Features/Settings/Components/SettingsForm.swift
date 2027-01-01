@@ -101,6 +101,36 @@ struct SettingsDetailToggle: View {
   }
 }
 
+/// A row with a stepper: its value beside it, and the value in words for VoiceOver, which
+/// otherwise says the stepper's bare number, or how far through its range it is ("50%").
+/// Every stepper of the settings is one, so none goes without its words.
+struct SettingsStepperRow: View {
+  let title: LocalizedStringKey
+  @Binding var value: Int
+  let range: ClosedRange<Int>
+  /// The value as the row shows it: "-5 min".
+  let shown: String
+  /// The value as VoiceOver says it: "minus 5 minutes" (`SalahText.spokenMinutes`).
+  let spoken: String
+  var last = false
+
+  var body: some View {
+    LabeledContent(title) {
+      HStack(spacing: 12) {
+        Text(verbatim: shown)
+          .monospacedDigit()
+          .foregroundStyle(.primary)
+          // The stepper says it.
+          .accessibilityHidden(true)
+        Stepper(title, value: $value, in: range)
+          .labelsHidden()
+          .accessibilityValue(Text(verbatim: spoken))
+      }
+    }
+    .settingsRow(last: last)
+  }
+}
+
 /// A section's header: the design's title, at its distance from the groups.
 struct SettingsHeader: View {
   private let key: LocalizedStringKey

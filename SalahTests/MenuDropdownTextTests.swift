@@ -74,6 +74,44 @@ struct MenuDropdownTextTests {
     #expect(MenuDuration.reminder(minutes: 60, locale: english) == "1 hr")
   }
 
+  /// VoiceOver gets each duration in words, where a row or the card shortens it: "in 2:16",
+  /// "4 min ago", "١ س ٣٠ د". In Arabic, whole minutes and hours keep the row's own words,
+  /// whose word for two has the ending it takes after "in" and "ago".
+  @Test func voiceOverGetsEveryDurationInWords() {
+    #expect(MenuDuration.until(30, spoken: true, locale: english) == "1 minute")
+    #expect(MenuDuration.until(10 * 60, spoken: true, locale: english) == "10 minutes")
+    #expect(
+      MenuDuration.until(136 * 60 + 59, spoken: true, locale: english) == "2 hours, 16 minutes")
+    #expect(MenuDuration.reminder(minutes: 60, spoken: true, locale: english) == "1 hour")
+    #expect(
+      MenuDuration.reminder(minutes: 90, spoken: true, locale: english) == "1 hour, 30 minutes")
+    #expect(plain(MenuDuration.ago(4 * 60, spoken: true, locale: english)) == "4 minutes ago")
+    #expect(plain(MenuDuration.ago(119 * 60, spoken: true, locale: english)) == "1 hour ago")
+    #expect(MenuDuration.until(2 * 60, spoken: true, locale: arabic) == "دقيقتين")
+    #expect(MenuDuration.reminder(minutes: 90, spoken: true, locale: arabic) == "ساعة و٣٠ دقيقة")
+    #expect(MenuDuration.reminder(minutes: 120, spoken: true, locale: arabic) == "ساعتين")
+    #expect(plain(MenuDuration.ago(2 * 60, spoken: true, locale: arabic)) == "منذ دقيقتين")
+    #expect(plain(MenuDuration.ago(2 * 3_600, spoken: true, locale: arabic)) == "منذ ساعتين")
+
+    let shortened: [AppLanguage: Set<Substring>] = [
+      .arabic: ["س", "د"], .english: ["hr", "min"], .french: ["h", "min"],
+      .indonesian: ["j", "mnt"], .malay: ["j", "min"], .turkish: ["sa", "dk"],
+    ]
+    for language in AppLanguage.allCases where language != .system {
+      let locale = language.locale
+      let spoken = (1...200).flatMap { minutes in
+        [
+          MenuDuration.until(TimeInterval(minutes * 60), spoken: true, locale: locale),
+          MenuDuration.reminder(minutes: minutes, spoken: true, locale: locale),
+          MenuDuration.ago(TimeInterval(minutes * 60), spoken: true, locale: locale),
+        ]
+      }
+      let words = Set(spoken.flatMap { $0.split { !$0.isLetter } })
+      #expect(words.intersection(shortened[language] ?? []) == [], "\(language)")
+      #expect(!spoken.contains { $0.contains(/\d:\d/) }, "\(language)")
+    }
+  }
+
   /// Silent mode hides the adhan's footer, which won't sound, and keeps the reminder's,
   /// whose banner still shows.
   @Test func silentModeKeepsTheReminderFooter() {
